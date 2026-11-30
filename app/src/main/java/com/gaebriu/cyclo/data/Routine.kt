@@ -93,7 +93,26 @@ data class RoutineDraft(
     val wakeMinute: Int,
     val repeat: RepeatOption,
     val daysMask: Int,
-)
+) {
+    /**
+     * Cyclo 3.2.6 (save-routine-b): o mesmo que [other] para quem usa a app. O nome compara-se sem os
+     * espaços das pontas e os dias só contam com "Show in selected days" em vigor (com outra opção a
+     * máscara fica guardada, mas não se vê nem muda nada).
+     */
+    fun sameAs(other: RoutineDraft): Boolean =
+        name.trim() == other.name.trim() &&
+            wakeHour == other.wakeHour &&
+            wakeMinute == other.wakeMinute &&
+            repeat == other.repeat &&
+            (repeat != RepeatOption.SelectedDays || daysMask == other.daysMask)
+}
+
+/**
+ * O nome que uma gravação guarda: o que está escrito; vazio, o que já estava guardado; também vazio,
+ * [default] ("Routine [Nº]"). Cortado a [maxLength].
+ */
+fun routineNameToSave(typed: String, saved: String, default: String, maxLength: Int): String =
+    typed.trim().ifEmpty { saved.trim() }.ifEmpty { default }.take(maxLength)
 
 /** Coisas que podem afetar o sono ("Anything today that might affect your sleep?"). */
 enum class SleepFactor { IntenseExercise, HeavyLateMeal, LongLateNap }

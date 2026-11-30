@@ -13,6 +13,7 @@
 
     <!-- Editor de rotinas (Introduction 2 a 5) -->
     <string name="editor_done">Done</string>
+    <string name="editor_save_changes">Save changes</string>
 
     <!-- Barra de navegação e mini-menu -->
     <string name="main_tab_feed">Feed</string>
