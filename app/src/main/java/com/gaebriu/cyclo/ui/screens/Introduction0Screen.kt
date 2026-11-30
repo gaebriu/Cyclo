@@ -38,8 +38,6 @@ import com.gaebriu.cyclo.ui.components.rememberLetterReveal
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.VisualEffects
 import com.gaebriu.cyclo.ui.effects.drawGaussianGlow
-import com.gaebriu.cyclo.ui.main.SkyColors
-import com.gaebriu.cyclo.ui.main.rememberDayPhase
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
@@ -82,8 +80,7 @@ private val ShadeRadiusY = 82.5.dp
 private const val ShadeFigmaBlur = 165f
 private const val FillTopAlpha = 0.39f
 
-// Cyclo 3.2.7: a luz pinta-se com as cores da hora (as do Feed, [skyColorsAt]): o topo a 63 % e a
-// base a 100 %, em vez do #4A3C99 de 39 % a 100 %.
+// Cyclo 3.2.7: a luz continua #4A3C99, mas de 63 % (em cima) a 100 % (em baixo), em vez de 39 %.
 private const val LightTopAlpha = 0.63f
 
 // Fade do brilho quando o ecrã recua: a frente do fade desce do topo e o brilho some de cima para baixo.
@@ -207,7 +204,6 @@ fun Introduction0Screen(
 private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Float, effects: VisualEffects) {
     // Cyclo 3.2.5: grão de tamanho 1 (23:5, 2012:43).
     val noise = rememberFigmaNoise(grainSize = 1)
-    val phase = rememberDayPhase()
     // O relógio da cena (s): a entrada e a respiração leem-no ao desenhar (nada se recompõe), e as
     // letras do "Hello!" também (ver Introduction0Screen).
     LaunchedEffect(effects.animationsEnabled) {
@@ -237,7 +233,7 @@ private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Floa
                 val scene = if (effects.animationsEnabled) glowScene(clock.floatValue) else GlowScene.Final
                 val fade = if (effects.animationsEnabled) 1f else glow.value
                 val tile = if (effects.textures) noise.value else null
-                drawLight(scene, fade, tile, phase.value.sky)
+                drawLight(scene, fade, tile)
                 drawShade(scene, fade, tile)
                 drawRecedeFade(recede())
             },
@@ -301,7 +297,6 @@ private fun glowScene(t: Float): GlowScene {
  */
 private fun DrawScope.drawBlurredEllipse(
     color: Color,
-    bottomColor: Color = color,
     topAlpha: Float = FillTopAlpha,
     center: Offset,
     a: Float,
@@ -316,7 +311,7 @@ private fun DrawScope.drawBlurredEllipse(
     val peak = (a * b / (2f * sigmaX * sigmaY) * intensity).coerceIn(0f, 1f)
     val fill = Brush.verticalGradient(
         0f to color.copy(alpha = topAlpha),
-        1f to bottomColor,
+        1f to color,
         startY = center.y - b,
         endY = center.y + b,
     )
@@ -331,14 +326,13 @@ private fun DrawScope.drawBlurredEllipse(
     canvas.restore()
 }
 
-/** A luz (432 x 267, desfoque 267), com as cores da hora. */
-private fun DrawScope.drawLight(scene: GlowScene, fade: Float, tile: androidx.compose.ui.graphics.ImageBitmap?, sky: SkyColors) {
+/** A luz roxa (432 x 267, desfoque 267). */
+private fun DrawScope.drawLight(scene: GlowScene, fade: Float, tile: androidx.compose.ui.graphics.ImageBitmap?) {
     val dp = 1.dp.toPx()
     val a = LightRadiusX.toPx() * scene.lightScale
     val b = LightRadiusY.toPx() * scene.lightScale
     drawBlurredEllipse(
-        color = sky.top,
-        bottomColor = sky.base,
+        color = CycloColors.Accent,
         topAlpha = LightTopAlpha,
         center = Offset(size.width / 2f + scene.lightDx * dp, LightRadiusY.toPx() + scene.lightDy * dp),
         a = a,
