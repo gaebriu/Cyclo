@@ -61,6 +61,7 @@ import androidx.compose.ui.zIndex
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.OnboardingReminders
 import com.gaebriu.cyclo.data.RoutineDraft
+import com.gaebriu.cyclo.data.routineNameToSave
 import com.gaebriu.cyclo.reminder.BedtimeReminder
 import com.gaebriu.cyclo.reminder.LogSleepReminder
 import com.gaebriu.cyclo.reminder.HydrationReminder
@@ -300,10 +301,20 @@ fun IntroductionFlow(
 
     // Guarda o nome: o que foi escrito; se estiver vazio, o que já estava guardado; se também, "Routine [Nº]".
     fun commitRoutineName(typed: String) {
-        savedRoutineName = typed.trim()
-            .ifEmpty { savedRoutineName.trim() }
-            .ifEmpty { defaultRoutineName }
-            .take(MaxRoutineNameLength)
+        savedRoutineName = routineNameToSave(typed, savedRoutineName, defaultRoutineName, MaxRoutineNameLength)
+    }
+
+    // save-routine-b (Cyclo 3.2.6): ao editar uma rotina já guardada, guarda as mudanças sem ir ao
+    // último passo. Compara a rotina que uma gravação escreveria AGORA com a última guardada
+    // ([savedDraft]: a que o editor abriu e, depois de cada gravação, a que se escreveu), não os toques:
+    // voltar a pôr o valor de antes esconde-o. Um estado derivado: só recompõe quando muda de lado.
+    var savedDraft by remember { mutableStateOf(initial) }
+    val unsaved by remember(defaultRoutineName) {
+        derivedStateOf {
+            val original = savedDraft ?: return@derivedStateOf false
+            val name = routineNameToSave(routineName, savedRoutineName, defaultRoutineName, MaxRoutineNameLength)
+            !RoutineDraft(name, wakeHour, wakeMinute, repeat.option, repeat.daysMask).sameAs(original)
+        }
     }
 
     // enter: o grupo do Introduction 1 em diante sobe por cima do 0 (0 a 1, só no tutorial).
@@ -387,6 +398,27 @@ fun IntroductionFlow(
                 // A rotina ficou guardada: a confirmação do Android, com o editor a descer.
                 CycloHaptics.confirm(view)
                 onFinished()
+            },
+            { saving = false },
+        )
+    }
+
+    /**
+     * save-routine-b: a mesma gravação do "Done" ([onSave]), mas o editor fica aberto. A rotina
+     * escrita passa a ser a comparação (também se a gravação só correr bem no "Try again").
+     */
+    fun saveChanges() {
+        if (saving) return
+        commitRoutineName(routineName)
+        val draft = RoutineDraft(savedRoutineName, wakeHour, wakeMinute, repeat.option, repeat.daysMask)
+        saving = true
+        onSave(
+            draft,
+            null,
+            {
+                saving = false
+                savedDraft = draft
+                CycloHaptics.confirm(view)
             },
             { saving = false },
         )
@@ -700,6 +732,25 @@ fun IntroductionFlow(
         snapshotFlow { doneStep in shownPages }.collect { if (!it) doneIn.snapTo(0f) }
     }
     val doneShown by remember { derivedStateOf { doneIn.value > 0f } }
+
+    // save-routine-b: à vista com mudanças por guardar, fora do último passo (lá está o "Done").
+    // Entra como o "Done" ([CycloMotion.DoneRevealSpring], opaco cedo), com um zoom in em vez da
+    // subida; sai com o inverso (fade e zoom out), numa mola mais rápida. A saída começa logo que a
+    // página se mexe para o último passo (como o close-b dos prompts: sai ao primeiro movimento) e
+    // corre na mola dela, seja qual for a velocidade do dedo: acaba antes de a página aterrar, e o
+    // "Done" só entra depois disso. Nunca se veem os dois. Estados derivados: só recompõe ao mudar.
+    val towardDone by remember { derivedStateOf { shownPosition() > LastRoutineStep - 1f + SaveLeaveReach } }
+    val saveWanted by remember { derivedStateOf { unsaved && step != LastRoutineStep && !towardDone } }
+    val saveIn = remember { Animatable(if (saveWanted) 1f else 0f) }
+    LaunchedEffect(saveWanted, effects.animationsEnabled) {
+        val spec = when {
+            !effects.animationsEnabled -> CycloMotion.FadeSpring
+            saveWanted -> CycloMotion.DoneRevealSpring
+            else -> CycloSprings.ContentOut.float
+        }
+        saveIn.animateTo(if (saveWanted) 1f else 0f, spec)
+    }
+    val saveShown: () -> Float = { saveIn.value }
     // O indicador: só na primeira página (Introduction 1; no editor, a hora de acordar, beta-3.2.1).
     // Apaga-se assim que a página começa a mudar e acende quando assenta.
     val hintAlpha: () -> Float = {
@@ -924,6 +975,18 @@ fun IntroductionFlow(
                             .zIndex(1f),
                     )
 
+                    // FIXO: o save-routine-b, à direita do X (só a editar uma rotina guardada).
+                    if (isEditor && initial != null) {
+                        SaveRoutineButton(
+                            shown = saveShown,
+                            enabled = saveWanted && !saving,
+                            onClick = ::saveChanges,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .zIndex(1f),
+                        )
+                    }
+
                     // FIXO: o indicador (no editor, só na primeira página).
                     Box(
                         modifier = Modifier
@@ -953,6 +1016,9 @@ fun IntroductionFlow(
         }
     }
 }
+
+/** O save-routine-b começa a sair quando a página anda isto (de página) para o último passo. */
+private const val SaveLeaveReach = 0.02f
 
 /** A entrada do "Done": a fração de [CycloMotion.DoneRevealSpring] em que já está opaco. */
 private const val DoneOpaqueAt = 0.6f

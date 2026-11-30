@@ -48,6 +48,16 @@ import com.gaebriu.cyclo.ui.icons.CycloIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
+import com.gaebriu.cyclo.ui.theme.CycloMotion
+import com.gaebriu.cyclo.ui.theme.smoothStep
+import com.gaebriu.cyclo.ui.components.cycloPressable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
@@ -113,6 +123,77 @@ fun IntroTopBar(
             modifier = Modifier.graphicsLayer {
                 alpha = ringAlpha()
                 compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
+        )
+    }
+}
+
+/**
+ * O zoom in da entrada do save-routine-b (no lugar da subida do "Done"): o tamanho de que parte, o
+ * mesmo da troca de ícone dos botões redondos. A saída volta a ele (zoom out).
+ */
+private const val SaveStartScale = 0.85f
+
+/** A fração da entrada em que o save-routine-b já está opaco (como o "Done": lê-se o crescer, não um fade). */
+private const val SaveOpaqueAt = 0.6f
+
+/** O check do save-routine-b (6101:138) está numa grelha de 15 a 12 dp do canto do círculo de 39. */
+private const val SaveIconInset = 12f
+
+/**
+ * save-routine-b (Cyclo 3.2.6, "Save routine mid progress example" 6101:136): círculo de 39 dp
+ * #4A3C99 liso, sem sombra nem contorno, com o check (#FCFCFE) ao centro; à direita, à altura do X
+ * (24 dp da margem). Zona de toque de 48 dp e o toque dos botões redondos.
+ *
+ * @param shown 0 (escondido) a 1 (à vista), lido só na camada: cresce de [SaveStartScale] e fica
+ *        opaco cedo; sem animações, só o fade.
+ * @param enabled falso enquanto está escondido (ou a guardar): não responde nem aparece ao TalkBack.
+ */
+@Composable
+fun SaveRoutineButton(
+    shown: () -> Float,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val effects = LocalVisualEffects.current
+    val outset = (CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2
+    val description = stringResource(R.string.editor_save_changes)
+    val icon = remember { PathParser().parsePathString(CycloIconPaths.Check).toPath() }
+    Box(
+        modifier = modifier
+            .padding(top = closeTop() - outset, end = CycloDimens.ScreenMargin - outset)
+            .graphicsLayer {
+                val p = shown()
+                if (effects.animationsEnabled) {
+                    alpha = smoothStep(p, 0f, SaveOpaqueAt)
+                    val s = lerp(SaveStartScale, 1f, p)
+                    scaleX = s
+                    scaleY = s
+                } else {
+                    alpha = p.coerceIn(0f, 1f)
+                }
+                // Sem camada fora do ecrã (o mesmo que o X).
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .size(CycloDimens.TouchTarget)
+            .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale)
+            .then(if (enabled) Modifier.semantics { contentDescription = description } else Modifier.clearAndSetSemantics { }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(
+            Modifier.size(CycloDimens.CircleButtonSize).drawWithCache {
+                onDrawBehind {
+                    drawCircle(CycloColors.Accent)
+                    // O vetor vem em unidades do Figma (1 unidade = 1 dp).
+                    val pxPerDp = density
+                    withTransform({
+                        translate(SaveIconInset * pxPerDp, SaveIconInset * pxPerDp)
+                        scale(pxPerDp, pxPerDp, Offset.Zero)
+                    }) {
+                        drawPath(icon, CycloColors.TextPrimary)
+                    }
+                }
             },
         )
     }
