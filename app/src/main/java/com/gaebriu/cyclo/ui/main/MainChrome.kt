@@ -106,12 +106,13 @@ private const val TopFadeAlpha = 0.39f
 
 // Brilho do topo ("fx background blur"): elipse de 432 x 267 dp com o topo no topo do ecrã e
 // 63 % de grupo. O gradiente vertical vai da cor de cima (até meio da elipse) à da base.
-// - Feed: preenchimento a 63 % nas três paragens.
+// - Feed: 63 % em cima, 63 % a meio e 100 % na base (Cyclo 3.2.7).
 // - Rotinas guardadas: 24 %, 39 % a meio e 24 % (o gradiente complementar, mais leve).
 private val GlowRadiusX = 216.dp
 private val GlowRadiusY = 133.5.dp
 private const val GlowGroupAlpha = 0.63f
 private const val FeedFill = 0.63f
+private const val FeedFillBase = 1f
 private const val SavedFillEdge = 0.24f
 private const val SavedFillMiddle = 0.39f
 
@@ -200,10 +201,11 @@ fun FeedTopGlow(
                 val c = sky()
                 val edgeFill = lerp(FeedFill, SavedFillEdge, s)
                 val middleFill = lerp(FeedFill, SavedFillMiddle, s)
+                val baseFill = lerp(FeedFillBase, SavedFillEdge, s)
                 val light = ellipse(GlowRadiusX.toPx(), GlowRadiusY.toPx(), FigmaBlur.FeedGlow, 1f) { b ->
                     LinearGradient(
                         0f, 0f, 0f, b * 2f,
-                        intArrayOf(c.top.copy(alpha = edgeFill).toArgb(), c.top.copy(alpha = middleFill).toArgb(), c.base.copy(alpha = edgeFill).toArgb()),
+                        intArrayOf(c.top.copy(alpha = edgeFill).toArgb(), c.top.copy(alpha = middleFill).toArgb(), c.base.copy(alpha = baseFill).toArgb()),
                         floatArrayOf(0f, 0.5f, 1f),
                         Shader.TileMode.CLAMP,
                     )
