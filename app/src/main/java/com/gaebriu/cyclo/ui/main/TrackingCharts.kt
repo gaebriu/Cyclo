@@ -480,6 +480,18 @@ private fun Density.chartSprites(scale: Float): ChartSprites {
     return ChartSprites(block, bar, barSlice = (24f * scale).dp.toPx().roundToInt(), level = levelBlockSprites(scale))
 }
 
+/**
+ * Cyclo 3.2.6: os sprites só dependem da escala e da densidade, iguais em todos os gráficos do
+ * Feed. Antes cada gráfico desfocava os seus no CPU (3 a 4 vezes o mesmo no primeiro fotograma).
+ * Guarda-se o último (só se usa na thread da UI, na composição).
+ */
+private var lastSprites: Triple<Float, Float, ChartSprites>? = null
+
+private fun Density.sharedChartSprites(scale: Float): ChartSprites {
+    lastSprites?.let { (s, d, sprites) -> if (s == scale && d == density) return sprites }
+    return chartSprites(scale).also { lastSprites = Triple(scale, density, it) }
+}
+
 /** A sombra de uma coluna de [height] px a partir do sprite alto: topo e fundo inteiros, o meio esticado. */
 private fun DrawScope.drawBarShadow(sprite: ImageBitmap, slice: Int, left: Int, top: Int, height: Int) {
     if (height <= 0) return
@@ -642,7 +654,7 @@ private fun WeekAndMonthChart(
         val chartHeight = maxOf((geometry.labelTop * scale).dp + labelHeight, ((geometry.gridTop + GridHeight) * scale).dp)
         // As sombras interiores (desfocadas no CPU) e a forma dos blocos fazem-se uma vez por escala,
         // e não a cada recomposição (o desenho muda a cada toque no Feed e a cada minuto).
-        val sprites = remember(scale, density) { density.chartSprites(scale) }
+        val sprites = remember(scale, density) { density.sharedChartSprites(scale) }
         val blockPath = remember(scale, density) { with(density) { (Cell * scale).dp.toPx() }.let { smoothRoundRectPath(it, it, with(density) { (6f * scale).dp.toPx() }) } }
         Spacer(
             modifier = Modifier
@@ -809,7 +821,7 @@ private fun MoodGrid(days: List<TrackedDay<Int>>, grow: State<Float>, geometry: 
         val scale = (maxWidth.value / FigmaContent).coerceAtMost(1f)
         val rows = (days.size + MoodColumns - 1) / MoodColumns
         // Os blocos do Mood (6020:290, Cyclo 3.2): os mesmos do sono ([BlockLook.Level]).
-        val sprites = remember(scale, density) { density.levelBlockSprites(scale) }
+        val sprites = remember(scale, density) { density.sharedChartSprites(scale).level }
         val height = (geometry.moodGridTop + (rows - 1) * CellPitch + Cell) * scale
         Spacer(
             modifier = Modifier

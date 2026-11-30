@@ -388,10 +388,35 @@ fun MainScreen(
     // vê se desenha: a outra tem opacidade 0, ver sideBySidePage). Antes cada swipe compunha a página
     // de chegada de raiz (o Feed com os gráficos todos), e o primeiro fotograma do deslize perdia-se.
     var bothComposed by remember { mutableStateOf(false) }
+    // Cyclo 3.2.6: compor a outra página é um fotograma pesado; com o dedo no ecrã (ou o scroll
+    // ainda a deslizar logo depois de o levantar) via-se um soluço. Espera pelo ecrã parado.
+    var fingerDown by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         snapshotFlow { reveal.progress(FeedRevealItems.Count - 1) >= 1f }.first { it }
         delay(KeepPagesAfterRevealMs)
+        while (true) {
+            snapshotFlow { fingerDown }.first { !it }
+            val seen = touches
+            delay(QuietBeforeComposeMs)
+            if (!fingerDown && touches == seen) break
+        }
         bothComposed = true
+    }
+    // Só observa os toques (passagem Initial, sem consumir).
+    val touchWatch = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            touches++
+            fingerDown = true
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                fingerDown = false
+            }
+        }
     }
     // Sem animações as páginas não deslizam (só o fade): a escondida ficaria por cima da outra, no
     // mesmo sítio, e apanharia os toques. Aí só existe a que se vê, como antes.
@@ -399,7 +424,7 @@ fun MainScreen(
     val showFeed = keepBoth || feedInView
     val showSaved = keepBoth || savedInView
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().then(touchWatch)) {
         // Fundo e brilho: o que está por baixo de tudo.
         Box(
             modifier = Modifier
@@ -562,6 +587,9 @@ private fun MainPage(
 
 /** Quanto depois da entrada do Feed a outra página passa a ficar composta (com tudo parado). */
 private const val KeepPagesAfterRevealMs = 1_500L
+
+/** Quanto tempo sem dedo no ecrã antes de compor a outra página (o fim de um lançamento do scroll). */
+private const val QuietBeforeComposeMs = 800L
 
 /** A pílula esticada (e o brilho encolhido) a meio da passagem entre as duas páginas: 0 a 1. */
 internal fun pageStretch(p: Float): Float = kotlin.math.sin(p.coerceIn(0f, LastPage.toFloat()) * kotlin.math.PI.toFloat())

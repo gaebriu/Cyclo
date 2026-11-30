@@ -102,6 +102,10 @@ import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import com.gaebriu.cyclo.ui.theme.FigmaBlur
 import com.gaebriu.cyclo.ui.theme.figmaBlurPx
 import kotlinx.coroutines.CancellationException
@@ -235,6 +239,8 @@ fun CycloApp(viewModel: CycloViewModel) {
     var revealPlayed by rememberSaveable { mutableStateOf(false) }
     val reveal = remember { StaggeredReveal(FeedRevealItems.Count, startRevealed = revealPlayed) }
     val glow = remember { Animatable(if (revealPlayed) 1f else 0f) }
+    // Um toque já acabou a entrada depressa (ver hurryReveal, mais abaixo).
+    var revealHurried by remember { mutableStateOf(false) }
     val feedVisible = !((overlay == OverlayTutorial || overlay == OverlayUpdated) && overlayOpen)
     LaunchedEffect(feedVisible) {
         if (feedVisible && !revealPlayed) {
@@ -246,9 +252,24 @@ fun CycloApp(viewModel: CycloViewModel) {
             // Uma só composição (Beta 2.2, como o "Hello!" e o brilho do Introduction 0): o brilho
             // nasce numa mola e os blocos só começam quando ele já vai a [FeedRevealGlowStart],
             // entrando sobre a luz a crescer. Antes eram dois relógios lançados juntos.
-            launch { glow.animateTo(1f, CycloSprings.FeedGlow.float) }
+            // Um toque nos dois primeiros fotogramas já mandou o brilho ao fim (ver hurryReveal).
+            if (!revealHurried) launch { glow.animateTo(1f, CycloSprings.FeedGlow.float) }
             snapshotFlow { glow.value }.first { it >= CycloMotion.FeedRevealGlowStart }
             reveal.play()
+        }
+    }
+    // Cyclo 3.2.6: um toque a meio da entrada (scroll, menu, mini-menu) acaba-a depressa. Enquanto
+    // ela corre, o Feed muda a cada fotograma e nada se reaproveita: o desfoque do menu, o recuo
+    // das definições e o scroll refaziam tudo por cima da entrada, e perdiam fotogramas.
+    val hurryReveal = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            // Só observa (passagem Initial, sem consumir): o toque continua para quem o tratar.
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!revealHurried && revealPlayed && !(reveal.finished && glow.value >= 1f)) {
+                revealHurried = true
+                scope.launch { glow.animateTo(1f, CycloSprings.RevealHurry.float) }
+                scope.launch { reveal.hurry() }
+            }
         }
     }
 
@@ -406,6 +427,9 @@ fun CycloApp(viewModel: CycloViewModel) {
     // aberta). Só a atividade marca: widgets e alarmes não abrem a app.
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Cyclo 3.2.6: a primeira gravação do dia espera pelo fim da entrada do Feed (antes caía
+            // a meio dela, e o Feed inteiro recompunha-se durante a animação).
+            snapshotFlow { reveal.progress(FeedRevealItems.Count - 1) >= 1f }.first { it }
             while (true) {
                 viewModel.markOpened()
                 delay(OpenedCheckMs)
@@ -501,7 +525,8 @@ fun CycloApp(viewModel: CycloViewModel) {
                         }
                     }
                     // Tapado pelo tutorial ou pelo editor: fica fora do alcance do TalkBack.
-                    .then(if (overlayOpen) Modifier.clearAndSetSemantics { } else Modifier),
+                    .then(if (overlayOpen) Modifier.clearAndSetSemantics { } else Modifier)
+                    .then(hurryReveal),
             ) {
                 MainScreen(
                     data = data,
