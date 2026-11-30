@@ -15,17 +15,20 @@ class DayPhaseTest {
 
     @Test
     fun nextChangeIsTheNextBoundaryOfTheSkyOrTheGreeting() {
-        assertEquals(at(5, 0), nextDayPhaseChange(at(0, 10)))
-        assertEquals(at(8, 0), nextDayPhaseChange(at(5, 0)))
-        assertEquals(at(11, 30), nextDayPhaseChange(at(8, 0)))
+        assertEquals(at(4, 0), nextDayPhaseChange(at(0, 10)))
+        assertEquals(at(5, 0), nextDayPhaseChange(at(4, 0))) // a saudação passa a "morning"
+        assertEquals(at(5, 30), nextDayPhaseChange(at(5, 0)))
+        assertEquals(at(7, 0), nextDayPhaseChange(at(5, 30)))
+        assertEquals(at(9, 0), nextDayPhaseChange(at(7, 0)))
+        assertEquals(at(11, 30), nextDayPhaseChange(at(9, 0)))
         assertEquals(at(12, 0), nextDayPhaseChange(at(11, 45))) // a saudação passa a "afternoon"
-        assertEquals(at(15, 30), nextDayPhaseChange(at(12, 0)))
+        assertEquals(at(14, 0), nextDayPhaseChange(at(12, 0)))
+        assertEquals(at(16, 30), nextDayPhaseChange(at(14, 0)))
         assertEquals(at(18, 0), nextDayPhaseChange(at(17, 59))) // "evening"
-        assertEquals(at(18, 30), nextDayPhaseChange(at(18, 0)))
-        assertEquals(at(20, 30), nextDayPhaseChange(at(19, 0)))
-        assertEquals(at(23, 30), nextDayPhaseChange(at(21, 0)))
-        // Depois das 23:30: as 05:00 do dia seguinte (passa a meia-noite).
-        assertEquals(at(5, 0, day = 21), nextDayPhaseChange(at(23, 45)))
+        assertEquals(at(19, 0), nextDayPhaseChange(at(18, 0)))
+        assertEquals(at(21, 0), nextDayPhaseChange(at(19, 0)))
+        // Depois das 21:00: a meia-noite do dia seguinte.
+        assertEquals(at(0, 0, day = 21), nextDayPhaseChange(at(23, 45)))
     }
 
     @Test
@@ -42,7 +45,7 @@ class DayPhaseTest {
             t = next
             changes++
         }
-        assertEquals(9, changes)
+        assertEquals(12, changes)
     }
 
     @Test
@@ -55,7 +58,7 @@ class DayPhaseTest {
 
     @Test
     fun daylightSavingDaysStillLandOnTheWallClockBoundary() {
-        // 29 de março de 2026: em Lisboa a 01:00 passa a 02:00. A próxima fronteira continua às 05:00.
-        assertEquals(at(5, 0, day = 29, month = 3), nextDayPhaseChange(at(0, 30, day = 29, month = 3)))
+        // 29 de março de 2026: em Lisboa a 01:00 passa a 02:00. A próxima fronteira continua às 04:00.
+        assertEquals(at(4, 0, day = 29, month = 3), nextDayPhaseChange(at(0, 30, day = 29, month = 3)))
     }
 }
