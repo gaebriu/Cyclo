@@ -25,21 +25,15 @@ import kotlinx.coroutines.delay
 private val TextTop = 265.dp
 
 /**
- * Espaçamento extra das letras no início, no texto do Introduction 7 e do loading-data (fração do
- * tamanho da letra). Num texto de 15 abre o mesmo, a olho, que os 20 % do "Hello!" de 39 (Beta 2.2:
- * eram 0,3 e 15 %).
- */
-internal const val AllSetTextSpacingEm = 0.36f
-
-/**
  * Introduction 7 (até à Beta 2.2, o 6): "You’re all set!" (o X já saiu; o anel sai ao chegar aos 100 %).
  *
  * Beta 2.1: a argola de fundo (fx circle-with-blur) saiu do design; fica só o texto.
  *
- * Quando a página assenta ([active]), o texto aparece letra a letra, com o ritmo e o desfoque do
- * "Hello!" do Introduction 0 (à escala do texto), e o espaçamento fecha de [AllSetTextSpacingEm]
- * até ao do Figma, numa mola criticamente amortecida; no fim, espera 1 s e chama [onFinished]
- * (vai para o Feed).
+ * Quando a página assenta ([active]), o texto aparece letra a letra com o MESMO movimento do
+ * "Hello!" do Introduction 0 (ritmo, pouso e espaçamento de 0,2 em na curva Decelerate); só o
+ * desfoque fica à escala do texto. Cyclo 3.2.6: antes o espaçamento abria 0,36 em e fechava numa
+ * mola com velocidade inicial, e o texto todo parecia encolher (zoom out). No fim, espera 1 s e
+ * chama [onFinished] (vai para o Feed).
  *
  * Sem animações no sistema, o texto só aparece com fade.
  */
@@ -50,7 +44,7 @@ fun Introduction7Page(
     modifier: Modifier = Modifier,
 ) {
     val text = stringResource(R.string.introduction_7_text)
-    val reveal = rememberLetterReveal(text, spacingEm = AllSetTextSpacingEm, settles = true)
+    val reveal = rememberLetterReveal(text)
     val latestOnFinished by rememberUpdatedState(onFinished)
 
     LaunchedEffect(active, reveal) {

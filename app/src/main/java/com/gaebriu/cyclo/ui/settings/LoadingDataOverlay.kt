@@ -36,7 +36,6 @@ import com.gaebriu.cyclo.ui.components.LetterRevealState
 import com.gaebriu.cyclo.ui.components.LetterRevealText
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.VisualEffects
-import com.gaebriu.cyclo.ui.screens.AllSetTextSpacingEm
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import com.gaebriu.cyclo.ui.theme.CycloType
@@ -138,7 +137,8 @@ fun rememberLoadingDataState(visible: Boolean, onLeave: () -> Unit = {}): Loadin
     LaunchedEffect(visible) {
         if (visible) {
             entry[0]?.join()
-            val reveal = LetterRevealState(latestText, spacingEm = AllSetTextSpacingEm, settles = true)
+            // O movimento do "Hello!" (Cyclo 3.2.6: sem o espaçamento largo em mola, que fazia zoom out).
+            val reveal = LetterRevealState(latestText)
             state.exit.snapTo(0f)
             state.leaving = false
             state.reveal = reveal
