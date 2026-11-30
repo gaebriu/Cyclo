@@ -198,6 +198,12 @@ object CycloSprings {
     val Reveal = CycloSpring(response = 0.6f, dampingFraction = 1f)
 
     /**
+     * Cyclo 3.2.6: um toque a meio da entrada do Feed (scroll, menu) acaba-a com esta mola, rápida e
+     * sem ressalto (o brilho e os blocos que faltam), para o Feed parar e o toque ter o fotograma todo.
+     */
+    val RevealHurry = CycloSpring(response = 0.25f, dampingFraction = 1f)
+
+    /**
      * Os interruptores das definições (Beta 2.2: preset; antes rigidez 520 e 0,72, fora do motor):
      * rápidos, com um ressalto quase impercetível, iguais a ligar e a desligar.
      */
