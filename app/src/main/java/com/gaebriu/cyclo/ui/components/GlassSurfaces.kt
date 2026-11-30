@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -131,7 +132,10 @@ fun Modifier.cycloCard(
             if (rimTop != null) innerTop.drawInnerShadow(this, shape, 2.dp.toPx(), rimTop, Offset(0f, 2.dp.toPx()))
             if (rimBottom != null) innerBottom.drawInnerShadow(this, shape, 2.dp.toPx(), rimBottom, Offset(0f, -2.dp.toPx()))
         }
-    }
+    // O conteúdo numa camada própria (sem alpha nem recorte: não fica fora do ecrã). O desenho do
+    // cartão lê a versão do fundo (drawLayers): quando o fundo muda (o brilho a crescer na entrada
+    // do Feed, ~2 s), só o cartão se grava de novo, e não os textos, botões e gráficos de dentro.
+    }.graphicsLayer { }
 }
 
 /**
