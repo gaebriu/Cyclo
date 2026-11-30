@@ -31,7 +31,8 @@ import kotlin.math.floor
 
 /**
  * Estado da animação letra a letra do "header-big" do Introduction 0 ("Hello!"), também usada no
- * texto do Introduction 7 ("You’re all set!") e do loading-data.
+ * texto do Introduction 7 ("You’re all set!") e do loading-data, com o mesmo movimento (Cyclo 3.2.6:
+ * só o desfoque muda, à escala do texto).
  *
  * O ritmo é sempre o do "Hello!": cada letra demora [LetterDurationMs] a aparecer e começa
  * [CycloMotion.LetterStaggerMs] depois da anterior, seja qual for o comprimento do texto (um texto
@@ -48,17 +49,14 @@ import kotlin.math.floor
  * "Hello!" usa o relógio da cena do brilho do Introduction 0 ([clockMs]), para as letras e o
  * gradiente serem a mesma composição (ver Introduction0Screen).
  *
- * @param spacingEm espaçamento extra entre letras no início, em fração do tamanho da letra.
- * @param settles false: o espaçamento fecha com a curva do "Hello!" (Introduction 0, a referência).
- *                true: fecha com uma mola criticamente amortecida ([settle]), que assenta quando a
- *                última letra acaba (Introduction 7 e loading-data).
+ * @param spacingEm espaçamento extra entre letras no início, em fração do tamanho da letra; fecha na
+ *        curva [CycloMotion.Decelerate] durante [revealMs].
  * @param clockMs um relógio de fora (ms desde o início, lido em estado do Compose); null = o próprio.
  */
 @Stable
 class LetterRevealState(
     val text: String,
     val spacingEm: Float = CycloMotion.HelloLetterSpacingEm,
-    val settles: Boolean = false,
     private val clockMs: (() -> Float)? = null,
 ) {
     private val clock = Animatable(0f)
@@ -73,15 +71,6 @@ class LetterRevealState(
     val elapsedMs: Float get() = clockMs?.invoke() ?: clock.value
 
     private val finished: Boolean get() = elapsedMs >= durationMs
-
-    /**
-     * A mola do espaçamento: criticamente amortecida (sem ressalto), a
-     * assentar quando a última letra acaba, e a começar já com alguma velocidade (não parte parada).
-     */
-    private val settleSpring = CycloSpring(
-        response = (2f * Math.PI.toFloat()) / (SettleOmegaSeconds / (revealMs / 1000f)),
-        dampingFraction = 1f,
-    )
 
     /** O tempo da letra [index], de 0 (ainda não começou) a 1 (acabou). */
     private fun letterTime(index: Int): Float {
@@ -110,19 +99,7 @@ class LetterRevealState(
         get() {
             if (finished) return 1f
             val t = elapsedMs - CycloMotion.LettersStartDelayMs
-            return if (settles) {
-                settle
-            } else {
-                CycloMotion.Decelerate.transform((t / revealMs).coerceIn(0f, 1f))
-            }
-        }
-
-    /** O espaçamento com [settles]: uma mola de 0 a 1 do início da primeira letra ao fim da última. */
-    val settle: Float
-        get() {
-            if (finished) return 1f
-            val seconds = (elapsedMs - CycloMotion.LettersStartDelayMs) / 1000f
-            return springProgress(seconds, settleSpring, velocity = SettleStartVelocity / (revealMs / 1000f))
+            return CycloMotion.Decelerate.transform((t / revealMs).coerceIn(0f, 1f))
         }
 
     /**
@@ -149,15 +126,6 @@ class LetterRevealState(
         /** O tamanho do "Hello!" (header-big, 39): o desfoque das letras é proporcional a ele. */
         const val HelloFontSizeSp = 39f
 
-        /**
-         * Rigidez da mola do [settle], em "ω × duração": 7,4 deixa-a a 0,2 % do fim quando a
-         * última letra acaba (o resto não se vê).
-         */
-        private const val SettleOmegaSeconds = 7.4f
-
-        /** Velocidade inicial do [settle] (em durações por segundo): parte já a andar, sem arranque. */
-        private const val SettleStartVelocity = 2.6f
-
         /** A parte do tempo de cada letra em que a opacidade chega ao fim. */
         private const val AlphaShare = 0.62f
 
@@ -179,9 +147,8 @@ class LetterRevealState(
 fun rememberLetterReveal(
     text: String,
     spacingEm: Float = CycloMotion.HelloLetterSpacingEm,
-    settles: Boolean = false,
     clockMs: (() -> Float)? = null,
-): LetterRevealState = remember(text, spacingEm, settles, clockMs != null) { LetterRevealState(text, spacingEm, settles, clockMs) }
+): LetterRevealState = remember(text, spacingEm, clockMs != null) { LetterRevealState(text, spacingEm, clockMs) }
 
 /**
  * O texto de [state] letra a letra. Sem animações no sistema, as letras aparecem só com fade,
