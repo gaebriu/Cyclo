@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets com a Paleta de cores do Android (Cyclo 3.2.8), modo claro: os papéis do Material 3 nos tons da paleta do sistema mais próximos (Android 13; no 14+, values-v34). O lançador resolve-os ao mostrar o widget: seguem a paleta e o modo claro/escuro sem a app correr. -->
+<resources>
+    <color name="widget_you_surface">@android:color/system_neutral1_50</color>
+    <color name="widget_you_on_surface">@android:color/system_neutral1_900</color>
+    <color name="widget_you_on_surface_variant">@android:color/system_neutral2_700</color>
+    <color name="widget_you_outline_variant">@android:color/system_neutral2_200</color>
+    <color name="widget_you_primary">@android:color/system_accent1_600</color>
+    <color name="widget_you_on_primary">@android:color/system_accent1_0</color>
+    <color name="widget_you_secondary_container">@android:color/system_accent2_100</color>
+    <color name="widget_you_on_secondary_container">@android:color/system_accent2_900</color>
+    <color name="widget_you_surface_highest">@android:color/system_neutral1_100</color>
+</resources>

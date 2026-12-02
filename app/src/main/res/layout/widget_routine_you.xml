@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Routine Widget com a Paleta de cores do Android (Cyclo 3.2.8; o normal é widget_routine.xml).
+    O desenho é o do Figma (244:48), em camadas: cada papel de cor é uma máscara (ALPHA_8) num
+    ImageView tingido aqui com o papel do Material 3 (values*/widget_colors.xml). O lançador resolve
+    as cores ao mostrar o widget, por isso seguem a paleta e o modo claro/escuro sem redesenhar.
+    Os botões são máscaras pequenas dentro das zonas de toque. Sem grão nem sombras.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true">
+
+    <FrameLayout
+        android:id="@+id/widget_card"
+        android:layout_width="345dp"
+        android:layout_height="171dp"
+        android:layout_gravity="center">
+
+        <ImageView android:id="@+id/widget_you_surface" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_surface" />
+        <ImageView android:id="@+id/widget_you_primary" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/widget_you_variant" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
+        <ImageView android:id="@+id/widget_image" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface" android:importantForAccessibility="yes" />
+
+        <!-- edit-routine-b: secondaryContainer com o lápis em onSecondaryContainer. -->
+        <FrameLayout
+            android:id="@+id/widget_edit"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|start">
+
+            <ImageView android:id="@+id/widget_edit_fill" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_secondary_container" />
+            <ImageView android:id="@+id/widget_edit_icon" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_secondary_container" />
+        </FrameLayout>
+
+        <!-- activate/deactivate-routine-b: ligado primary + onPrimary; desligado surfaceContainerHighest + onSurfaceVariant. -->
+        <FrameLayout
+            android:id="@+id/widget_toggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|start">
+
+            <ImageView android:id="@+id/widget_toggle_on_fill" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_primary" />
+            <ImageView android:id="@+id/widget_toggle_on_icon" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_primary" />
+            <ImageView android:id="@+id/widget_toggle_off_fill" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_surface_highest" />
+            <ImageView android:id="@+id/widget_toggle_off_icon" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>
