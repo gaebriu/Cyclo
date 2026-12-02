@@ -14,8 +14,10 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.core.graphics.PathParser
 import com.gaebriu.cyclo.R
+import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -39,6 +41,19 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
     /** Um bitmap de [width] x [height] unidades, com o canvas já em unidades do Figma. */
     fun bitmap(width: Float, height: Float, draw: Canvas.() -> Unit): Bitmap {
         val bitmap = Bitmap.createBitmap(px(width), px(height), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(pxPerUnit, pxPerUnit)
+        canvas.draw()
+        return bitmap
+    }
+
+    /**
+     * Uma máscara (ALPHA_8, um byte por píxel) de [width] x [height] unidades, para os widgets com a
+     * Paleta de cores do Android (Cyclo 3.2.8): desenha-se a branco e o ImageView tinge-a com o papel
+     * de cor dele (android:tint no layout). Só conta o alfa.
+     */
+    fun mask(width: Float, height: Float, draw: Canvas.() -> Unit): Bitmap {
+        val bitmap = Bitmap.createBitmap(px(width), px(height), Bitmap.Config.ALPHA_8)
         val canvas = Canvas(bitmap)
         canvas.scale(pxPerUnit, pxPerUnit)
         canvas.draw()
@@ -99,6 +114,14 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
     /** O fundo do cartão (background dos dois widgets, Componentes 4): [WidgetBackground]. */
     fun Canvas.card(width: Float, height: Float) {
         WidgetBackground.draw(this, width, height, pxPerUnit)
+    }
+
+    /** A forma do cartão (cantos de 24 com o smoothing do Figma), lisa: a máscara da superfície. */
+    fun Canvas.cardShape(width: Float, height: Float) {
+        drawPath(
+            smoothRoundRectPath(width, height, WidgetBackground.CornerRadius).asAndroidPath(),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = White },
+        )
     }
 
     /**

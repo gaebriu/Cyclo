@@ -16,4 +16,17 @@
         <item name="android:scaleType">fitXY</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
+
+    <!-- Paleta de cores do Android (Cyclo 3.2.8): uma hora tingida de onSurface. -->
+    <style name="CycloWidgetSlotTextYou" parent="CycloWidgetSlotText">
+        <item name="android:tint">@color/widget_you_on_surface</item>
+    </style>
+
+    <!-- Uma camada (máscara) de um papel de cor, do tamanho do sítio onde está; a cor vem do android:tint. -->
+    <style name="CycloWidgetLayer">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:scaleType">fitXY</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
 </resources>
