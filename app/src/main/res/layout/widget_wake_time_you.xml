@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Wake Time Widget com a Paleta de cores do Android (Cyclo 3.2.8; o normal é widget_wake_time.xml).
+    O desenho é o do Figma (244:107), em camadas: cada papel de cor é uma máscara (ALPHA_8) num
+    ImageView tingido aqui com o papel do Material 3 (values*/widget_colors.xml): o cartão, os ícones
+    (primary), o separador (outlineVariant) e os textos (onSurface). As seis horas continuam a ser
+    ViewFlippers, com as horas tingidas de onSurface. Sem grão nem sombras.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true">
+
+    <FrameLayout
+        android:id="@+id/widget_card"
+        android:layout_width="345dp"
+        android:layout_height="171dp"
+        android:layout_gravity="center">
+
+        <ImageView android:id="@+id/widget_you_surface" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_surface" />
+        <ImageView android:id="@+id/widget_you_variant" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_outline_variant" />
+        <ImageView android:id="@+id/widget_you_primary" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/widget_image" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface" android:importantForAccessibility="yes" />
+
+        <ViewFlipper android:id="@+id/slot0" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot0_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot0_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+
+        <ViewFlipper android:id="@+id/slot1" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot1_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot1_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+
+        <ViewFlipper android:id="@+id/slot2" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot2_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot2_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+
+        <ViewFlipper android:id="@+id/slot3" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot3_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot3_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+
+        <ViewFlipper android:id="@+id/slot4" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot4_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot4_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+
+        <ViewFlipper android:id="@+id/slot5" style="@style/CycloWidgetSlot">
+            <ImageView android:id="@+id/slot5_a" style="@style/CycloWidgetSlotTextYou" />
+            <ImageView android:id="@+id/slot5_b" style="@style/CycloWidgetSlotTextYou" />
+        </ViewFlipper>
+    </FrameLayout>
+</FrameLayout>

@@ -305,10 +305,10 @@ fun IntroductionFlow(
     }
 
     // save-routine-b (Cyclo 3.2.6): ao editar uma rotina já guardada, guarda as mudanças sem ir ao
-    // último passo. Compara a rotina que uma gravação escreveria AGORA com a última guardada
-    // ([savedDraft]: a que o editor abriu e, depois de cada gravação, a que se escreveu), não os toques:
-    // voltar a pôr o valor de antes esconde-o. Um estado derivado: só recompõe quando muda de lado.
-    var savedDraft by remember { mutableStateOf(initial) }
+    // último passo e (3.2.8) fecha o editor. Compara a rotina que uma gravação escreveria AGORA com
+    // a que o editor abriu ([savedDraft]), não os toques: voltar a pôr o valor de antes esconde-o.
+    // Um estado derivado: só recompõe quando muda de lado.
+    val savedDraft = remember { initial }
     val unsaved by remember(defaultRoutineName) {
         derivedStateOf {
             val original = savedDraft ?: return@derivedStateOf false
@@ -404,8 +404,9 @@ fun IntroductionFlow(
     }
 
     /**
-     * save-routine-b: a mesma gravação do "Done" ([onSave]), mas o editor fica aberto. A rotina
-     * escrita passa a ser a comparação (também se a gravação só correr bem no "Try again").
+     * save-routine-b: a mesma gravação do "Done" ([onSave]) e, como ele (Cyclo 3.2.8), o editor
+     * fecha logo que a rotina fica guardada (também se só correr bem no "Try again"). Se falhar,
+     * o editor fica aberto com as mudanças.
      */
     fun saveChanges() {
         if (saving) return
@@ -416,9 +417,9 @@ fun IntroductionFlow(
             draft,
             null,
             {
-                saving = false
-                savedDraft = draft
+                // saving fica ligado: o botão não volta a gravar enquanto o editor desce com ele.
                 CycloHaptics.confirm(view)
+                onFinished()
             },
             { saving = false },
         )

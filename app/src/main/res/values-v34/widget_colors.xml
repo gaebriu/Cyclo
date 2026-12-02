@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets com a Paleta de cores do Android, modo claro, Android 14+: os papéis exatos do Material 3 do sistema. -->
+<resources>
+    <color name="widget_you_surface">@android:color/system_surface_container_light</color>
+    <color name="widget_you_on_surface">@android:color/system_on_surface_light</color>
+    <color name="widget_you_on_surface_variant">@android:color/system_on_surface_variant_light</color>
+    <color name="widget_you_outline_variant">@android:color/system_outline_variant_light</color>
+    <color name="widget_you_primary">@android:color/system_primary_light</color>
+    <color name="widget_you_on_primary">@android:color/system_on_primary_light</color>
+    <color name="widget_you_secondary_container">@android:color/system_secondary_container_light</color>
+    <color name="widget_you_on_secondary_container">@android:color/system_on_secondary_container_light</color>
+    <color name="widget_you_surface_highest">@android:color/system_surface_container_highest_light</color>
+</resources>
