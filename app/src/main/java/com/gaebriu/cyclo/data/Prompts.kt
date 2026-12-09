@@ -198,8 +198,24 @@ class PromptStore(context: Context) {
         _memory.value = read()
     }
 
+    /** O "Undo" do X (Cyclo 3.2.9): repõe o que [before] tinha guardado para este [prompt]. */
+    fun undoDismiss(prompt: CycloPrompt, before: PromptMemory) {
+        val edit = prefs.edit()
+        when (prompt) {
+            CycloPrompt.SleepEvaluation ->
+                before.sleepDismissedDay?.let { edit.putString(KeySleepDay, it.toString()) } ?: edit.remove(KeySleepDay)
+            CycloPrompt.NeverMissBedtime -> edit.putLong(KeyNeverMissAt, before.neverMissDismissedAt)
+            CycloPrompt.KeepWaterFlowing -> edit.putLong(KeyWaterAt, before.waterDismissedAt)
+            CycloPrompt.KeepProgressSafe -> edit.putInt(KeyBackupVersion, before.backupDismissedVersion)
+            CycloPrompt.NewUpdate -> return
+        }
+        edit.apply()
+        _memory.value = read()
+    }
+
     /**
-     * Repôs-se uma cópia (com sucesso): se ela traz uma semana de progresso, o keep-your-progress-safe
+     * Repôs-se uma cópia (com sucesso)
+: se ela traz uma semana de progresso, o keep-your-progress-safe
      * fechado nesta versão volta a poder aparecer (se as cópias automáticas estiverem desligadas).
      */
     fun dataRestored(contents: BackupContents) {

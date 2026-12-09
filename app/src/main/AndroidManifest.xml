@@ -13,12 +13,19 @@
          Cyclo 2.0 a app não descarrega nem instala o .apk (sem REQUEST_INSTALL_PACKAGES): o aviso
          abre a página da release. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Add to clock app" (Cyclo 3.2.9): envia a rotina como alarme para a app de relógio
+         (AlarmClock.ACTION_SET_ALARM; ver reminder/ClockApp.kt). Permissão normal, sem pedido. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
     </queries>
+
 
     <application
         android:name=".CycloApplication"

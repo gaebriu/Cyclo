@@ -56,7 +56,11 @@ import java.time.format.DateTimeParseException
  * lembretes ("bedtimeReminder", "logSleepReminder", "hydrationReminder") deixaram de ir na cópia: as
  * cópias antigas que os trazem continuam válidas e esses valores são ignorados ao repor (como
  * "use24Hour"); os lembretes ficam como estão no aparelho.
+ *
+ * Cyclo 3.2.9: "archived" (as rotinas arquivadas, no formato de "routines"), opcional: sem ele o
+ * arquivo fica vazio ao repor. A versão do formato continua a 2.
  */
+
 const val BackupFormatVersion = 2
 private const val FormatName = "cyclo-backup"
 
@@ -77,6 +81,8 @@ data class BackupContents(
     val trackingOrder: List<TrackingSection>? = null,
     /** O histórico (null = a cópia não o traz, versão 1: fica o atual). */
     val history: List<DailyLog>? = null,
+    /** As rotinas arquivadas (Cyclo 3.2.9; null = a cópia não as traz, o arquivo fica vazio). */
+    val archived: List<Routine>? = null,
 )
 
 /** Porque é que uma cópia não pode ser reposta. */
@@ -104,6 +110,7 @@ fun buildBackupJson(data: CycloData, exportedAt: Instant, appVersion: String): S
     val content = JSONObject()
         .put("onboarded", data.onboarded)
         .put("routines", routinesToJson(data.routines))
+        .put("archived", routinesToJson(data.archived))
         .put("dailyLog", data.dailyLog?.let(::dailyLogToJson) ?: JSONObject.NULL)
         .put("history", historyToJson(data.history))
         .put("settings", settings)
@@ -152,6 +159,13 @@ fun parseBackup(text: String): BackupParseResult {
                 array.optJSONObject(i)?.let(::parseBackupDailyLog) ?: return BackupParseResult.Rejected(BackupProblem.Invalid)
             }
         }
+        // Cyclo 3.2.9, opcional (a versão do formato não muda): um id repetido das rotinas recebe um novo.
+        val archived = data.optJSONArray("archived")?.let { array ->
+            val parsed = parseBackupRoutines(array) ?: return BackupParseResult.Rejected(BackupProblem.Invalid)
+            val used = routines.mapTo(HashSet()) { it.id }
+            var nextId = maxOf(used.maxOrNull() ?: 0L, parsed.maxOfOrNull { it.id } ?: 0L) + 1L
+            parsed.map { r -> if (used.add(r.id)) r else r.copy(id = nextId++).also { used.add(it.id) } }
+        }
         val settings = data.optJSONObject("settings") ?: JSONObject()
         val age = if (settings.isNull("age")) null else settings.optInt("age", -1).takeIf { it in AgeRange }
         if (!settings.isNull("age") && settings.has("age") && age == null) {
@@ -173,6 +187,7 @@ fun parseBackup(text: String): BackupParseResult {
                     normalizeTrackingOrder(List(array.length()) { array.optString(it) }.mapNotNull { enumOrNull<TrackingSection>(it) })
                 },
                 history = history,
+                archived = archived,
             ),
         )
     } catch (e: JSONException) {

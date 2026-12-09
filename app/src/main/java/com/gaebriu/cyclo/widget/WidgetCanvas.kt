@@ -113,7 +113,8 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
 
     /** O fundo do cartão (background dos dois widgets, Componentes 4): [WidgetBackground]. */
     fun Canvas.card(width: Float, height: Float) {
-        WidgetBackground.draw(this, width, height, pxPerUnit)
+        WidgetBackground.draw(this, width, height)
+
     }
 
     /** A forma do cartão (cantos de 24 com o smoothing do Figma), lisa: a máscara da superfície. */

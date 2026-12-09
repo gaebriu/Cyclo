@@ -79,8 +79,14 @@ private class EdgeStepLayer(val layer: GraphicsLayer) {
 
 /**
  * Faixa do topo ou do fundo do ecrã ("fx progressive-blur-top" / "-bottom"): o que passa por baixo
- * desfoca-se cada vez mais até à borda do ecrã (24 do Figma na borda, 0 na borda de dentro), com o
- * gradiente escuro do Figma por cima.
+ * desfoca-se cada vez mais até à borda do ecrã ([figmaBlur] do Figma na borda, 15 desde a 3.2.9; 0
+ * na borda de dentro), com o gradiente escuro do Figma por cima.
+ *
+ * Cyclo 3.2.9: o desfoque progressivo nativo do Compose 1.13 (Modifier.blur com BlurRadiusSpec) foi
+ * analisado e não se usa: faz duas passagens de RuntimeShader à resolução inteira, com um ciclo de
+ * amostras do tamanho do raio por píxel (o mesmo tipo de shader que já pesou demais aqui), enquanto
+ * este usa o desfoque do sistema sobre uma cópia a meia resolução.
+
  *
  * O desfoque progressivo faz-se com cópias do fundo ([LocalBackdrop]) desfocadas pelo desfoque do
  * sistema e reveladas por máscaras em gradiente, em degraus ([EdgeSteps]). Antes era um shader
@@ -150,6 +156,8 @@ fun ProgressiveBlurEdge(
                 }
                 val edge = shade.copy(alpha = shade.alpha * a)
                 val inner = shade.copy(alpha = 0f)
+
+
                 drawRect(Brush.verticalGradient(if (top) listOf(edge, inner) else listOf(inner, edge)))
                 // Sem as texturas avançadas, o desfoque dá lugar a um gradiente #010101 que faz o
                 // mesmo papel: o conteúdo some-se suavemente a caminho da borda do ecrã.

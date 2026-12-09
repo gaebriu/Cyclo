@@ -13,8 +13,6 @@ import com.gaebriu.cyclo.ui.theme.CycloType
 class UpdateUi(
     /** A tag da release (identifica o aviso: outra tag é outro aviso). */
     val tag: String,
-    /** A versão nova como se mostra ("Beta 1.0"). */
-    val versionLabel: String,
     /** A release tem um .apk ("Download on GitHub"); senão o botão diz "See what's new". */
     val hasApk: Boolean,
 )
@@ -38,7 +36,7 @@ internal fun UpdateGroup(
     modifier: Modifier = Modifier,
 ) {
     PromptCard(
-        title = stringResource(R.string.update_title, update.versionLabel),
+        title = stringResource(R.string.update_title),
         text = stringResource(R.string.update_subtitle),
         buttonText = stringResource(if (update.hasApk) R.string.update_download else R.string.update_view_release),
         onButton = onOpen,

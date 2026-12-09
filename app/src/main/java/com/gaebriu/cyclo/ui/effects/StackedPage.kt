@@ -34,7 +34,15 @@ fun Modifier.stackedPage(
     val local = position() - index
     renderEffect = null
     when {
-        local <= -1f || (hasNext && local >= 1f) -> alpha = 0f
+        // A seguinte, ainda por entrar, fica também fora do ecrã: invisível por cima da atual, ficava
+        // com os toques (Cyclo 3.2.9: com o scroll da página inteira, o dedo agarrava o scroll dela,
+        // que depois subia com o dedo, e a passagem parava).
+        local <= -1f -> {
+            alpha = 0f
+            translationY = size.height
+        }
+        hasNext && local >= 1f -> alpha = 0f
+
         local <= 0f -> {
             // A entrar (ou a resistência para trás na primeira página): vem de baixo.
             if (effects.animationsEnabled) translationY = -local * size.height else alpha = 1f + local

@@ -38,6 +38,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.gaebriu.cyclo.ui.components.AnchoredMenuHost
+import com.gaebriu.cyclo.ui.components.ActionMenuItem
+import com.gaebriu.cyclo.ui.components.CycloActionMenu
+
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.CycloData
+import com.gaebriu.cyclo.data.DailyLog
 import com.gaebriu.cyclo.data.CycloPrompt
 import com.gaebriu.cyclo.data.PromptMemory
 import com.gaebriu.cyclo.data.FeedSection
@@ -91,6 +97,12 @@ class MainActions(
     val onAddWidget: (Routine) -> Unit,
     /** "Add as a widget" do menu do Wake Time do Feed: fixa o Wake Time Widget. */
     val onAddWakeWidget: () -> Unit,
+    /** "Add to clock app" do more-b (Cyclo 3.2.9): envia a rotina para a app de relógio. */
+    val onAddToClock: (Routine) -> Unit,
+    /** "Archive" do more-b (Cyclo 3.2.9). */
+    val onArchiveRoutine: (Routine) -> Unit,
+    /** "Add from archive" do menu do "+" (Cyclo 3.2.9): abre as Archived routines. */
+    val onOpenArchive: () -> Unit,
     val onCaffeineChange: (Int) -> Unit,
     /** O "+" e o "−" da água (passos de 250 mL). */
     val onWaterChange: (Int) -> Unit,
@@ -160,6 +172,9 @@ private object SavedEmptySession {
 @Composable
 fun MainScreen(
     data: CycloData,
+    /** O registo do dia e o histórico: só o Feed os lê (um toque no "+" não recompõe este ecrã). */
+    dailyLog: () -> DailyLog?,
+    history: () -> List<DailyLog>,
     actions: MainActions,
     reveal: StaggeredReveal,
     glow: () -> Float,
@@ -168,6 +183,10 @@ fun MainScreen(
     bedtimeReminderOn: Boolean = true,
     hydrationReminderOn: Boolean = true,
     trackingRequest: Int = 0,
+    /** A rotina acabada de repor do arquivo (entra com zoom nas rotinas guardadas, Cyclo 3.2.9). */
+    restoredId: Long = -1L,
+    /** Quanto o ecrã de cima (editor, definições, arquivo) tapa este: 0 a 1. */
+    covered: () -> Float = { 0f },
 ) {
     val effects = LocalVisualEffects.current
     val density = LocalDensity.current
@@ -195,8 +214,10 @@ fun MainScreen(
     // processo: voltar a entrar nas rotinas guardadas, rodar ou recriar a atividade não repete).
     val savedEmptyReveal = remember { StaggeredReveal(2, startRevealed = SavedEmptySession.revealed) }
     val onSavedEmptyShown = { SavedEmptySession.revealed = true }
+    // Cyclo 3.2.9: a lupa só com duas rotinas ou mais (com uma não há o que procurar).
+    val canSearch = data.routines.size >= 2
     val searchAvailable = animateFloatAsState(
-        targetValue = if (data.routines.isNotEmpty()) 1f else 0f,
+        targetValue = if (canSearch) 1f else 0f,
         animationSpec = motionSpec(effects.animationsEnabled, CycloSprings.Snappy.float),
         label = "searchAvailable",
     )
@@ -205,10 +226,13 @@ fun MainScreen(
         query = ""
         focusManager.clearFocus()
     }
-    // A última rotina saiu com a pesquisa aberta: a caixa fecha (já não há o que procurar).
-    LaunchedEffect(data.routines.isEmpty()) {
-        if (data.routines.isEmpty() && searchOpen) closeSearch()
+    // Ficou menos de duas rotinas com a pesquisa aberta: a caixa fecha (já não há o que procurar).
+    LaunchedEffect(canSearch) {
+        if (!canSearch && searchOpen) closeSearch()
     }
+    // O action-menu-from-add-routine (Cyclo 3.2.9) e onde se ancora (o mini-menu, na janela).
+    var addMenuOpen by remember { mutableStateOf(false) }
+    val miniMenuBounds = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
 
     // O frame do Figma tem 24 dp de barra de estado e 48 dp de barra de navegação.
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -457,8 +481,8 @@ fun MainScreen(
                                 now = now,
                                 greeting = phase.greeting,
                                 routines = data.routines,
-                                dailyLog = data.dailyLog,
-                                history = data.history,
+                                dailyLog = dailyLog,
+                                history = history,
                                 age = data.age,
                                 chronotype = data.chronotype,
                                 fallAsleep = data.fallAsleep,
@@ -511,7 +535,11 @@ fun MainScreen(
                                 onEdit = actions.onEditRoutine,
                                 onToggleActive = actions.onToggleRoutine,
                                 onAddWidget = actions.onAddWidget,
+                                onAddToClock = actions.onAddToClock,
+                                onArchive = actions.onArchiveRoutine,
                                 onReorder = actions.onReorderRoutines,
+                                restoredId = restoredId,
+                                covered = covered,
                             )
                         }
                     }
@@ -522,17 +550,30 @@ fun MainScreen(
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
             MainEdgeFades(topExtra = topExtra)
 
+            // Desempenho: as listas do mini-menu e da barra ficam lembradas (uma lista nova a cada
+            // recomposição do MainScreen, ou seja a cada escrita de dados, recompunha os dois).
+            val searchLabel = stringResource(R.string.main_search)
+            val addLabel = stringResource(R.string.main_add_routine)
+            val settingsLabel = stringResource(R.string.main_settings)
+            val feedTabLabel = stringResource(R.string.main_tab_feed)
+            val savedTabLabel = stringResource(R.string.main_tab_saved)
+            val archiveEmpty by rememberUpdatedState(data.archived.isEmpty())
             MiniMenu(
-                actions = listOf(
-                    MiniMenuAction(CycloAppIconPaths.Search, stringResource(R.string.main_search)) {
-                        if (searchOpen) closeSearch() else searchOpen = true
-                    },
-                    MiniMenuAction(CycloAppIconPaths.Add, stringResource(R.string.main_add_routine), actions.onCreateRoutine),
-                    MiniMenuAction(CycloAppIconPaths.Settings, stringResource(R.string.main_settings)) {
-                        focusManager.clearFocus()
-                        actions.onOpenSettings()
-                    },
-                ),
+                actions = remember(searchLabel, addLabel, settingsLabel) {
+                    listOf(
+                        MiniMenuAction(CycloAppIconPaths.Search, searchLabel) {
+                            if (searchOpen) closeSearch() else searchOpen = true
+                        },
+                        // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
+                        MiniMenuAction(CycloAppIconPaths.Add, addLabel) {
+                            if (archiveEmpty) actions.onCreateRoutine() else addMenuOpen = true
+                        },
+                        MiniMenuAction(CycloAppIconPaths.Settings, settingsLabel) {
+                            focusManager.clearFocus()
+                            actions.onOpenSettings()
+                        },
+                    )
+                },
                 // A lupa só existe nas rotinas guardadas, e só com rotinas (o estado vazio do Figma,
                 // 255:40, tem só o + e as definições). O mini-menu alarga e encolhe com a página.
                 slot = { index ->
@@ -542,23 +583,49 @@ fun MainScreen(
                     .align(Alignment.TopEnd)
                     .padding(top = maxOf(MiniMenuTop, statusTop + 24.dp), end = CycloDimens.ScreenMargin)
                     .staggeredReveal(reveal, FeedRevealItems.MiniMenu, rise = (-12).dp)
-                    .chromeHidden(chromeHide),
+                    .chromeHidden(chromeHide)
+                    .onGloballyPositioned { miniMenuBounds[0] = it.boundsInWindow() },
             )
 
             MainNavigationBar(
                 selected = tab,
                 pagePosition = position,
                 onSelect = ::selectTab,
-                descriptions = listOf(
-                    stringResource(R.string.main_tab_feed),
-                    stringResource(R.string.main_tab_saved),
-                ),
+                descriptions = remember(feedTabLabel, savedTabLabel) { listOf(feedTabLabel, savedTabLabel) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInset)
                     .staggeredReveal(reveal, FeedRevealItems.NavigationBar, rise = CycloMotion.FeedRevealRise * 2)
                     .chromeHidden(chromeHide),
             )
+
+            // action-menu-from-add-routine (8004:217; no Figma só como componente): abre a partir do
+            // topo dos ícones do mini-menu, alinhado pela direita dele, como o menu do "..." do Feed
+            // abre a partir do ícone dele.
+            AnchoredMenuHost(
+                visible = addMenuOpen,
+                anchor = {
+                    val b = miniMenuBounds[0]
+                    val iconTop = b.top + with(density) { ((MiniMenuHeight - 15.dp) / 2).toPx() }
+                    androidx.compose.ui.geometry.Rect(b.left, iconTop, b.right, b.bottom)
+                },
+                onDismiss = { addMenuOpen = false },
+                bottomMargin = bottomReserve,
+                alignEnd = true,
+            ) {
+                val create = stringResource(R.string.add_menu_create)
+                val fromArchive = stringResource(R.string.add_menu_from_archive)
+                CycloActionMenu(
+                    items = remember(create, fromArchive) { listOf(ActionMenuItem(create), ActionMenuItem(fromArchive)) },
+                    selectedIndex = -1,
+                    onItemClick = { index ->
+                        addMenuOpen = false
+                        focusManager.clearFocus()
+                        if (index == 0) actions.onCreateRoutine() else actions.onOpenArchive()
+                    },
+                )
+            }
+
         }
     }
 }

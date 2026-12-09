@@ -84,7 +84,11 @@ fun CycloTimeUnitPicker(
     manyChoices: Boolean = false,
     label: (Int) -> String = ::format,
     onWheelMove: ((Float) -> Unit)? = null,
+    cyclic: Boolean = true,
 ) {
+    // Cyclo 3.2.9: sem [cyclic] (o AM-PM), a roda pára nos dois extremos em vez de dar a volta.
+    val limit = (valueCount - 1).toFloat()
+    fun bound(p: Float) = if (cyclic) p else p.coerceIn(0f, limit)
     val density = LocalDensity.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -135,14 +139,14 @@ fun CycloTimeUnitPicker(
         }
     }
 
-    val dragState = rememberDraggableState { delta -> position -= delta / stepPx }
+    val dragState = rememberDraggableState { delta -> position = bound(position - delta / stepPx) }
 
     fun nudge(direction: Int) {
         motion?.cancel()
         motion = scope.launch {
             animate(
                 initialValue = position,
-                targetValue = position.roundToInt() + direction.toFloat(),
+                targetValue = bound(position.roundToInt() + direction.toFloat()),
                 animationSpec = CycloSprings.PickerSettle.float,
             ) { v, _ -> position = v }
         }
@@ -171,7 +175,8 @@ fun CycloTimeUnitPicker(
                 onDragStopped = { velocity ->
                     // Dedo para cima = valores a subir; a velocidade passa de px/s para valores/s.
                     val unitsPerSecond = -velocity / stepPx
-                    motion = scope.launch { land(position, unitsPerSecond) { position = it } }
+                    motion = scope.launch { land(position, unitsPerSecond, ::bound) { position = bound(it) }
+ }
                 },
             ),
     ) {
@@ -214,9 +219,10 @@ private fun format(number: Int): String = String.format(Locale.ROOT, "%02d", num
  * exponencial, sem segunda fase). Largada devagar (ou com o valor mais perto para trás), uma mola
  * que parte da velocidade do dedo ([CycloSprings.PickerSettle]).
  */
-private suspend fun land(from: Float, velocity: Float, set: (Float) -> Unit) {
+private suspend fun land(from: Float, velocity: Float, bound: (Float) -> Float, set: (Float) -> Unit) {
     val projected = from + velocity / PickerFriction
-    val target = projected.roundToInt().toFloat()
+    val target = bound(projected.roundToInt().toFloat())
+
     val distance = target - from
     if (abs(velocity) > PickerGlideVelocity && abs(distance) >= 0.5f && sign(distance) == sign(velocity)) {
         val duration = PickerGlideExponent * distance / velocity

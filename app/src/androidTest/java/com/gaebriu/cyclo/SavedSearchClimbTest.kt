@@ -57,7 +57,10 @@ class SavedSearchClimbTest {
                         onEdit = {},
                         onToggleActive = {},
                         onAddWidget = {},
+                        onAddToClock = {},
+                        onArchive = {},
                         onReorder = {},
+
                     )
                 }
             }
