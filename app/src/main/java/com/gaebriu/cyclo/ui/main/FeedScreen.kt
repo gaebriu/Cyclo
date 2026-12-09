@@ -205,8 +205,9 @@ fun FeedScreen(
     /** A saudação da fase do dia (ver [rememberDayPhase]); muda só nas fronteiras das faixas. */
     @androidx.annotation.StringRes greeting: Int,
     routines: List<Routine>,
-    dailyLog: DailyLog?,
-    history: List<DailyLog>,
+    /** O registo do dia e o histórico, lidos aqui: só este ecrã se recompõe quando mudam. */
+    dailyLog: () -> DailyLog?,
+    history: () -> List<DailyLog>,
     age: Int?,
     chronotype: Chronotype,
     fallAsleep: FallAsleepTime,
@@ -238,7 +239,9 @@ fun FeedScreen(
     val today = remember(routines, now) { cycloDay(routines, now) }
     // O registo onde o próximo toque cai (resolveDayLogs): o mesmo que o repositório escreve. Um só
     // arrumo por mudança, para o registo e para os gráficos (antes faziam-se dois).
-    val logs = remember(dailyLog, history, today) { resolveDayLogs(dailyLog, history, today) }
+    val todayLog = dailyLog()
+    val pastLogs = history()
+    val logs = remember(todayLog, pastLogs, today) { resolveDayLogs(todayLog, pastLogs, today) }
     val log = logs.current
     // A mesma escolha do Wake Time Widget (BedtimeEngine.feedWake): a primeira hora de acordar a 24 h.
     val next = remember(routines, now) { BedtimeEngine.feedWake(routines, now) }
@@ -578,7 +581,7 @@ private fun SectionLabel(text: String) {
  * [onBounds] recebe onde o menu se ancora: o topo do ícone e a direita do cartão.
  */
 @Composable
-private fun MoreButton(description: String, onClick: () -> Unit, onBounds: (Rect) -> Unit, modifier: Modifier = Modifier) {
+internal fun MoreButton(description: String, onClick: () -> Unit, onBounds: (Rect) -> Unit, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     Box(
         modifier = modifier
@@ -687,7 +690,7 @@ private fun UnifiedChart(description: String, chart: @Composable () -> Unit) {
 }
 
 /** Faz uma caixa maior do que o lugar que ocupa (para zonas de toque à volta de ícones pequenos). */
-private fun Modifier.layoutOutset(outset: Dp): Modifier = this.then(
+internal fun Modifier.layoutOutset(outset: Dp): Modifier = this.then(
     Modifier.layout { measurable, constraints ->
         val extra = outset.roundToPx()
         val placeable = measurable.measure(
@@ -704,7 +707,8 @@ private fun Modifier.layoutOutset(outset: Dp): Modifier = this.then(
 
 /** separator (31:19, 2066:619): linha de 2 dp com pontas redondas, #A3A2A7 a 15 % em Luminosity. */
 @Composable
-private fun Separator() {
+internal fun Separator() {
+
     val effects = LocalVisualEffects.current
     Canvas(modifier = Modifier.fillMaxWidth().height(2.dp)) {
         drawLine(
@@ -1091,9 +1095,10 @@ private fun FeelingCard(
             .padding(CardPadding),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            CycloIcon(path = CycloAppIconPaths.Mood, size = 15.dp, tint = CycloColors.MoodViolet, luminosity = false)
-            Spacer(Modifier.weight(1f))
+            // Cyclo 3.2.9 (Figma 8054:66): o pior à esquerda (sentiment_dissatisfied) e o melhor à direita (mood).
             CycloIcon(path = CycloAppIconPaths.SentimentDissatisfied, size = 15.dp, tint = CycloColors.MoodMint, luminosity = false)
+            Spacer(Modifier.weight(1f))
+            CycloIcon(path = CycloAppIconPaths.Mood, size = 15.dp, tint = CycloColors.MoodViolet, luminosity = false)
         }
         Spacer(Modifier.height(12.dp))
         CycloMeter(

@@ -101,7 +101,8 @@ fun CycloDropdownField(
         ) {
             val pxPerDp = density
             withTransform({ scale(pxPerDp, pxPerDp, Offset.Zero) }) {
-                drawPath(path = arrow, color = CycloColors.TextPrimary)
+                // Cyclo 3.2.9 (13:130): a seta passou a #A3A2A7.
+                drawPath(path = arrow, color = CycloColors.TextSecondary)
             }
         }
     }

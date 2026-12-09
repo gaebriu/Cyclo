@@ -37,9 +37,6 @@ import com.gaebriu.cyclo.ui.settings.LoadingDataOverlay
 import com.gaebriu.cyclo.ui.settings.loadingDataBlur
 import com.gaebriu.cyclo.ui.settings.rememberLoadingDataState
 import com.gaebriu.cyclo.widget.BedtimeWidgets
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -81,6 +78,7 @@ import com.gaebriu.cyclo.ui.effects.ScreenCrossfadeOverlay
 import com.gaebriu.cyclo.ui.effects.LocalScreenCrossfade
 import com.gaebriu.cyclo.ui.effects.backdropSource
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.withTimeoutOrNull
 import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
@@ -95,6 +93,8 @@ import com.gaebriu.cyclo.ui.effects.StaggeredReveal
 import com.gaebriu.cyclo.ui.main.FeedRevealItems
 import com.gaebriu.cyclo.ui.main.MainActions
 import com.gaebriu.cyclo.ui.main.MainScreen
+import com.gaebriu.cyclo.ui.main.ArchivedRoutinesScreen
+
 import com.gaebriu.cyclo.ui.main.NavigationBarHeight
 import com.gaebriu.cyclo.ui.screens.IntroductionFlow
 import com.gaebriu.cyclo.ui.screens.IntroductionMode
@@ -120,6 +120,9 @@ private const val OverlaySettings = 3
 /** A primeira abertura depois de uma atualização: o Introduction 0 e, sozinho, o Feed. */
 private const val OverlayUpdated = 4
 
+/** As Archived routines (Cyclo 3.2.9): sobem como as definições. */
+private const val OverlayArchive = 5
+
 /**
  * A app: o Feed e as rotinas guardadas por baixo e, por cima, o tutorial (só até ser feito), o
  * editor de rotinas (Introduction 2 a 5, ao criar ou editar) ou as definições.
@@ -136,7 +139,18 @@ private const val OverlayUpdated = 4
  */
 @Composable
 fun CycloApp(viewModel: CycloViewModel) {
-    val data = viewModel.data.collectAsState().value ?: return
+    // Desempenho (Cyclo 3.2.9): o registo do dia e o histórico ficam à parte do resto dos dados. Um
+    // toque no "+" só muda o registo: quem o lê é o Feed ([dayLog], [history]), e este ecrã, o
+    // MainScreen e as definições não se recompõem. [data] vem sem eles (ver [withoutLogs]): o que
+    // precisar deles fora da composição usa [latestData].
+    val allData = viewModel.data.collectAsState()
+    val settledData by remember { derivedStateOf(structuralEqualityPolicy()) { allData.value?.withoutLogs() } }
+    val dayLog by remember { derivedStateOf(structuralEqualityPolicy()) { allData.value?.dailyLog } }
+    val history by remember { derivedStateOf(structuralEqualityPolicy()) { allData.value?.history.orEmpty() } }
+    val data = settledData ?: return
+
+    /** Os dados completos (com o registo e o histórico), lidos sem os seguir: callbacks e efeitos. */
+    fun latestData() = viewModel.data.value ?: data
     val message by viewModel.message.collectAsState()
     val effects = LocalVisualEffects.current
     val scope = rememberCoroutineScope()
@@ -301,12 +315,11 @@ fun CycloApp(viewModel: CycloViewModel) {
     LaunchedEffect(viewModel) { viewModel.pickerRequests.collect { openPicker(it) } }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val latestData by rememberUpdatedState(data)
     // Os interruptores dos lembretes ("Bedtime" e "Log sleep", nas definições e no Introduction 6)
     // mostram-se ligados só com a autorização dada (da app e do canal); volta a ver-se ao regressar à
     // app (pode ter sido tirada nas definições do sistema), e os lembretes reagendam-se se mudou.
     val notifications = rememberNotificationAccess {
-        CycloSync.apply(context, latestData, animateWidgets = false)
+        CycloSync.apply(context, latestData(), animateWidgets = false)
     }
 
     // O lápis do widget: abre o editor dessa rotina (com o tutorial feito e se ela ainda existir).
@@ -314,7 +327,7 @@ fun CycloApp(viewModel: CycloViewModel) {
     LaunchedEffect(editRequest) {
         val id = editRequest ?: return@LaunchedEffect
         viewModel.consumeEditRequest()
-        if (latestData.onboarded && overlay != OverlayTutorial && latestData.routines.any { it.id == id }) openEditor(id)
+        if (latestData().onboarded && overlay != OverlayTutorial && latestData().routines.any { it.id == id }) openEditor(id)
     }
 
     // A notificação do "Log sleep" (Beta 2.3): a Tracking com o action-menu-log-sleep aberto (só se o
@@ -329,19 +342,19 @@ fun CycloApp(viewModel: CycloViewModel) {
     LaunchedEffect(viewModel) {
         viewModel.logSleepRequest.collect { requested ->
             if (!requested) return@collect
-            if (!latestData.onboarded || overlay == OverlayTutorial) {
+            if (!latestData().onboarded || overlay == OverlayTutorial) {
                 viewModel.consumeLogSleepRequest()
                 return@collect
             }
             snapshotFlow { overlay == OverlayUpdated && overlayOpen }.first { !it }
             viewModel.consumeLogSleepRequest()
-            if (overlayOpen && (overlay == OverlayEditor || overlay == OverlaySettings)) overlayOpen = false
+            if (overlayOpen && (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive)) overlayOpen = false
             // Sempre um pedido novo: se o ecrã principal já nasceu na Tracking, não muda nada; se foi
             // reposto de um estado guardado (o processo morreu em segundo plano), vai para lá.
             trackingRequest += 1
             // A folha sobe com o ecrã de cima já a meio da descida (não por cima dele).
             snapshotFlow { cover.value }.first { it <= CoverDownForSheet }
-            if (latestData.logsFor(java.time.LocalDate.now()).current.sleep == null) sleepSheetOpen = true
+            if (latestData().logsFor(java.time.LocalDate.now()).current.sleep == null) sleepSheetOpen = true
         }
     }
 
@@ -391,6 +404,14 @@ fun CycloApp(viewModel: CycloViewModel) {
         if (!BedtimeWidgets.requestPinWakeTime(context)) viewModel.widgetPinUnsupported()
     }
 
+    /** "Add to clock app" (Cyclo 3.2.9): "Try again" volta a enviar a mesma rotina. */
+    fun sendToClock(routine: com.gaebriu.cyclo.data.Routine) {
+        viewModel.clockResult(com.gaebriu.cyclo.reminder.ClockApp.send(context, routine)) { sendToClock(routine) }
+    }
+
+    // A rotina acabada de repor do arquivo (entra com zoom nas rotinas guardadas).
+    var restoredId by rememberSaveable { mutableLongStateOf(-1L) }
+
     val gitHubUrl = stringResource(R.string.github_url)
     val pendingRestore by viewModel.pendingRestore.collectAsState()
     val restoring by viewModel.restoring.collectAsState()
@@ -403,6 +424,12 @@ fun CycloApp(viewModel: CycloViewModel) {
             onToggleRoutine = { viewModel.setRoutineActive(it.id, !it.active) },
             onAddWidget = { routine -> pinWidget(routine.id) },
             onAddWakeWidget = { pinWakeWidget() },
+            onAddToClock = { sendToClock(it) },
+            onArchiveRoutine = viewModel::archiveRoutine,
+            onOpenArchive = {
+                overlay = OverlayArchive
+                overlayOpen = true
+            },
             onCaffeineChange = viewModel::changeCaffeine,
             onWaterChange = viewModel::changeWater,
             onToggleFactor = viewModel::toggleFactor,
@@ -450,10 +477,16 @@ fun CycloApp(viewModel: CycloViewModel) {
     val updateDismissedTag by viewModel.updateDismissedTag.collectAsState()
     val updateUi = availableUpdate
         ?.takeIf { it.tag != updateDismissedTag }
-        ?.let { UpdateUi(it.tag, it.version.label(), hasApk = it.apkUrl != null) }
+        ?.let { UpdateUi(it.tag, hasApk = it.apkUrl != null) }
     // Os prompts do topo das definições (o new-update-group e o keep-your-progress-safe).
-    val settingsPrompts = remember(updateUi != null, data, promptMemory) {
-        PromptRules.settings(updateUi != null, data, promptMemory, com.gaebriu.cyclo.BuildConfig.VERSION_CODE)
+    // O keep-your-progress-safe conta os dias com registos: lê os dados completos num estado derivado,
+    // que só muda o ecrã quando a lista de prompts muda (e só é lido com as definições abertas).
+    val updateShown by rememberUpdatedState(updateUi != null)
+    val latestPromptMemory by rememberUpdatedState(promptMemory)
+    val settingsPrompts by remember {
+        derivedStateOf(structuralEqualityPolicy()) {
+            allData.value?.let { PromptRules.settings(updateShown, it, latestPromptMemory, com.gaebriu.cyclo.BuildConfig.VERSION_CODE) }.orEmpty()
+        }
     }
 
     // Tudo o que fica por baixo da barra de baixo (undo-action), que o desfoca.
@@ -530,6 +563,8 @@ fun CycloApp(viewModel: CycloViewModel) {
             ) {
                 MainScreen(
                     data = data,
+                    dailyLog = { dayLog },
+                    history = { history },
                     actions = actions,
                     reveal = reveal,
                     glow = { glow.value },
@@ -537,6 +572,8 @@ fun CycloApp(viewModel: CycloViewModel) {
                     bedtimeReminderOn = reminderOn,
                     hydrationReminderOn = hydrationOn,
                     trackingRequest = trackingRequest,
+                    restoredId = restoredId,
+                    covered = coverNow,
                 )
                 // Véu #010101 a 24 % quando o Feed está recuado.
                 Box(
@@ -551,7 +588,7 @@ fun CycloApp(viewModel: CycloViewModel) {
         // Vem DEPOIS do Feed (para ter prioridade sobre o voltar das rotinas guardadas) e ANTES do
         // editor: no primeiro passo, o gesto de voltar faz o editor descer a seguir ao dedo. Os passos
         // seguintes e os menus abertos têm os seus próprios gestos, declarados depois (com prioridade).
-        PredictiveBackHandler(enabled = (overlay == OverlayEditor || overlay == OverlaySettings) && overlayOpen) { progress ->
+        PredictiveBackHandler(enabled = (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive) && overlayOpen) { progress ->
             // Beta 2.2: o mesmo alcance das páginas e, ao largar, a velocidade do dedo.
             val gesture = BackGestureVelocity()
             coverDragging = true
@@ -586,7 +623,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                         }
                     },
             ) {
-            CompositionLocalProvider(LocalCoverDrag provides if (overlay == OverlayEditor || overlay == OverlaySettings) coverDrag else null) {
+            CompositionLocalProvider(LocalCoverDrag provides if (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive) coverDrag else null) {
                 if (overlay == OverlayUpdated) {
                     // Depois de uma atualização: o "Hello!" do Introduction 0 e, no fim dele, o
                     // ecrã desce e o Feed aparece com a sua entrada. Voltar salta a espera.
@@ -606,6 +643,17 @@ fun CycloApp(viewModel: CycloViewModel) {
                         onFinished = { overlayOpen = false },
                         onAddWidget = { pinWidget(nextRoutineId(data)) },
                         notifications = notifications,
+                    )
+                } else if (overlay == OverlayArchive) {
+                    ArchivedRoutinesScreen(
+                        archived = data.archived,
+                        onClose = { overlayOpen = false },
+                        onDelete = viewModel::deleteArchived,
+                        onRestore = { routine ->
+                            // A página fecha e a rotina entra com zoom no fim das rotinas guardadas.
+                            restoredId = routine.id
+                            viewModel.restoreArchived(routine) { overlayOpen = false }
+                        },
                     )
                 } else if (overlay == OverlaySettings) {
                     SettingsScreen(
@@ -687,25 +735,25 @@ fun CycloApp(viewModel: CycloViewModel) {
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(screens)) {
             // "Restore my data": a cópia é válida; só se repõe depois de confirmar (action-menu-big).
             // Fechar a folha (arrastar, tocar fora, voltar) desiste sem mudar nada.
-            var shownRestore by remember { mutableStateOf(pendingRestore) }
-            if (pendingRestore != null) shownRestore = pendingRestore
             BottomSheetHost(
                 visible = pendingRestore != null,
                 onDismiss = viewModel::cancelRestore,
                 bottomMargin = bottomInset,
             ) {
-                val locale = com.gaebriu.cyclo.ui.i18n.rememberAppLocale()
-                val savedOn = shownRestore?.exportedAt?.let { instant ->
-                    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
-                        .withLocale(locale)
-                        .format(instant.atZone(ZoneId.systemDefault()).toLocalDate())
-                }
+                // Cyclo 3.2.9 (action-menu-big 91:48): os dois textos do Figma e "Export first", que
+                // abre a exportação sem fechar a folha (o restauro continua à espera).
                 CycloBigSheet(
                     title = stringResource(R.string.restore_sheet_title),
                     texts = listOf(
                         stringResource(R.string.restore_sheet_text_1),
-                        if (savedOn != null) stringResource(R.string.restore_sheet_text_date, savedOn) else stringResource(R.string.restore_sheet_text_no_date),
+                        stringResource(R.string.restore_sheet_text_2),
                     ),
+                    extra = {
+                        com.gaebriu.cyclo.ui.components.CycloSecondaryButton(
+                            text = stringResource(R.string.restore_sheet_export),
+                            onClick = { openPicker(FilePicker.Export) },
+                        )
+                    },
                     buttonText = stringResource(R.string.restore_sheet_confirm),
                     onButtonClick = {
                         viewModel.confirmRestore(com.gaebriu.cyclo.ui.settings.loadingDataMinMs(context.getString(R.string.restore_loading)))
@@ -721,7 +769,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                 visible = sleepSheetOpen,
                 start = remember(sleepSheetOpen) {
                     val today = java.time.LocalDate.now()
-                    data.logsFor(today).let { sleepMeterStart(it.history, it.current, today) }
+                    latestData().logsFor(today).let { sleepMeterStart(it.history, it.current, today) }
                 },
                 bottomMargin = bottomInset,
                 onDismiss = { sleepSheetOpen = false },
@@ -747,6 +795,12 @@ fun CycloApp(viewModel: CycloViewModel) {
     }
 }
 
+/**
+ * Os dados sem o registo do dia nem o histórico: mudam só quando muda outra coisa (rotinas,
+ * definições). O registo e o histórico chegam ao Feed por outro caminho (ver CycloApp).
+ */
+private fun com.gaebriu.cyclo.data.CycloData.withoutLogs() = copy(dailyLog = null, history = emptyList())
+
 /** O action-menu-log-sleep pedido pela notificação abre quando o ecrã de cima já desceu até aqui. */
 private const val CoverDownForSheet = 0.5f
 
@@ -768,7 +822,10 @@ private const val LanguageChangeTimeoutMs = 1_500L
  * Introduction 5 fixa o widget antes de a rotina ser guardada; se ela não chegar a ser guardada,
  * o widget mostra a próxima rotina a acordar.
  */
-private fun nextRoutineId(data: com.gaebriu.cyclo.data.CycloData): Long = (data.routines.maxOfOrNull { it.id } ?: 0L) + 1L
+// Cyclo 3.2.9: os ids também não se repetem com os do arquivo (o mesmo de CycloRepository.nextId).
+private fun nextRoutineId(data: com.gaebriu.cyclo.data.CycloData): Long =
+    maxOf(data.routines.maxOfOrNull { it.id } ?: 0L, data.archived.maxOfOrNull { it.id } ?: 0L) + 1L
+
 
 /** Quanto o editor desce com o gesto de voltar completo (o resto faz a mola ao largar). */
 

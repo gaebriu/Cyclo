@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** "fx blur" do loading-data (80:717): #101011 a 63 % em Luminosity sobre o desfoque de fundo 39. */
+/** "fx blur" do loading-data (80:717): #010101 a 63 % em Luminosity sobre o desfoque de fundo 39. */
 private const val VeilAlpha = 0.63f
 
 /**
@@ -181,7 +181,7 @@ fun Modifier.loadingDataBlur(state: LoadingDataState, effects: VisualEffects): M
 
 /**
  * loading-data (Componentes, 80:726): enquanto os dados são repostos, tapa o ecrã com o véu
- * (#101011 em Luminosity sobre o ecrã desfocado, ver [loadingDataBlur]) e "Bringing your data
+ * (#010101 em Luminosity sobre o ecrã desfocado, ver [loadingDataBlur]) e "Bringing your data
  * back…", com a mesma animação do texto do Introduction 7 (Beta 2.1: sem a argola de fundo).
  *
  * O véu não está numa camada à parte (sem alpha no grupo): a mistura Luminosity faz-se com o ecrã
@@ -209,9 +209,9 @@ fun LoadingDataOverlay(state: LoadingDataState, modifier: Modifier = Modifier) {
                     if (effects.blurEnabled) {
                         // O desfoque por baixo fica sempre (também sem as texturas avançadas, a
                         // exceção do loading-data); só a mistura passa a normal sem elas.
-                        drawRect(CycloColors.GlassFill.copy(alpha = VeilAlpha * v), blendMode = effects.luminosity)
+                        drawRect(CycloColors.Background.copy(alpha = VeilAlpha * v), blendMode = effects.luminosity)
                     } else {
-                        drawRect(CycloColors.GlassFill.copy(alpha = 0.9f * v))
+                        drawRect(CycloColors.Background.copy(alpha = 0.9f * v))
                     }
                 },
         )

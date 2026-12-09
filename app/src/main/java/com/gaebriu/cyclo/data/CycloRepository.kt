@@ -26,6 +26,9 @@ private val Context.cycloDataStore: DataStore<Preferences> by preferencesDataSto
 
 private val OnboardedKey = booleanPreferencesKey("onboarded")
 private val RoutinesKey = stringPreferencesKey("routines")
+
+/** As rotinas arquivadas (Cyclo 3.2.9), no mesmo JSON das rotinas. */
+private val ArchivedKey = stringPreferencesKey("archived_routines")
 private val DailyLogKey = stringPreferencesKey("daily_log")
 
 /** Sem valor guardado, as horas seguem o formato do sistema. */
@@ -86,6 +89,9 @@ private class ParseMemo<T>(private val parse: (String) -> T) {
 
 private val HistoryMemo = ParseMemo(::parseHistory)
 private val RoutinesMemo = ParseMemo(::parseRoutines)
+private val ArchivedMemo = ParseMemo(::parseRoutines)
+private val FeedOrderMemo = ParseMemo(::parseFeedOrder)
+private val TrackingOrderMemo = ParseMemo(::parseTrackingOrder)
 
 /** O DataStore da app (um só por processo: o lembrete e o widget também o leem). */
 internal val Context.cycloStore: DataStore<Preferences> get() = applicationContext.cycloDataStore
@@ -106,6 +112,7 @@ class CycloRepository(context: Context) {
             CycloData(
                 onboarded = prefs[OnboardedKey] ?: false,
                 routines = prefs[RoutinesKey]?.let(RoutinesMemo::of).orEmpty(),
+                archived = prefs.archived(),
                 dailyLog = prefs[DailyLogKey]?.let(::parseDailyLog),
                 use24Hour = prefs[Use24HourKey],
                 advancedTextures = prefs[AdvancedTexturesKey] ?: true,
@@ -120,8 +127,8 @@ class CycloRepository(context: Context) {
                 logSleepReminder = prefs[LogSleepReminderKey] ?: false,
                 hydrationReminder = prefs[HydrationReminderKey] ?: false,
                 autoBackup = prefs[AutoBackupKey] ?: false,
-                feedOrder = prefs[FeedOrderKey]?.let(::parseFeedOrder) ?: DefaultFeedOrder,
-                trackingOrder = prefs[TrackingOrderKey]?.let(::parseTrackingOrder) ?: DefaultTrackingOrder,
+                feedOrder = prefs[FeedOrderKey]?.let(FeedOrderMemo::of) ?: DefaultFeedOrder,
+                trackingOrder = prefs[TrackingOrderKey]?.let(TrackingOrderMemo::of) ?: DefaultTrackingOrder,
                 history = prefs.history(),
                 lastRunVersion = prefs[LastRunVersionKey],
             )
@@ -198,6 +205,9 @@ class CycloRepository(context: Context) {
         store.edit { prefs ->
             prefs[OnboardedKey] = true
             prefs.setRoutinesOnly(contents.routines)
+            // Cyclo 3.2.9: o arquivo é substituído também (uma cópia sem ele deixa-o vazio), para os
+            // ids das rotinas repostas nunca chocarem com os das arquivadas que já cá estavam.
+            prefs.setArchived(contents.archived.orEmpty())
             val log = contents.dailyLog
             if (log != null) prefs[DailyLogKey] = log.toJson() else prefs.remove(DailyLogKey)
             contents.age?.let { prefs[AgeKey] = it }
@@ -218,7 +228,7 @@ class CycloRepository(context: Context) {
     suspend fun addRoutine(draft: RoutineDraft, onboarding: OnboardingReminders?, nowMillis: Long) {
         store.edit { prefs ->
             val routines = prefs.routines()
-            val id = (routines.maxOfOrNull { it.id } ?: 0L) + 1L
+            val id = prefs.nextId()
             prefs.setRoutines(routines + draft.toRoutine(id, nowMillis))
             if (onboarding != null) {
                 prefs[OnboardedKey] = true
@@ -262,10 +272,57 @@ class CycloRepository(context: Context) {
             if (sameId == routine) return@edit
             // Entretanto criou-se outra rotina com o mesmo id (os ids novos são o maior + 1): a
             // apagada volta com um id novo, em vez de substituir a nova.
-            val restored = if (sameId != null) routine.copy(id = (current.maxOf { it.id }) + 1L) else routine
+            val restored = if (sameId != null || prefs.archived().any { it.id == routine.id }) routine.copy(id = prefs.nextId()) else routine
             val routines = current.toMutableList()
             routines.add(index.coerceIn(0, routines.size), restored)
             prefs.setRoutines(routines)
+        }
+    }
+
+    /**
+     * Arquiva uma rotina (Cyclo 3.2.9): sai da lista (para o resto da app é como se fosse apagada) e
+     * passa para o topo do arquivo, na mesma escrita.
+     */
+    suspend fun archiveRoutine(id: Long) {
+        store.edit { prefs ->
+            val routine = prefs.routines().firstOrNull { it.id == id } ?: return@edit
+            prefs.setRoutines(prefs.routines().filterNot { it.id == id })
+            prefs.setArchived(listOf(routine) + prefs.archived().filterNot { it.id == id })
+        }
+    }
+
+    /** O "Undo" de arquivar: sai do arquivo e volta ao mesmo lugar da lista. */
+    suspend fun unarchiveRoutine(routine: Routine, index: Int) {
+        store.edit { prefs ->
+            if (prefs.routines().any { it.id == routine.id }) return@edit
+            prefs.setArchived(prefs.archived().filterNot { it.id == routine.id })
+            val routines = prefs.routines().toMutableList()
+            routines.add(index.coerceIn(0, routines.size), routine)
+            prefs.setRoutines(routines)
+        }
+    }
+
+    /** "Add back" do arquivo: a rotina volta para o fim da lista, como estava (ligada ou desligada). */
+    suspend fun restoreArchived(id: Long) {
+        store.edit { prefs ->
+            val routine = prefs.archived().firstOrNull { it.id == id } ?: return@edit
+            prefs.setArchived(prefs.archived().filterNot { it.id == id })
+            prefs.setRoutines(prefs.routines().filterNot { it.id == id } + routine)
+        }
+    }
+
+    /** Apaga de vez uma rotina arquivada. */
+    suspend fun deleteArchived(id: Long) {
+        store.edit { prefs -> prefs.setArchived(prefs.archived().filterNot { it.id == id }) }
+    }
+
+    /** O "Undo" de apagar uma arquivada: volta ao mesmo lugar do arquivo. */
+    suspend fun restoreDeletedArchived(routine: Routine, index: Int) {
+        store.edit { prefs ->
+            val archived = prefs.archived()
+            if (archived.any { it.id == routine.id }) return@edit
+            val restored = if (prefs.routines().any { it.id == routine.id }) routine.copy(id = prefs.nextId()) else routine
+            prefs.setArchived(archived.toMutableList().apply { add(index.coerceIn(0, size), restored) })
         }
     }
 
@@ -304,6 +361,16 @@ private fun RoutineDraft.toRoutine(id: Long, nowMillis: Long) = Routine(
 )
 
 private fun Preferences.routines(): List<Routine> = this[RoutinesKey]?.let(RoutinesMemo::of).orEmpty()
+
+private fun Preferences.archived(): List<Routine> = this[ArchivedKey]?.let(ArchivedMemo::of).orEmpty()
+
+/** O id de uma rotina nova: depois do maior das rotinas E do arquivo (Cyclo 3.2.9). */
+private fun Preferences.nextId(): Long = maxOf(routines().maxOfOrNull { it.id } ?: 0L, archived().maxOfOrNull { it.id } ?: 0L) + 1L
+
+private fun MutablePreferences.setArchived(routines: List<Routine>) {
+    if (routines.isEmpty()) remove(ArchivedKey) else this[ArchivedKey] = routinesToJson(routines).toString()
+}
+
 
 private fun Preferences.history(): List<DailyLog> = this[HistoryKey]?.let(HistoryMemo::of).orEmpty()
 

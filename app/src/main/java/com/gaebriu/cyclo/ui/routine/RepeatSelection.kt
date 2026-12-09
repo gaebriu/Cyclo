@@ -58,6 +58,12 @@ class RepeatSelection(option: RepeatOption = RepeatOption.JustOnce, daysMask: In
     var isSheetOpen by mutableStateOf(false)
     var anchor by mutableStateOf(Rect.Zero)
 
+    /**
+     * A opção de antes de "Choose days" (Cyclo 3.2.9): se o utilizador tirar todos os dias, a
+     * escolha volta a esta. Uma rotina que já começa com dias escolhidos volta a "Only once".
+     */
+    var beforeDays by mutableStateOf(if (option == RepeatOption.SelectedDays) RepeatOption.JustOnce else option)
+
     val isOverlayOpen: Boolean get() = isMenuOpen || isSheetOpen
 
     fun closeOverlays() {
@@ -68,8 +74,9 @@ class RepeatSelection(option: RepeatOption = RepeatOption.JustOnce, daysMask: In
     companion object {
         /** Só se guarda a escolha (os menus abertos não sobrevivem a rodar o ecrã). */
         val Saver: Saver<RepeatSelection, Any> = listSaver<RepeatSelection, Int>(
-            save = { listOf(it.option.ordinal, it.daysMask) },
-            restore = { RepeatSelection(RepeatOption.values()[it[0]], it[1]) },
+            save = { listOf(it.option.ordinal, it.daysMask, it.beforeDays.ordinal) },
+            restore = { RepeatSelection(RepeatOption.values()[it[0]], it[1]).apply { beforeDays = RepeatOption.values()[it[2]] } },
+
         )
     }
 }

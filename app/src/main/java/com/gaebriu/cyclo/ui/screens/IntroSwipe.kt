@@ -7,17 +7,23 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Velocity
 import com.gaebriu.cyclo.ui.theme.projectedEnd
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** Velocidade (páginas por segundo) a partir da qual um lançamento muda de página, mesmo curto. */
@@ -82,9 +88,13 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
     private var travelled = 0f
     private var scrolledThisDrag = false
 
+    /** Conta os gestos que levaram as páginas (para a rede de segurança do [introSwipe]). */
+    private var generation = 0
+
     private fun start(): Boolean {
         if (!target.begin()) return false
         active = true
+        generation++
         travelled = 0f
         return true
     }
@@ -139,12 +149,18 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
     @Composable
     fun Modifier.introSwipe(): Modifier {
         val gestureInsets = WindowInsets.systemGestures
+        val scope = rememberCoroutineScope()
         return this
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .nestedScroll(connection)
             .pointerInput(this@IntroSwipe) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    // Cada toque começa sem scroll. Só o lançamento o limpava, e uma página que se
+                    // largava esticada na ponta (o bounce) não lança: ficava "com scroll" para sempre e
+                    // as páginas deixavam de seguir o dedo (Cyclo 3.2.9, com o scroll da página inteira).
+                    scrolledThisDrag = false
+
                     // A zona do gesto "início"/voltar do sistema não se pode excluir: é dele.
                     val bottomZone = gestureInsets.getBottom(this@pointerInput)
                     if (down.position.y > size.height - bottomZone) return@awaitEachGesture
@@ -158,8 +174,24 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
                             change.consume()
                             move(overSlop)
                         }
-                    } ?: return@awaitEachGesture
-                    if (!claimed) return@awaitEachGesture
+                    }
+                    if (drag == null || !claimed) {
+                        // O gesto ficou com o scroll: o nested scroll é que leva as páginas, e acaba no
+                        // lançamento ([NestedScrollConnection.onPreFling]). Mas um scroll que se larga
+                        // esticado na ponta (o bounce) não lança: as páginas ficavam a meio, "ativas", e
+                        // nenhum toque seguinte passava (Cyclo 3.2.9). Se o lançamento não chegar logo a
+                        // seguir ao levantar, acabam aqui, com a velocidade do dedo.
+                        followToLift(down.id, tracker)
+                        if (active) {
+                            val owner = generation
+                            val velocity = tracker.calculateVelocity().y
+                            scope.launch {
+                                repeat(3) { withFrameNanos { } }
+                                if (active && generation == owner) end(velocity)
+                            }
+                        }
+                        return@awaitEachGesture
+                    }
                     tracker.addPosition(drag.uptimeMillis, drag.position)
                     // Até largar. Conta também o movimento que chega no próprio "levantar" (com o
                     // sistema atrasado, o fim do gesto pode vir todo nele).
@@ -182,5 +214,16 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
                     end(if (completed) tracker.calculateVelocity().y else 0f)
                 }
             }
+    }
+
+    /** Segue o dedo [id] (sem consumir nada) até ele levantar, a medir a velocidade. */
+    private suspend fun AwaitPointerEventScope.followToLift(id: PointerId, tracker: VelocityTracker) {
+        // Já levantou no evento que acabou a espera do arrasto: não se lê o toque seguinte.
+        if (currentEvent.changes.none { it.id == id && it.pressed }) return
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == id } ?: return
+            tracker.addPosition(change.uptimeMillis, change.position)
+            if (!change.pressed) return
+        }
     }
 }

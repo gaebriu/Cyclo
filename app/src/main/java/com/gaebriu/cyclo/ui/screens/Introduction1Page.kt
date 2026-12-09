@@ -3,11 +3,9 @@
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,10 +18,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
-import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
-import com.gaebriu.cyclo.ui.effects.scrollEdgeFade
 import com.gaebriu.cyclo.ui.icons.CycloHeaderIcons
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
@@ -47,23 +43,15 @@ fun Introduction1Page(
 
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(horizontal = CycloDimens.ScreenMargin),
     ) {
         IntroIconHeader(icon = CycloHeaderIcons.Bed, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        // 7 dp de espaço + 8 dp de folga dentro da área com scroll = 15 dp até ao título.
-        // A folga deixa o desfoque do título sair do texto sem ser cortado.
+        // 7 + 8 dp = 15 dp até ao título. Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
         Spacer(Modifier.height(7.dp))
-        // O texto continua com scroll, mas sem corte a direito: as extremidades esbatem-se
-        // (fade e desfoque progressivo) quando há texto escondido desse lado.
-        val scroll = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .scrollEdgeFade(scroll, CycloDimens.ScrollEdgeFade, FigmaBlur.ScrollEdge)
-                .cycloVerticalScroll(scroll),
-        ) {
+        Column {
+
             Spacer(Modifier.height(8.dp))
 
             BasicText(
@@ -95,13 +83,13 @@ fun Introduction1Page(
                     .graphicsLayer {
                         if (effects.animationsEnabled) alpha = enter().coerceIn(0f, 1f)
                     },
-                verticalArrangement = Arrangement.spacedBy(CycloDimens.Spacing),
+                // Cyclo 3.2.9: três parágrafos, 24 dp entre eles (Figma 5:94, 8008:66, 8008:68).
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 listOf(
                     R.string.introduction_1_body_1,
                     R.string.introduction_1_body_2,
                     R.string.introduction_1_body_3,
-                    R.string.introduction_1_body_4,
                 ).forEach { paragraph ->
                     BasicText(
                         text = stringResource(paragraph),

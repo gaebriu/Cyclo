@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.ceil
+import androidx.compose.ui.graphics.nativePaint
 
 /**
  * Uma sombra do Figma (exterior ou interior) de uma superfície, desfocada UMA vez numa imagem pequena
@@ -190,7 +191,7 @@ class ShadowCache {
         val paint = Paint().apply {
             color = Color.White
             isAntiAlias = true
-            asFrameworkPaint().maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
+            nativePaint.maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
         }
         if (inner) {
             val outside = Path().apply {

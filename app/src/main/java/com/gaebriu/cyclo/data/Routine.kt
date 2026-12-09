@@ -121,7 +121,8 @@ enum class SleepFactor { IntenseExercise, HeavyLateMeal, LongLateNap }
  * O que o utilizador registou hoje no Feed: cafeína, o que pode afetar o sono e como se sente.
  * Recomeça a cada dia.
  *
- * @property mood de 0 (contente, à esquerda) a 1 (insatisfeito, à direita).
+ * @property mood de 0 (contente) a 1 (insatisfeito); desde o Cyclo 3.2.9 o medidor mostra-o espelhado
+ *                (contente à direita).
  * @property caffeineTimes quando foi registado cada café (epoch ms, do mais antigo ao mais recente).
  *                         Pode ter menos entradas do que [caffeine] (registos de versões antigas,
  *                         sem hora); nunca mais.
@@ -161,8 +162,8 @@ val DailyLog.moodLevel: Int get() = (mood.coerceIn(0f, 1f) * (MoodLevels - 1)).l
 const val MoodLevels = 5
 
 /**
- * Como dormiu (o sleep-quality-meter do action-menu-log-sleep, Componentes 5), pela ordem do medidor,
- * da esquerda para a direita. Guarda-se pelo nome.
+ * Como dormiu (o sleep-quality-meter do action-menu-log-sleep, Componentes 5), do melhor ao pior
+ * (no medidor, da direita para a esquerda desde o Cyclo 3.2.9). Guarda-se pelo nome.
  */
 enum class SleepQuality { ReallyWell, Well, Meh, Poor, VeryPoor }
 
@@ -237,6 +238,13 @@ data class CycloData(
     val routines: List<Routine>,
     val dailyLog: DailyLog?,
     /**
+     * As rotinas arquivadas (Cyclo 3.2.9), a mais recente primeiro. Para o resto da app é como se
+     * tivessem sido apagadas (Feed, lembretes, widgets): só a página "Archived routines" as vê.
+     * Os ids nunca se repetem entre as duas listas.
+     */
+    val archived: List<Routine> = emptyList(),
+    /**
+
      * Formato das horas escolhido nas definições: true = 24 h, false = 12 h (AM/PM), null = o do
      * sistema (e segue-o quando muda). Só se guarda quando o utilizador escolhe no menu. É uma
      * preferência do aparelho: não vai nas cópias.

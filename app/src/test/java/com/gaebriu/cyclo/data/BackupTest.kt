@@ -222,4 +222,16 @@ class BackupTest {
         val json = buildBackupJson(withHistory, exportedAt, "x").replace("\"Meh\"", "\"Dreamy\"")
         assertNull(valid(json).history!!.first().sleep)
     }
+
+    @Test
+    fun archivedRoutinesRoundTripWithoutIdClashes() {
+        // Cyclo 3.2.9: o arquivo vai na cópia; um id igual ao de uma rotina recebe um novo.
+        val archivedOne = Routine(3, "Old", 7, 0, RepeatOption.Everyday, 0, active = true, anchorMillis = 1L)
+        assertEquals(listOf(archivedOne), valid(buildBackupJson(data.copy(archived = listOf(archivedOne)), exportedAt, "x")).archived)
+        val clash = valid(buildBackupJson(data.copy(archived = listOf(archivedOne.copy(id = 1))), exportedAt, "x"))
+        assertEquals(listOf(3L), clash.archived!!.map { it.id })
+        // Cópias antigas, sem "archived": null (o arquivo fica vazio ao repor).
+        assertNull(valid(buildBackupJson(data, exportedAt, "x").replace("\"archived\": [],", "")).archived)
+    }
 }
+
