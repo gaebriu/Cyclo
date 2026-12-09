@@ -2,11 +2,9 @@
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +17,6 @@ import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.SwitchRow
 import com.gaebriu.cyclo.ui.icons.CycloHeaderIcons
-import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
 
@@ -52,16 +49,13 @@ fun Introduction6Page(
     modifier: Modifier = Modifier,
     iconMotion: com.gaebriu.cyclo.ui.components.IconMotion? = null,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         IntroIconHeader(icon = CycloHeaderIcons.Notifications, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
         Spacer(Modifier.height(CycloDimens.Spacing))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .cycloVerticalScroll(rememberScrollState())
-                .padding(horizontal = CycloDimens.ScreenMargin),
-        ) {
+        // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage), até ao "Done".
+        Column(modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin)) {
+
             BasicText(
                 text = stringResource(R.string.introduction_6_title),
                 style = CycloType.HeaderMedium,
@@ -69,12 +63,7 @@ fun Introduction6Page(
                     .fillMaxWidth()
                     .semantics { heading() },
             )
-            Spacer(Modifier.height(24.dp))
-            BasicText(
-                text = stringResource(R.string.introduction_6_subtitle),
-                style = CycloType.Body,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // Cyclo 3.2.9: o subtítulo saiu do Figma; o grupo fica 63 dp abaixo do título.
             Spacer(Modifier.height(63.dp))
 
             // group (2039:164): bedtime, log-sleep e hydration, 345 x 48 dp, 15 dp entre eles.

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -29,6 +30,10 @@ import kotlin.math.abs
 @Stable
 class ChromeHide internal constructor(private val scope: CoroutineScope) {
     internal val hidden = Animatable(0f)
+
+    // Desempenho: um só bloco por ecrã. Criado a cada chamada, o modificador nunca era igual e o
+    // mini-menu e a barra de navegação recompunham-se a cada escrita de dados.
+    internal val layer: GraphicsLayerScope.() -> Unit = { alpha = 1f - hidden.value }
 
     internal fun hide() {
         scope.launch { hidden.animateTo(1f, CycloSprings.ContentOut.float) }
@@ -75,4 +80,4 @@ fun Modifier.trackChromeHide(state: ChromeHide): Modifier = pointerInput(state) 
 }
 
 /** Um botão que sai de cena com [state] (só a opacidade, lida ao desenhar). */
-fun Modifier.chromeHidden(state: ChromeHide): Modifier = graphicsLayer { alpha = 1f - state.hidden.value }
+fun Modifier.chromeHidden(state: ChromeHide): Modifier = graphicsLayer(state.layer)

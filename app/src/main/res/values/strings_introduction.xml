@@ -16,10 +16,9 @@
 
     <!-- Introduction 1 -->
     <string name="introduction_1_title">Sleep cycles, what are they?</string>
-    <string name="introduction_1_body_1">When you sleep, your brain cycles through loops. One full loop takes about 90 minutes and is called a sleep cycle</string>
-    <string name="introduction_1_body_2">A full, refreshing night typically includes 4 to 6 cycles, which adds up to 6 to 9 hours of sleep</string>
-    <string name="introduction_1_body_3">Waking up between cycles feels natural and refreshing. Waking up during one causes that heavy, disoriented feeling known as sleep inertia</string>
-    <string name="introduction_1_body_4">Cyclo helps you avoid that by finding the best times to fall asleep or wake up, always aligned with the end of a cycle</string>
+    <string name="introduction_1_body_1">Your sleep comes in rounds of about 90 minutes, called sleep cycles</string>
+    <string name="introduction_1_body_2">If you wake up at the end of a cycle, you feel rested. If you wake up in the middle of one, you feel groggy</string>
+    <string name="introduction_1_body_3">Cyclo tells you when to go to bed and when to wake up, so you always wake up at the end of a cycle</string>
 
     <!-- Introduction 2 -->
     <string name="introduction_2_title">What time do you want to wake up?</string>
@@ -27,11 +26,11 @@
     <string name="introduction_2_minute">min</string>
     <!-- AM-PM-Slider (TalkBack): a caixa da metade do dia no formato de 12 h -->
     <string name="introduction_2_period">AM or PM</string>
-    <string name="introduction_2_hint">Scroll or tap to interact</string>
+    <string name="introduction_2_hint">Scroll to change the time</string>
 
     <!-- Introduction 3 -->
-    <string name="introduction_3_title">Give it a name</string>
-    <string name="introduction_3_subtitle">This will save your wake time for quick access</string>
+    <string name="introduction_3_title">Name your routine</string>
+    <string name="introduction_3_subtitle">We\'ll save it so you can use it again later</string>
     <string name="introduction_3_placeholder">Tap to write</string>
     <string name="introduction_3_listening">Listening...</string>
     <string name="introduction_3_dictate">Voice input</string>
@@ -39,26 +38,23 @@
     <string name="routine_default_name">Routine %1$d</string>
 
     <!-- Introduction 5 -->
-    <string name="introduction_5_title">Want to add it as a widget to your home screen?</string>
-    <string name="introduction_5_subtitle">If you\'d rather not, skip this part</string>
-    <string name="introduction_5_add_widget">Add as a widget</string>
+    <string name="introduction_5_title">Add it to your home screen?</string>
+    <string name="introduction_5_subtitle">You\'ll see your routine without opening the app</string>
+    <string name="introduction_5_add_widget">Add widget</string>
     <!-- Introduction 6 (Beta 2.3): os lembretes (as linhas usam settings_bedtime_reminder e settings_log_sleep_reminder) -->
-    <string name="introduction_6_title">Almost there, want to receive reminders?</string>
-    <string name="introduction_6_subtitle">If you\'d rather not, skip this part</string>
+    <string name="introduction_6_title">Almost done. Would you like us to send you reminders?</string>
     <!-- Introduction 7 (até à Beta 2.2, o 6) -->
     <string name="introduction_7_text">You’re all set!</string>
     <!-- Introduction 4 -->
-    <string name="introduction_4_title">When should it appear on your Feed?</string>
-    <string name="introduction_4_subtitle">If it\'s just for one time use, skip this part</string>
+    <string name="introduction_4_title">When should it show up in your Feed?</string>
+    <string name="introduction_4_subtitle">Only using it once? Skip this step</string>
     <string name="introduction_4_repeat_field">When to show</string>
-    <string name="repeat_just_once">Show just this once</string>
-    <string name="repeat_everyday">Everyday</string>
-    <string name="repeat_during_week">During the week</string>
-    <string name="repeat_during_weekend">During the weekend</string>
-    <string name="repeat_selected_days">Show in selected days</string>
-    <string name="repeat_choose_days_hint">Choose days</string>
-    <string name="days_sheet_title">Choose days</string>
-    <string name="days_sheet_description">This routine will repeat every week on the following days</string>
+    <string name="repeat_just_once">Only once</string>
+    <string name="repeat_everyday">Every day</string>
+    <string name="repeat_during_week">Weekdays</string>
+    <string name="repeat_during_weekend">Weekends</string>
+    <string name="repeat_selected_days">Choose days</string>
+    <string name="days_sheet_title">Repeats every week on</string>
     <string name="days_sheet_done">Done</string>
     <string name="day_short_sunday">S</string>
     <string name="day_short_monday">M</string>

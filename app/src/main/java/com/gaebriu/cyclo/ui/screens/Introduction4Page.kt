@@ -1,14 +1,11 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -17,14 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
-import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.components.CycloDropdownField
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.RoutineNameInput
@@ -54,26 +48,21 @@ fun Introduction4Page(
     modifier: Modifier = Modifier,
     iconMotion: com.gaebriu.cyclo.ui.components.IconMotion? = null,
 ) {
-    val focusManager = LocalFocusManager.current
     val nameInput = rememberRoutineNameInput(onNameChange)
     val fade = rememberFadeWithKeyboard(keepVisible = nameInput.isDictating)
     // Enquanto está (quase) escondido, o campo da repetição não aceita toques.
     val dropdownInteractive by remember { derivedStateOf { fade.value >= 0.99f } }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            // Tocar fora da caixa fecha o teclado.
-            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
+        // Cyclo 3.2.9: tocar fora da caixa fecha o teclado na página inteira (IntroPage).
+        modifier = modifier.fillMaxWidth(),
     ) {
         IntroIconHeader(icon = CycloHeaderIcons.Calendar, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
         Spacer(Modifier.height(CycloDimens.Spacing))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .cycloVerticalScroll(rememberScrollState()),
-        ) {
+        // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
+        Column {
+
             Column(modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin)) {
                 BasicText(
                     text = stringResource(R.string.introduction_4_title),

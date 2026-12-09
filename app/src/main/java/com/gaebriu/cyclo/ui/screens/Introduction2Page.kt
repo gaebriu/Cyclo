@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,7 +35,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
-import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.components.CycloTimeUnitPicker
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.PickerHeight
@@ -127,7 +124,7 @@ fun Introduction2Page(
 
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(horizontal = CycloDimens.ScreenMargin),
     ) {
         IntroIconHeader(
@@ -139,12 +136,9 @@ fun Introduction2Page(
         )
 
         Spacer(Modifier.height(CycloDimens.Spacing))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .cycloVerticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+
             BasicText(
                 text = stringResource(R.string.introduction_2_title),
                 style = CycloType.HeaderMedium,
@@ -229,6 +223,8 @@ fun Introduction2Page(
                             CycloTimeUnitPicker(
                                 value = if (pm) 1 else 0,
                                 valueCount = 2,
+                                cyclic = false,
+
                                 contentDescription = stringResource(R.string.introduction_2_period),
                                 onValueChange = { period ->
                                     val hour = wakeHour % 12 + period * 12

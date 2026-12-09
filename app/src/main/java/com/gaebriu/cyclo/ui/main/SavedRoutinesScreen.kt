@@ -125,34 +125,34 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalTime
+import androidx.compose.runtime.CompositionLocalProvider
+import com.gaebriu.cyclo.ui.effects.LocalBackdrop
+import com.gaebriu.cyclo.ui.effects.backdropSource
+import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
+import com.gaebriu.cyclo.ui.components.AnchoredMenuHost
+import com.gaebriu.cyclo.ui.components.ActionMenuItem
+import com.gaebriu.cyclo.ui.components.CycloActionMenu
+
 
 // Medidas do Figma (Saved routines, frame de 393 x 852).
 /** Os cartões começam a 126 dp do topo (39 dp abaixo do mini-menu). */
 val SavedContentTop = 126.dp
-private val CardHeight = 164.dp
-private val CardPadding = 15.dp
-private val ActionButtonSize = 39.dp
-
-/** Dias da semana desligados: #A3A2A7 a 39 %. */
-private val DayOff = CycloColors.TextSecondary.copy(alpha = 0.39f)
-
-/** "fx upper-shadow" das rotinas desligadas: #101011 a 63 % em Luminosity, por cima do texto. */
-private val DeactivatedVeil = CycloColors.GlassFill.copy(alpha = 0.63f)
 
 /** Quanto tempo a caixa de pesquisa espera, depois de o teclado e o ditado pararem, para dar a escrita por acabada. */
 private const val SearchFinishDelayMs = 350L
 
 /**
- * Rotinas guardadas: um cartão por rotina com o nome, a hora de acordar e quando aparece, e os
- * botões apagar, widget, editar e ligar/desligar. As rotinas desligadas ficam veladas (o véu
- * aparece e desaparece com uma mola), menos os botões.
+ * Rotinas guardadas: um cartão por rotina ([RoutineCard]) com o nome e o more-b, a hora de acordar e
+ * quando aparece, e os botões apagar, editar e ligar/desligar. As rotinas desligadas ficam veladas
+ * (o véu aparece e desaparece com uma mola), menos o nome, o more-b e os botões.
  *
  * - Long press num cartão e arrastar muda a ordem (ver [ReorderableColumn]); a nova ordem guarda-se
  *   ao largar ([onReorder]). Com uma pesquisa escrita não se reordena (a lista está filtrada).
- * - Apagar (Cyclo 3.2.5, [CardExitOverlay]): o cartão recolhe para o botão de apagar e apaga-se (com as
- *   texturas avançadas, também se desfoca, como o recuo da Cyclo); a meio da saída
- *   ([DeleteCollapseAt]) os de baixo começam a subir para o lugar dele. Repor (o "Undo"): volta com
- *   zoom, opacidade e um ligeiro overshoot, e os de baixo descem para lhe dar lugar.
+ * - Apagar e arquivar (Cyclo 3.2.5 e 3.2.9, [RoutineCardMotion]): o cartão recolhe para o botão tocado
+ *   (o de apagar, ou o more-b) e apaga-se; a meio da saída os de baixo sobem para o lugar dele.
+ *   Repor (o "Undo", ou "Add back" no arquivo): volta com zoom, opacidade e um ligeiro overshoot.
+ * - O more-b (Cyclo 3.2.9) abre o action-menu-from-more-b-in-routine: "Add widget", "Add to clock
+ *   app" e "Archive".
  *
  * Com a pesquisa aberta ([searchOpen]), a caixa de pesquisa (search-box) aparece no topo da lista
  * e só ficam as rotinas que respondem à pesquisa ([RoutineSearch]: nome, dias, hora, estado...). [onSearchFinished] avisa quando se acaba de escrever
@@ -160,6 +160,9 @@ private const val SearchFinishDelayMs = 350L
  *
  * Sem rotinas nenhumas, mostra o estado vazio do Figma (Saved routines (no routines), 255:40), que
  * entra de baixo para cima com a cascata do Feed na primeira vez que se vê nesta sessão ([emptyReveal]).
+ *
+ * @param restoredId a rotina reposta do arquivo (entra com zoom, quando [covered] baixa de metade, e
+ *                   a lista desce até ela).
  */
 @Composable
 fun SavedRoutinesScreen(
@@ -178,8 +181,12 @@ fun SavedRoutinesScreen(
     onEdit: (Routine) -> Unit,
     onToggleActive: (Routine) -> Unit,
     onAddWidget: (Routine) -> Unit,
+    onAddToClock: (Routine) -> Unit,
+    onArchive: (Routine) -> Unit,
     onReorder: (List<Routine>) -> Unit,
     modifier: Modifier = Modifier,
+    restoredId: Long = -1L,
+    covered: () -> Float = { 0f },
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
@@ -200,8 +207,8 @@ fun SavedRoutinesScreen(
         animationSpec = CycloMotion.SearchSpring,
         label = "search",
     )
-    val returning = remember { ReturningCards() }
-    val entering = remember(routines) { returning.update(routines) }
+    val motion = rememberRoutineCardMotion(routines)
+    val entering = remember(routines) { motion.returning.update(routines, restoredId) }
     val filtering = searchOpen && query.isNotBlank()
     // Cyclo 3.2.2: a pesquisa (RoutineSearch, no aparelho) prepara os nomes uma vez por lista de rotinas;
     // cada tecla só lê a pesquisa e percorre as rotinas uma vez (os resultados vêm pela relevância).
@@ -209,34 +216,21 @@ fun SavedRoutinesScreen(
     val visible = remember(routineSearch, query, searchOpen) {
         if (!filtering) routines else routineSearch.find(query)
     }
-    val overlayCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    // A camada de cada cartão é do ecrã (não do cartão): ao apagar, continua a desenhar-se na saída
-    // mesmo depois de o cartão sair da lista. Libertam-se quando a rotina sai e quando o ecrã sai.
-    val graphicsContext = LocalGraphicsContext.current
-    val exits = remember(graphicsContext) { CardExitState(graphicsContext) }
-    val cardLayers = remember { HashMap<Long, GraphicsLayer>() }
-    DisposableEffect(graphicsContext) {
-        onDispose {
-            cardLayers.values.forEach(graphicsContext::releaseGraphicsLayer)
-            cardLayers.clear()
-        }
-    }
-    LaunchedEffect(routines) {
-        val ids = routines.mapTo(HashSet()) { it.id }
-        cardLayers.entries.removeAll { (id, layer) -> (id !in ids).also { gone -> if (gone) graphicsContext.releaseGraphicsLayer(layer) } }
-    }
-    // Os cartões a sair, à espera de saírem da lista (a escrita é assíncrona): não se desenham (a
-    // saída desenha-os) e não se apagam duas vezes. Saem daqui quando a rotina sai da lista (ou, se
-    // a escrita falhar, ao fim de [DeleteHideTimeoutMs], e o cartão volta a ver-se).
-    val exiting = remember { mutableStateListOf<Long>() }
-    // Os que já começaram a apagar-se (um segundo toque no botão não faz nada).
-    val deleting = remember { HashSet<Long>() }
-    val latestRoutines by rememberUpdatedState(routines)
 
-    Box(modifier = modifier.fillMaxSize().onGloballyPositioned { overlayCoordinates[0] = it }) {
+    // O menu do more-b (Cyclo 3.2.9): a rotina dele e onde se ancora.
+    var menuRoutine by remember { mutableStateOf<Routine?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuAnchor by remember { mutableStateOf(Rect.Zero) }
+    val moreBounds = remember { HashMap<Long, Rect>() }
+    // A lista fica por baixo do menu: é o que ele desfoca.
+    val content = rememberBackdropLayer()
+    val menuBackdrop = LocalBackdrop.current + content
+
+    Box(modifier = modifier.fillMaxSize().onGloballyPositioned { motion.overlay = it }) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .backdropSource(content)
                 .cycloVerticalScroll(scroll)
                 // O espaço entre cartões vai dentro de cada um (encolhe com ele ao sair): tira-se o do último.
                 .padding(top = SavedContentTop, bottom = (bottomReserve - CycloDimens.Spacing).coerceAtLeast(0.dp)),
@@ -261,87 +255,89 @@ fun SavedRoutinesScreen(
                 scrollState = scroll,
                 modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin),
             ) { routine, handle, surface ->
-                val cardLayer = remember(routine.id) { cardLayers.getOrPut(routine.id) { graphicsContext.createGraphicsLayer() } }
-                val cardCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
                 Column {
-                    PoppingIn(entering = routine.id in entering, onStarted = { entering -= routine.id }) {
+                    PoppingIn(
+                        entering = routine.id in entering,
+                        onStarted = {
+                            entering -= routine.id
+                            // Reposta do arquivo: vai para o fim da lista, que desce até ela.
+                            if (routine.id == restoredId) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+                        },
+                        ready = { covered() < 0.5f },
+                    ) {
                         RoutineCard(
                             routine = routine,
-                            modifier = Modifier
-                                .graphicsLayer { alpha = if (routine.id in exiting) 0f else 1f }
-                                .then(handle)
-                                .then(surface)
-                                .onGloballyPositioned { cardCoordinates[0] = it }
-                                // O cartão desenha-se na sua camada, que a saída usa ao apagar.
-                                .drawWithContent {
-                                    cardLayer.record { this@drawWithContent.drawContent() }
-                                    drawLayer(cardLayer)
-                                },
-                            onDelete = onDelete@{
-                                if (!deleting.add(routine.id)) return@onDelete
-                                val card = cardCoordinates[0]?.takeIf { it.isAttached }
-                                val overlay = overlayCoordinates[0]?.takeIf { it.isAttached }
-                                if (!effects.animationsEnabled || card == null || overlay == null) {
-                                    onDelete(routine)
-                                    deleting -= routine.id
-                                    return@onDelete
-                                }
-                                val topLeft = overlay.localPositionOf(card, Offset.Zero)
-                                // A saída parte do botão de apagar (o primeiro dos quatro).
-                                val origin = with(density) {
-                                    Offset(
-                                        card.size.width - (CardPadding + ActionButtonSize * 4 + 15.dp * 3 - ActionButtonSize / 2).toPx(),
-                                        card.size.height - (CardPadding + ActionButtonSize / 2).toPx(),
-                                    )
-                                }
-                                // No mesmo fotograma: a saída começa a desenhar-se e o cartão deixa de se ver.
-                                val exit = exits.start(cardLayer, card.size, topLeft, origin, blur = effects.textures, density = density)
-                                exiting += routine.id
-                                // A camada passa a ser da saída (um cartão que volte com o "Undo" tem outra).
-                                cardLayers.remove(routine.id)
-                                returning.removed += routine.id
-                                CycloHaptics.shatter(view)
-                                scope.launch {
-                                    var deleted = false
-                                    try {
-                                        coroutineScope {
-                                            // A lista começa a fechar o espaço a meio da saída.
-                                            launch {
-                                                snapshotFlow { exit.progress.value >= DeleteCollapseAt }.first { it }
-                                                deleted = true
-                                                onDelete(routine)
-                                            }
-                                            exit.progress.animateTo(1f, CycloSprings.Exit.float)
-                                        }
-                                    } finally {
-                                        if (!deleted) onDelete(routine)
-                                        exits.finish(exit)
-                                    }
-                                    val gone = withTimeoutOrNull(DeleteHideTimeoutMs) {
-                                        snapshotFlow { latestRoutines.none { it.id == routine.id } }.first { it }
-                                    } != null
-                                    if (gone) {
-                                        graphicsContext.releaseGraphicsLayer(cardLayer)
-                                    } else {
-                                        // A escrita falhou: o cartão volta a ver-se, com a sua camada.
-                                        cardLayers[routine.id] = cardLayer
-                                    }
-                                    exiting -= routine.id
-                                    deleting -= routine.id
-                                }
+                            modifier = motion.card(routine.id).then(handle).then(surface),
+                            onMore = {
+                                menuRoutine = routine
+                                menuAnchor = moreBounds[routine.id] ?: Rect.Zero
+                                menuOpen = true
                             },
-                            onEdit = { onEdit(routine) },
-                            onToggleActive = { onToggleActive(routine) },
-                            onAddWidget = { onAddWidget(routine) },
-                        )
+                            onMoreBounds = { moreBounds[routine.id] = it },
+                        ) { active ->
+                            RoundActionButton(
+                                iconPath = CycloAppIconPaths.RoutineDelete,
+                                description = stringResource(R.string.saved_delete, routine.name),
+                                onClick = {
+                                    motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, { size ->
+                                        // A saída parte do botão de apagar (o primeiro dos três).
+                                        buttonCenter(size, 0, 3)
+                                    }) { onDelete(routine) }
+                                },
+                            )
+                            RoundActionButton(
+                                iconPath = CycloAppIconPaths.RoutineEdit,
+                                description = stringResource(R.string.saved_edit, routine.name),
+                                onClick = { onEdit(routine) },
+                            )
+                            ActiveToggleButton(
+                                active = active,
+                                isActive = routine.active,
+                                description = stringResource(R.string.saved_toggle, routine.name),
+                                onClick = { onToggleActive(routine) },
+                            )
+                        }
                     }
                     Spacer(Modifier.height(CycloDimens.Spacing))
                 }
             }
         }
-        CardExitOverlay(exits, Modifier.fillMaxSize())
+        RoutineCardExits(motion, Modifier.fillMaxSize())
         if (routines.isEmpty()) {
             SavedEmptyState(reveal = emptyReveal, onShown = onEmptyShown, inView = inView)
+        }
+
+        // action-menu-from-more-b-in-routine (8010:162): ancorado ao more-b, alinhado pela direita do cartão.
+        CompositionLocalProvider(LocalBackdrop provides menuBackdrop) {
+            AnchoredMenuHost(
+                visible = menuOpen && menuRoutine != null,
+                anchor = { menuAnchor },
+                onDismiss = { menuOpen = false },
+                bottomMargin = bottomReserve,
+                alignEnd = true,
+            ) {
+                val addWidget = stringResource(R.string.action_add_widget)
+                val toClock = stringResource(R.string.routine_add_to_clock)
+                val archive = stringResource(R.string.routine_archive)
+                CycloActionMenu(
+                    items = remember(addWidget, toClock, archive) {
+                        listOf(ActionMenuItem(addWidget), ActionMenuItem(toClock), ActionMenuItem(archive))
+                    },
+                    selectedIndex = -1,
+                    onItemClick = { index ->
+                        menuOpen = false
+                        val routine = menuRoutine ?: return@CycloActionMenu
+                        when (index) {
+                            0 -> onAddWidget(routine)
+                            1 -> onAddToClock(routine)
+                            // Arquivar sai como apagar (a mesma animação), a recolher para o more-b.
+                            else -> motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, { size ->
+                                moreButtonCenter(size)
+                            }) { onArchive(routine) }
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -385,65 +381,6 @@ private fun SavedEmptyState(reveal: StaggeredReveal, onShown: () -> Unit, inView
     }
 }
 
-
-/** Apagar: a fração da saída em que a lista começa a fechar o espaço do cartão (a meio). */
-private const val DeleteCollapseAt = 0.5f
-
-/** Apagar: quanto tempo o cartão fica escondido à espera de sair da lista (escrita falhada: volta). */
-private const val DeleteHideTimeoutMs = 2_000L
-
-/**
- * Memória das rotinas apagadas neste ecrã, para que uma que volte (o "Undo") entre com zoom. Não é
- * estado do Compose: só muda quando a lista de rotinas muda, dentro do `remember` que a lê.
- */
-private class ReturningCards {
-    private var previous: Set<Long>? = null
-
-    /** Ids apagados neste ecrã. */
-    val removed = HashSet<Long>()
-
-    /** As rotinas que acabaram de voltar (entram com zoom uma vez). */
-    fun update(routines: List<Routine>): MutableSet<Long> {
-        val ids = routines.mapTo(HashSet()) { it.id }
-        val before = previous
-        previous = ids
-        if (before == null) return HashSet()
-        val back = ids.filterTo(HashSet()) { it !in before && it in removed }
-        removed -= back
-        return back
-    }
-}
-
-/**
- * Um cartão que volta (o "Undo"): zoom de 90 % com opacidade, e a mola [CycloSprings.PopIn] passa
- * um pouco do tamanho final e volta (overshoot controlado), com o háptico a acompanhar. Sem
- * animações, aparece logo.
- */
-@Composable
-private fun PoppingIn(entering: Boolean, onStarted: () -> Unit, content: @Composable () -> Unit) {
-    val effects = LocalVisualEffects.current
-    val view = LocalView.current
-    val pop = remember { Animatable(if (entering && effects.animationsEnabled) 0f else 1f) }
-    val latestOnStarted by rememberUpdatedState(onStarted)
-    LaunchedEffect(Unit) {
-        if (pop.value < 1f) {
-            latestOnStarted()
-            CycloHaptics.popIn(view)
-            pop.animateTo(1f, CycloSprings.PopIn.float)
-        }
-    }
-    Box(
-        modifier = Modifier.graphicsLayer {
-            val p = pop.value
-            val scale = lerp(CycloMotion.MenuStartScale, 1f, p)
-            scaleX = scale
-            scaleY = scale
-            alpha = p.coerceIn(0f, 1f)
-        },
-    ) {
-        content()
-    }
-}
 
 /**
  * search-box: a caixa de escrever/ditar com "What are you looking for?", com o vidro do Figma
@@ -521,248 +458,3 @@ private fun Modifier.layoutHeightFraction(fraction: () -> Float): Modifier =
             layout(placeable.width, height) { placeable.place(0, 0) }
         },
     )
-
-/**
- * Cartão de uma rotina (routine 1, 2, 3): 345 x 164 dp, raio 15. Nome em cima; o sol e a hora;
- * o calendário e a repetição; e os quatro botões de 39 dp encostados à direita, 15 dp entre eles.
- */
-@Composable
-private fun RoutineCard(
-    routine: Routine,
-    modifier: Modifier = Modifier,
-    onDelete: () -> Unit,
-    onEdit: () -> Unit,
-    onToggleActive: () -> Unit,
-    onAddWidget: () -> Unit,
-) {
-    val effects = LocalVisualEffects.current
-    val active by animateFloatAsState(
-        targetValue = if (routine.active) 1f else 0f,
-        animationSpec = CycloMotion.CardSpring,
-        label = "routineActive",
-    )
-    val time = LocalTime.of(routine.wakeHour, routine.wakeMinute).format(LocalTimeFormat.current.formatter)
-    val repeatText = repeatSummary(routine)
-    val stateText = stringResource(if (routine.active) R.string.saved_state_on else R.string.saved_state_off)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // Com letra grande, o cartão cresce em vez de cortar o texto.
-            .heightIn(min = CardHeight)
-            // A sombra dos cartões (0, 4, desfoque 39, preto a 24 %; Cyclo-2 73:420, beta-3.0) só nas
-            // rotinas ligadas (a desligada, 78:558, não tem): apaga-se e volta com o interruptor.
-            .cycloCard(shadowColor = if (active > 0f) androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.24f * active) else null),
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(CardPadding)
-                // Os botões ficam por baixo do texto (com letra grande, o cartão cresce).
-                .padding(bottom = ActionButtonSize + CardPadding)
-                .semantics(mergeDescendants = true) { stateDescription = stateText },
-        ) {
-            BasicText(
-                text = routine.name,
-                style = CycloType.CardTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(14.dp))
-            InfoRow(CycloAppIconPaths.Sunny) { BasicText(text = time, style = CycloType.CardValue) }
-            Spacer(Modifier.height(12.dp))
-            InfoRow(CycloAppIconPaths.CalendarToday) {
-                BasicText(
-                    text = repeatText.first,
-                    style = CycloType.CardValue,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = repeatText.second },
-                )
-            }
-        }
-
-        // fx upper-shadow: por cima do texto e por baixo dos botões.
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val off = 1f - active
-            if (off <= 0f) return@Canvas
-            drawPath(
-                smoothRoundRectPath(size.width, size.height, 15.dp.toPx()),
-                color = DeactivatedVeil,
-                alpha = off,
-                blendMode = effects.luminosity,
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(CardPadding),
-            horizontalArrangement = Arrangement.spacedBy(15.dp),
-        ) {
-            RoundActionButton(
-                iconPath = CycloAppIconPaths.RoutineDelete,
-                description = stringResource(R.string.saved_delete, routine.name),
-                onClick = onDelete,
-            )
-            // Fixa no ecrã principal o widget desta rotina (com a hora recomendada para dormir).
-            RoundActionButton(
-                iconPath = CycloAppIconPaths.RoutineWidget,
-                description = stringResource(R.string.saved_widget, routine.name),
-                onClick = onAddWidget,
-            )
-            RoundActionButton(
-                iconPath = CycloAppIconPaths.RoutineEdit,
-                description = stringResource(R.string.saved_edit, routine.name),
-                onClick = onEdit,
-            )
-            ActiveToggleButton(
-                active = { active },
-                isActive = routine.active,
-                description = stringResource(R.string.saved_toggle, routine.name),
-                onClick = onToggleActive,
-            )
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(iconPath: String, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 18.dp)) {
-        CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
-        Spacer(Modifier.width(6.dp))
-        content()
-    }
-}
-
-/**
- * Linha da repetição: "Show just this once", ou os dias "S M T W T F S" com os da rotina a branco
- * e os outros a #A3A2A7 a 39 %.
- */
-@Composable
-private fun repeatSummary(routine: Routine): Pair<AnnotatedString, String> {
-    if (routine.repeat == RepeatOption.JustOnce) {
-        val text = stringResource(R.string.repeat_just_once)
-        return AnnotatedString(text) to text
-    }
-    val mask = routine.repeatMask
-    val letters = Weekday.entries.map { stringResource(it.shortLabel) }
-    val names = Weekday.entries.map { stringResource(it.pluralName) }
-    val annotated = buildAnnotatedString {
-        Weekday.entries.forEachIndexed { index, day ->
-            if (index > 0) append(" ")
-            withStyle(SpanStyle(color = if (mask.hasDay(day)) CycloColors.TextPrimary else DayOff)) {
-                append(letters[index])
-            }
-        }
-    }
-    val spoken = Weekday.entries.filter { mask.hasDay(it) }.joinToString(", ") { names[it.ordinal] }
-    return annotated to spoken
-}
-
-/**
- * Botão redondo de 39 dp (delete-, add-routine-widget-, edit-routine-b): #A3A2A7 a 15 % em
- * Luminosity e borda de 2 dp em gradiente #313233 (24 %, 9 %, 24 %). Cyclo 3.2.5: sem a sombra
- * interior 0, 6, desfoque 15; a borda passou de 1 para 2 dp.
- * A zona de toque tem 48 dp (sobra para fora do círculo).
- */
-@Composable
-private fun RoundActionButton(iconPath: String, description: String, onClick: () -> Unit) {
-    val effects = LocalVisualEffects.current
-    ActionButtonFrame(description = description, onClick = onClick, role = Role.Button) {
-        Canvas(modifier = Modifier.size(ActionButtonSize)) {
-            val blend = effects.luminosity
-            val radius = size.width / 2f
-            val circle = Path().apply { addOval(Rect(Offset(radius, radius), radius)) }
-            drawPath(circle, CycloColors.TextSecondary.copy(alpha = 0.15f), blendMode = blend)
-            val edge = CycloColors.GlassBorder
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    0f to edge.copy(alpha = 0.24f),
-                    0.5f to edge.copy(alpha = 0.09f),
-                    1f to edge.copy(alpha = 0.24f),
-                ),
-                radius = radius - 1.dp.toPx(),
-                style = Stroke(2.dp.toPx()),
-                blendMode = blend,
-            )
-        }
-        CycloIcon(path = iconPath, size = ActionButtonSize, tint = CycloColors.TextPrimary)
-    }
-}
-
-/**
- * activate/deactivate-routine-b: ligado, círculo #4A3C99 liso com o visto branco; desligado,
- * #A3A2A7 a 24 % com a borda de 2 dp #A3A2A7 a 9 % e o visto a 24 %. Muda com uma mola. Cyclo 3.2.5:
- * sem a sombra interior 0, 6, desfoque 15; o ligado sem borda (antes as duas a 24 %, 1 dp).
- */
-@Composable
-private fun ActiveToggleButton(active: () -> Float, isActive: Boolean, description: String, onClick: () -> Unit) {
-    val effects = LocalVisualEffects.current
-    val view = LocalView.current
-    ActionButtonFrame(
-        description = description,
-        onClick = {
-            CycloHaptics.toggle(view, !isActive)
-            onClick()
-        },
-        role = Role.Switch,
-        haptic = false,
-        toggleable = ToggleableState(isActive),
-    ) {
-        Canvas(modifier = Modifier.size(ActionButtonSize)) {
-            val a = active().coerceIn(0f, 1f)
-            val blend = effects.luminosity
-            val radius = size.width / 2f
-            val circle = Path().apply { addOval(Rect(Offset(radius, radius), radius)) }
-            val offFill = CycloColors.TextSecondary.copy(alpha = 0.24f)
-            drawPath(circle, lerpColor(offFill, CycloColors.Accent, a))
-            // A borda só existe desligado: apaga-se a caminho do roxo.
-            if (a < 1f) {
-                drawCircle(
-                    color = CycloColors.TextSecondary.copy(alpha = 0.09f * (1f - a)),
-                    radius = radius - 1.dp.toPx(),
-                    style = Stroke(2.dp.toPx()),
-                    blendMode = blend,
-                )
-            }
-        }
-        CycloIcon(
-            path = CycloAppIconPaths.RoutineActive,
-            size = ActionButtonSize,
-            tint = CycloColors.TextPrimary,
-            alpha = { lerp(0.24f, 1f, active()) },
-        )
-    }
-}
-
-@Composable
-private fun ActionButtonFrame(
-    description: String,
-    onClick: () -> Unit,
-    role: Role,
-    haptic: Boolean = true,
-    toggleable: ToggleableState? = null,
-    content: @Composable () -> Unit,
-) {
-    val outset = (CycloDimens.TouchTarget - ActionButtonSize) / 2
-    Box(modifier = Modifier.size(ActionButtonSize)) {
-        Box(
-            modifier = Modifier
-                .layout { measurable, _ ->
-                    val extra = outset.roundToPx()
-                    val target = CycloDimens.TouchTarget.roundToPx()
-                    val placeable = measurable.measure(Constraints.fixed(target, target))
-                    layout(ActionButtonSize.roundToPx(), ActionButtonSize.roundToPx()) { placeable.place(-extra, -extra) }
-                }
-                .cycloPressable(onClick = onClick, haptic = haptic, pressedScale = CycloMotion.IconButtonPressScale, role = role)
-                .semantics {
-                    contentDescription = description
-                    if (toggleable != null) toggleableState = toggleable
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(modifier = Modifier.size(ActionButtonSize)) { content() }
-        }
-    }
-}

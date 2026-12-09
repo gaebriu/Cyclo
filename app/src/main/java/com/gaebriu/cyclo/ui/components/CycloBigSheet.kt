@@ -54,7 +54,13 @@ fun CycloBigSheet(
                 .background(CycloColors.TextPrimary.copy(alpha = 0.15f), SmoothRoundedCornerShape(1.dp)),
         )
         Spacer(Modifier.height(15.dp))
-        BasicText(text = title, style = CycloType.SheetTitle, modifier = Modifier.semantics { heading() })
+        // Cyclo 3.2.9 (228:95, 2013:65): o título ocupa a largura toda e centra-se (também em duas linhas).
+        BasicText(
+            text = title,
+            style = CycloType.SheetTitle.copy(textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+
         if (textContent != null) {
             Spacer(Modifier.height(15.dp))
             textContent()

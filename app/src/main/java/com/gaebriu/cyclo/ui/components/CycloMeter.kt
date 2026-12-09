@@ -87,6 +87,10 @@ import kotlin.math.roundToInt
  * acendem de 15 % para 39 % (o fundo acende por dentro); a luz sobe depressa ([CycloSprings.LightIn])
  * e apaga-se devagar ao largar ([CycloSprings.LightOut]), como os reflexos dos botões.
  *
+ * Sentido (Cyclo 3.2.9, Figma: emotion-meter-background rodado 180°): o pior à esquerda (verde) e o
+ * melhor à direita (roxo). Os valores guardados não mudam (0 = o melhor, como em [com.gaebriu.cyclo.data.DailyLog.mood] e
+ * [com.gaebriu.cyclo.data.SleepQuality]): o medidor só os mostra espelhados.
+ *
  * Física (Beta 2.2):
  * - A bola segue o dedo (com resistência para lá das pontas e um encaixe suave nos pontos) e, ao
  *   largar, escolhe o ponto pela posição e pelo lançamento e vai para lá com uma mola que parte
@@ -101,12 +105,12 @@ import kotlin.math.roundToInt
  * - Desenho: o fundo é uma camada própria, gravada uma vez (não se redesenha ao arrastar); a bola
  *   é uma imagem feita uma vez (os desfoques são caros) e só se move, escala e estica.
  *
- * @param value o valor guardado, de 0 (ponto da esquerda) a 1 (o da direita).
- * @param levels o nome de cada ponto (TalkBack); o número de pontos é o tamanho da lista.
+ * @param value o valor guardado, de 0 (o melhor, ponto da direita) a 1 (o pior, o da esquerda).
+ * @param levels o nome de cada ponto (TalkBack), do melhor ao pior; o número de pontos é o tamanho da lista.
  * @param onValueChange a escolha, quando a bola assenta (para a recomposição de quem guarda não cair
  *        a meio da mola).
- * @param onStepChange o ponto mais perto da bola, enquanto ela anda (ex.: o texto por cima do
- *        medidor do sono muda com ela).
+ * @param onStepChange o índice (em [levels]) do ponto mais perto da bola, enquanto ela anda (ex.: o
+ *        texto por cima do medidor do sono muda com ela).
  */
 @Composable
 fun CycloMeter(
@@ -124,7 +128,8 @@ fun CycloMeter(
     val steps = levels.size
     val last = steps - 1
     val latestOnStepChange by rememberUpdatedState(onStepChange)
-    val stored = (value * last).roundToInt().coerceIn(0, last)
+    // [step] e [stored] são posições no ecrã (0 = esquerda); o valor guardado é o espelho delas.
+    val stored = last - (value * last).roundToInt().coerceIn(0, last)
     var step by remember { mutableIntStateOf(stored) }
     // A posição da bola (0 a 1; passa um pouco das pontas com a resistência e a mola).
     val ball = remember { Animatable(stored / last.toFloat()) }
@@ -172,7 +177,7 @@ fun CycloMeter(
         // Mudou fora daqui (outro dia, restauro): a bola vai para lá.
         if (!dragging && stored != step) {
             step = stored
-            latestOnStepChange(stored)
+            latestOnStepChange(last - stored)
             if (effects.animationsEnabled) ball.animateTo(stored / last.toFloat(), CycloMotion.MoodSettleSpring) else ball.snapTo(stored / last.toFloat())
         }
     }
@@ -181,7 +186,7 @@ fun CycloMeter(
     fun setStep(newStep: Int) {
         if (newStep != step) {
             step = newStep
-            latestOnStepChange(newStep)
+            latestOnStepChange(last - newStep)
         }
     }
 
@@ -206,7 +211,7 @@ fun CycloMeter(
                 }
             } finally {
                 // Também se um arrasto novo interromper a mola (grava-se depois a escolha dele).
-                onValueChange(target)
+                onValueChange(1f - target)
             }
         }
     }
@@ -285,7 +290,7 @@ fun CycloMeter(
             .excludeFromPageSwipe()
             .semantics {
                 contentDescription = description
-                stateDescription = levels[step]
+                stateDescription = levels[last - step]
                 progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..last.toFloat(), steps - 2)
                 setProgress { target ->
                     setStep(target.roundToInt().coerceIn(0, last))
@@ -383,11 +388,12 @@ private fun MeterTrack(steps: Int, ballInset: Float, luminosity: BlendMode, glow
             .drawWithCache {
                 val pill = pillPath(size)
                 val gradient = Brush.horizontalGradient(
-                    0f to CycloColors.MoodViolet.copy(alpha = MoodGradientAlpha),
-                    0.25f to CycloColors.MoodBlue.copy(alpha = MoodGradientAlpha),
+                    // Cyclo 3.2.9: rodado 180° no Figma, verde (o pior) à esquerda e roxo (o melhor) à direita.
+                    0f to CycloColors.MoodMint.copy(alpha = MoodGradientAlpha),
+                    0.25f to CycloColors.MoodSky.copy(alpha = MoodGradientAlpha),
                     0.5f to CycloColors.MoodOkay.copy(alpha = MoodGradientAlpha),
-                    0.75f to CycloColors.MoodSky.copy(alpha = MoodGradientAlpha),
-                    1f to CycloColors.MoodMint.copy(alpha = MoodGradientAlpha),
+                    0.75f to CycloColors.MoodBlue.copy(alpha = MoodGradientAlpha),
+                    1f to CycloColors.MoodViolet.copy(alpha = MoodGradientAlpha),
                 )
                 onDrawBehind { drawPath(pill, gradient) }
             },
