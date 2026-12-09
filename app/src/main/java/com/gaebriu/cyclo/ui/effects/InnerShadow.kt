@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlin.math.abs
+import androidx.compose.ui.graphics.nativePaint
 
 /**
  * Sombra interior ("inner shadow" do Figma).
@@ -37,7 +38,7 @@ fun DrawScope.drawInnerShadow(
     val paint = Paint().apply {
         this.color = color
         isAntiAlias = true
-        asFrameworkPaint().maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
+        nativePaint.maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
     }
     clipPath(shape) {
         drawIntoCanvas { canvas -> canvas.drawPath(outside, paint) }
@@ -85,7 +86,7 @@ fun DrawScope.drawBlurredCircle(
     val paint = Paint().apply {
         this.color = color
         isAntiAlias = true
-        asFrameworkPaint().maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
+        nativePaint.maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
     }
     drawIntoCanvas { canvas -> canvas.drawCircle(center, radius, paint) }
 }
@@ -106,7 +107,7 @@ fun DrawScope.drawBlurredPath(
     val paint = Paint().apply {
         this.color = color
         isAntiAlias = true
-        asFrameworkPaint().maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
+        nativePaint.maskFilter = BlurMaskFilter(maskRadius, BlurMaskFilter.Blur.NORMAL)
     }
     drawIntoCanvas { canvas -> canvas.drawPath(path, paint) }
 }

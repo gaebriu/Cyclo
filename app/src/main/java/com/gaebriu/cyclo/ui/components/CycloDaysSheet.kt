@@ -79,12 +79,6 @@ fun CycloDaysSheet(
         Spacer(Modifier.height(Gap))
         BasicText(text = stringResource(R.string.days_sheet_title), style = TitleStyle)
 
-        Spacer(Modifier.height(Gap))
-        BasicText(
-            text = stringResource(R.string.days_sheet_description),
-            style = DescriptionStyle,
-            modifier = Modifier.fillMaxWidth(),
-        )
 
         Spacer(Modifier.height(Gap))
         DaysRow(modifier = Modifier.fillMaxWidth()) {
@@ -232,7 +226,6 @@ private val DayGap = 7.dp
  */
 private val FigmaLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val TitleStyle: TextStyle = CycloType.SheetTitle.copy(lineHeight = 18.sp, lineHeightStyle = FigmaLine)
-private val DescriptionStyle: TextStyle = CycloType.Body.copy(lineHeight = 18.sp, lineHeightStyle = FigmaLine)
 
 // Cores do Figma (6092:83 background-off, 6092:86 background-on, letras 6092:84 / 6092:87).
 private val DayFillOff = CycloColors.TextSecondary.copy(alpha = 0.24f)

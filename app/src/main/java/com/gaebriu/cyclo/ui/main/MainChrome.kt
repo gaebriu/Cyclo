@@ -66,6 +66,7 @@ import com.gaebriu.cyclo.ui.theme.FigmaBlur
 import com.gaebriu.cyclo.ui.theme.figmaBlurPx
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import androidx.compose.ui.graphics.nativePaint
 
 // Medidas do Figma (frame de 393 x 852).
 /**
@@ -86,7 +87,7 @@ private val IndicatorPitch = 87.dp
 
 /** Mini-menu (mini-menu-group): 39 dp de altura, raio 24; os ícones de 15 dp estão a 39 dp uns dos outros. */
 val MiniMenuTop = 48.dp
-private val MiniMenuHeight = 39.dp
+internal val MiniMenuHeight = 39.dp
 private val MiniMenuRadius = 24.dp
 private val MiniMenuSlot = 39.dp
 private val MiniMenuEdge = 3.dp
@@ -97,20 +98,22 @@ private const val SlotIconGrowFrom = 0.1f
 private const val SlotIconAlphaFrom = 0.45f
 
 /**
- * Faixas escuras do topo e do fundo (Cyclo 3, beta-3.2): no Feed e nas rotinas guardadas, 87 dp até #010101 a 39 % em cima e 120 dp até #010101 em baixo (antes 130 dp, preto a
- * 15 %, e preto). As definições têm as suas ([MainEdgeFades] com outros valores).
+ * Faixas escuras do topo e do fundo (Cyclo 3.2.9): no Feed e nas rotinas guardadas, 102 dp em cima e
+ * 135 dp em baixo, as duas na cor do fundo da página (#010101, de 0 a 100 %; até à 3.2.8: 87 dp até
+ * #010101 a 39 % e 120 dp até #010101). As definições e as Introduction têm as suas ([MainEdgeFades]
+ * com outros valores).
  */
-private val TopFadeHeight = 87.dp
-private val BottomFadeHeight = 120.dp
-private const val TopFadeAlpha = 0.39f
+private val TopFadeHeight = 102.dp
+private val BottomFadeHeight = 135.dp
 
 // Brilho do topo ("fx background blur"): elipse de 432 x 267 dp com o topo no topo do ecrã e
 // 63 % de grupo. O gradiente vertical vai da cor de cima (até meio da elipse) à da base.
-// - Feed: 63 % em cima, 63 % a meio e 100 % na base (Cyclo 3.2.7).
+// - Feed: 39 % em cima, 63 % a meio e 100 % na base (Cyclo 3.2.9; até à 3.2.8, 63 % em cima).
 // - Rotinas guardadas: 24 %, 39 % a meio e 24 % (o gradiente complementar, mais leve).
 private val GlowRadiusX = 216.dp
 private val GlowRadiusY = 133.5.dp
 private const val GlowGroupAlpha = 0.63f
+private const val FeedFillTop = 0.39f
 private const val FeedFill = 0.63f
 private const val FeedFillBase = 1f
 private const val SavedFillEdge = 0.24f
@@ -176,7 +179,7 @@ fun FeedTopGlow(
                 val shape = if (effects.animationsEnabled) g * lerp(GlowPulseShape, 1f, p) else 1f
                 val intensity = (if (effects.animationsEnabled) 1f else g) * lerp(GlowPulseIntensity, 1f, p)
                 val s = saved().coerceIn(0f, 1f)
-                val framework = paint.asFrameworkPaint()
+                val framework = paint.nativePaint
                 // Até onde o brilho chega (px): a área desenhada acaba aí, não no fundo do ecrã.
                 var reach = 0f
                 // Uma elipse: máscara (a mancha desfocada) × cor (o gradiente vertical dela). No
@@ -199,7 +202,7 @@ fun FeedTopGlow(
                 }
                 // A luz: o gradiente vertical da elipse (topo da elipse ao fundo dela), da hora atual.
                 val c = sky()
-                val edgeFill = lerp(FeedFill, SavedFillEdge, s)
+                val edgeFill = lerp(FeedFillTop, SavedFillEdge, s)
                 val middleFill = lerp(FeedFill, SavedFillMiddle, s)
                 val baseFill = lerp(FeedFillBase, SavedFillEdge, s)
                 val light = ellipse(GlowRadiusX.toPx(), GlowRadiusY.toPx(), FigmaBlur.FeedGlow, 1f) { b ->
@@ -255,31 +258,38 @@ fun FeedTopGlow(
  * @param topExtra quanto a barra de estado do aparelho é mais alta do que os 24 dp do Figma: a
  *                 faixa de cima cresce o mesmo, para acabar no mesmo sítio em relação ao conteúdo.
  * @param bottomAmount de 0 a 1: quanto se vê da faixa de baixo (ex.: some no fim do scroll).
- * @param topAlpha a opacidade do #010101 na borda de cima (as definições: 100 %).
- * @param bottomHeight a altura da faixa de baixo (as definições: 48 dp).
+ * @param topHeight a altura da faixa de cima, sem [topExtra] (as Introduction: 156 dp).
+ * @param bottomHeight a altura da faixa de baixo (as definições e as Introduction: 63 dp).
+ * @param figmaBlur o desfoque na borda do ecrã (o Introduction 7: 0, só o gradiente).
  */
 @Composable
 fun MainEdgeFades(
     modifier: Modifier = Modifier,
     topExtra: Dp = 0.dp,
     bottomAmount: () -> Float = { 1f },
-    topAlpha: Float = TopFadeAlpha,
+    topHeight: Dp = TopFadeHeight,
     bottomHeight: Dp = BottomFadeHeight,
+    figmaBlur: Float = FigmaBlur.EdgeProgressive,
 ) {
+    // Cyclo 3.2.9: as duas faixas na cor do fundo da página (#010101), transparente na borda de
+    // dentro e opaca na do ecrã (escolha do utilizador, no lugar do #101011 do Figma).
     Box(modifier = modifier.fillMaxSize()) {
         ProgressiveBlurEdge(
             top = true,
-            height = TopFadeHeight + topExtra,
-            figmaBlur = FigmaBlur.EdgeProgressive,
-            shade = CycloColors.Background.copy(alpha = topAlpha),
+            height = topHeight + topExtra,
+            figmaBlur = figmaBlur,
+            shade = CycloColors.Background,
         )
         ProgressiveBlurEdge(
             top = false,
             height = bottomHeight,
-            figmaBlur = FigmaBlur.EdgeProgressive,
+            figmaBlur = figmaBlur,
             shade = CycloColors.Background,
+
             modifier = Modifier.align(Alignment.BottomCenter),
             amount = bottomAmount,
+
+
         )
     }
 }
@@ -423,7 +433,8 @@ fun MainNavigationBar(
             .size(NavigationBarWidth, NavigationBarHeight)
             .cycloGlassPill(NavigationBarRadius)
             .drawBehind {
-                // feed-icon-background: #313233 a 39 % em Luminosity.
+                // feed-icon-background (Cyclo 3.2.9, 6025:74): #A3A2A7 a 15 % em Luminosity, com a
+                // opacidade 39 % do nó (antes #313233 a 39 %).
                 val blend = effects.luminosity
                 val p = pagePosition().coerceIn(0f, (MainTab.entries.size - 1).toFloat())
                 val x = IndicatorInset.toPx() + IndicatorPitch.toPx() * p
@@ -436,8 +447,8 @@ fun MainNavigationBar(
                 val left = x + (IndicatorWidth.toPx() - width) / 2f
                 val top = IndicatorInset.toPx() + (IndicatorHeight.toPx() - height) / 2f
                 drawRoundRect(
-                    color = CycloColors.GlassBorder,
-                    alpha = 0.39f,
+                    color = CycloColors.TextSecondary,
+                    alpha = 0.15f * 0.39f,
                     topLeft = Offset(left, top),
                     size = Size(width, height),
                     cornerRadius = CornerRadius(NavigationBarRadius.toPx()),

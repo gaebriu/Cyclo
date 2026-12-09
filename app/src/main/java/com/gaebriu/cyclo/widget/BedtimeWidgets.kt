@@ -306,6 +306,21 @@ object BedtimeWidgets {
         manager.updateAppWidget(appWidgetId, RemoteViews(sizes(manager, appWidgetId, RoutineHeight).associateWith { build(it) }))
     }
 
+    /** separator (244:148, 8010:133): 315 x 2 a 48 do topo, pontas redondas, #A3A2A7 a 15 % (sobre o #101011). */
+    private fun Canvas.separator(color: Int = 0x26A3A2A7) {
+        drawLine(
+            Inset,
+            48f,
+            Width - Inset,
+            48f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                strokeWidth = 2f
+                strokeCap = Paint.Cap.ROUND
+            },
+        )
+    }
+
     /**
      * O cartão do Routine Widget (Figma 244:48) em unidades do Figma: o mesmo desenho no ecrã
      * principal e na pré-visualização do lançador ([previewBitmaps]). [wake] null = sem rotina.
@@ -318,14 +333,16 @@ object BedtimeWidgets {
             val dim = if (!active && wake != null) saveLayerAlpha(0f, 0f, Width, RoutineHeight, OffContentAlpha) else -1
             // routine-name (SemiBold 15), a hora (sol) e a repetição (calendário), Medium 15.
             text(name, Inset, 15f, paint(semiBold = true), Width - Inset * 2)
+            // separator (8010:133, Cyclo 3.2.9): como o do Wake Time Widget; a hora e os dias descem 16.
+            separator()
             if (wake == null || repeat == null) {
-                text(context.getString(R.string.widget_no_routine), Inset, 47f, paint(semiBold = false), Width - Inset * 2)
+                text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(semiBold = false), Width - Inset * 2)
                 return
             }
-            icon(CycloAppIconPaths.Sunny, Inset, 48f, WidgetCanvas.White)
-            text(wake, Inset + IconToText, 47f, paint(semiBold = false), Width - Inset * 2 - IconToText)
-            icon(CycloAppIconPaths.CalendarToday, Inset, 78f, WidgetCanvas.White)
-            text(repeat, Inset + IconToText, 77f, paint(semiBold = false), Width - Inset * 2 - IconToText)
+            icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.White)
+            text(wake, Inset + IconToText, 63f, paint(semiBold = false), Width - Inset * 2 - IconToText)
+            icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.White)
+            text(repeat, Inset + IconToText, 93f, paint(semiBold = false), Width - Inset * 2 - IconToText)
             if (dim >= 0) restoreToCount(dim)
             // edit-routine-b: #A3A2A7 a 15 % e a borda #313233 a 24 %, já misturados sobre o #101011.
             circleButton(EditX, ButtonsY, fill = 0xFF262628.toInt(), border = 0x3D313233)
@@ -358,24 +375,28 @@ object BedtimeWidgets {
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
                 text(name, Inset, 15f, paint(semiBold = true, shadow = false), Width - Inset * 2)
                 if (routine == null || wake == null) {
-                    text(context.getString(R.string.widget_no_routine), Inset, 47f, paint(semiBold = false, shadow = false), Width - Inset * 2)
+                    text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(semiBold = false, shadow = false), Width - Inset * 2)
                 } else {
-                    text(wake, Inset + IconToText, 47f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
-                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 77f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(wake, Inset + IconToText, 63f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 93f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
                 }
                 restoreToCount(layer)
             })
             views.setImageViewBitmap(R.id.widget_you_primary, mask(Width, RoutineHeight) {
                 if (!shown) return@mask
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
-                icon(CycloAppIconPaths.Sunny, Inset, 48f, WidgetCanvas.White, shadow = false)
-                icon(CycloAppIconPaths.CalendarToday, Inset, 78f, WidgetCanvas.White, shadow = false)
+                icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.White, shadow = false)
+                icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.White, shadow = false)
                 restoreToCount(layer)
             })
             views.setImageViewBitmap(R.id.widget_you_variant, mask(Width, RoutineHeight) {
-                if (routine == null || !shown || routine.repeat == RepeatOption.JustOnce) return@mask
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
-                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 77f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
+                separator(WidgetCanvas.White)
+                if (routine == null || !shown || routine.repeat == RepeatOption.JustOnce) {
+                    restoreToCount(layer)
+                    return@mask
+                }
+                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 93f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
                 restoreToCount(layer)
             })
             if (!shown) return

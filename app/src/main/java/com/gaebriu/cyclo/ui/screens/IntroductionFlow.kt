@@ -1,5 +1,19 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
+import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.drawWithCache
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -77,6 +91,12 @@ import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.VisualEffects
 import com.gaebriu.cyclo.ui.effects.backdropSource
 import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+
+
 import com.gaebriu.cyclo.ui.effects.stackedPage
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
 import com.gaebriu.cyclo.ui.notifications.NotificationAccess
@@ -205,9 +225,12 @@ fun IntroductionFlow(
 
     // Primeira página empilhada: a 1 no tutorial, a 2 no editor.
     val firstPage = if (isEditor) EditorFirstStep else 1
-    val lastStep = if (isEditor) LastRoutineStep else TutorialStepCount
+    // Cyclo 3.2.9: a editar uma rotina guardada, o editor acaba no Introduction 4 (o 5, o widget, só
+    // aparece no tutorial e ao criar uma rotina nova).
+    val editorLastStep = if (initial != null) LastRoutineStep - 1 else LastRoutineStep
+    val lastStep = if (isEditor) editorLastStep else TutorialStepCount
     // A página com o "Done" (done-b): a última do editor, o Introduction 6 no tutorial.
-    val doneStep = if (isEditor) LastRoutineStep else NotificationsStep
+    val doneStep = if (isEditor) editorLastStep else NotificationsStep
     var step by rememberSaveable { mutableIntStateOf(if (isEditor) EditorFirstStep else 0) }
     // Tutorial: a página a que o Introduction 0 volta a subir (o X guarda aqui onde estava).
     var resumeStep by rememberSaveable { mutableIntStateOf(1) }
@@ -336,7 +359,7 @@ fun IntroductionFlow(
 
     // O anel (0 a 1) sai da posição das páginas: anda com elas, segue o dedo e o voltar do sistema.
     fun progressAt(p: Float): Float = if (isEditor) {
-        (p - EditorFirstStep + 1f) / (LastRoutineStep - EditorFirstStep + 1).toFloat()
+        (p - EditorFirstStep + 1f) / (editorLastStep - EditorFirstStep + 1).toFloat()
     } else {
         p / TutorialStepCount.toFloat()
     }
@@ -429,7 +452,7 @@ fun IntroductionFlow(
     val restStep: () -> Int = { (if (!isEditor && step == 0) resumeStep else step).coerceAtLeast(firstPage) }
 
     val canForward: () -> Boolean = {
-        if (isEditor) step < LastRoutineStep else step < TutorialStepCount
+        if (isEditor) step < editorLastStep else step < TutorialStepCount
     }
     // O dedo (e o "Next" do TalkBack) não passa da página do "Done": quem avança é o botão.
     val swipeForward: () -> Boolean = { canForward() && step != doneStep }
@@ -549,6 +572,7 @@ fun IntroductionFlow(
         IntroSwipe(object : IntroSwipe.Target {
             override fun begin(): Boolean {
                 if (!canNavigate()) return false
+
                 dragFrom[0] = step
                 // Começa onde as páginas se veem (a meio de uma mola também).
                 val p = shownPosition()
@@ -595,6 +619,8 @@ fun IntroductionFlow(
                 if (coverTaken[0]) coverDrag?.drag(0f)
                 // Para lá do que se pode, a resistência do iOS (em páginas, como o swipe do Feed).
                 val shown = when {
+                    // No Introduction 0 não há nada para trás: o dedo a descer não mexe nada.
+                    base < lo && enterMode -> lo
                     base < lo -> lo - rubberBand(lo - base, 1f)
                     base > hi -> hi + rubberBand(base - hi, 1f)
                     else -> base
@@ -740,8 +766,8 @@ fun IntroductionFlow(
     // página se mexe para o último passo (como o close-b dos prompts: sai ao primeiro movimento) e
     // corre na mola dela, seja qual for a velocidade do dedo: acaba antes de a página aterrar, e o
     // "Done" só entra depois disso. Nunca se veem os dois. Estados derivados: só recompõe ao mudar.
-    val towardDone by remember { derivedStateOf { shownPosition() > LastRoutineStep - 1f + SaveLeaveReach } }
-    val saveWanted by remember { derivedStateOf { unsaved && step != LastRoutineStep && !towardDone } }
+    val towardDone by remember { derivedStateOf { shownPosition() > editorLastStep - 1f + SaveLeaveReach } }
+    val saveWanted by remember { derivedStateOf { unsaved && step != editorLastStep && !towardDone } }
     val saveIn = remember { Animatable(if (saveWanted) 1f else 0f) }
     LaunchedEffect(saveWanted, effects.animationsEnabled) {
         val spec = when {
@@ -842,17 +868,16 @@ fun IntroductionFlow(
                 // ficam fora desta Box: não podem usar uma camada que os contenha. Tutorial e editor
                 // são este mesmo código: o desfoque é igual.
                 val pagesBackdrop = rememberBackdropLayer()
+                // Cyclo 3.2.9: o "Done" fica por cima da faixa de baixo (como no Figma), numa camada
+                // própria. A página dele guarda-lhe o lugar no fim do scroll ([doneHeight]) e diz onde
+                // esse lugar está ([doneY], px na página, já com o scroll e o esticão); a camada põe-no
+                // lá, com o movimento da página.
+                val doneY = remember { mutableFloatStateOf(Float.NaN) }
+                var doneHeight by remember { mutableIntStateOf(0) }
+                val doneNear by remember { derivedStateOf { abs(shownPosition() - doneStep) < 1f } }
+                val doneHeightDp = with(LocalDensity.current) { doneHeight.toDp() }
                 Box(modifier = Modifier.fillMaxSize().backdropSource(pagesBackdrop)) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        val doneBar: @Composable BoxScope.() -> Unit = {
-                            DoneButton(
-                                enabled = step == doneStep && !saving,
-                                onClick = { if (isEditor) saveEditor() else navigate(1) },
-                                bottomInset = bottomInset,
-                                reveal = { doneIn.value },
-                                effects = effects,
-                            )
-                        }
                         val page: @Composable (Int, @Composable () -> Unit) -> Unit = { index, content ->
                             if (index in shownPages) {
                                 IntroPage(
@@ -864,9 +889,13 @@ fun IntroductionFlow(
                                     active = step == index,
                                     top = contentTop,
                                     bottom = contentBottom,
+                                    bottomInset = bottomInset,
+                                    // O Introduction 7 é só o texto ao centro, sem scroll.
+                                    scrolls = index != 7,
                                     content = content,
-                                    // O "Done" desenha-se dentro da página dele (sobe, recua e desce com ela).
-                                    bottomBar = if (index == doneStep && doneShown) doneBar else null,
+                                    // O lugar do "Done", no fim do scroll da página dele.
+                                    doneHeight = if (index == doneStep) doneHeightDp else null,
+                                    onDoneY = { doneY.floatValue = it },
                                 )
                             }
                         }
@@ -917,17 +946,14 @@ fun IntroductionFlow(
                                 repeat = repeat,
                             )
                         }
-                        page(5) {
+                        if (editorLastStep >= 5) page(5) {
                             Introduction5Page(
                                 iconMotion = iconMotions[5],
-                                name = savedRoutineName,
-                                // Como no Introduction 4: o que se muda aqui passa também para a
-                                // caixa do Introduction 3 (e para a do 4).
-                                onNameChange = {
-                                    savedRoutineName = it
-                                    routineName = it
-                                },
+                                name = savedRoutineName.ifBlank { defaultRoutineName },
+                                wakeHour = wakeHour,
+                                wakeMinute = wakeMinute,
                                 repeat = repeat,
+
                                 onAddWidget = onAddWidget,
                             )
                         }
@@ -959,13 +985,74 @@ fun IntroductionFlow(
                         }
                     }
 
+                    // FIXO (Cyclo 3.2.9): as faixas das Introduction 1–7 (156 dp em cima, 63 dp em baixo,
+                    // na cor do fundo, de 0 a 100 %), por cima das páginas e debaixo do X e do anel.
+                    // Não andam com as páginas nem com o scroll. Só o gradiente: por baixo há quase sempre só o fundo liso, e as
+                    // faixas com desfoque levavam cada frame da passagem de ~20 ms para ~46 ms (emulador).
+                    IntroEdgeBands()
+
+                    // O "Done", por cima da faixa de baixo, onde a página dele lhe guarda o lugar. Só
+                    // existe com essa página à vista (por cima das páginas, apanha os toques).
+                    if (doneNear) {
+                        val doneHasNext = doneStep < lastStep
+                        val pageHeight = remember { floatArrayOf(0f) }
+                        // Onde está, em px desde o topo do ecrã: o lugar na página, mais o movimento
+                        // dela (sobe a entrar; a recuar fica, e a seguinte tapa-o de baixo para cima).
+                        val doneTop = {
+                            val local = shownPosition() - doneStep
+                            val h = pageHeight[0]
+                            var t = doneY.floatValue - (if (step == doneStep) peek.value else 0f) * h
+                            if (effects.animationsEnabled && (local <= 0f || !doneHasNext)) t -= local * h
+                            t
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { pageHeight[0] = it.height.toFloat() }
+                                .then(if (step == doneStep) Modifier else Modifier.clearAndSetSemantics { }),
+                        ) {
+                            DoneButton(
+                                enabled = step == doneStep && !saving && doneShown,
+                                onClick = { if (isEditor) saveEditor() else navigate(1) },
+                                reveal = { doneIn.value },
+                                sheetOpen = repeat.isSheetOpen,
+                                effects = effects,
+                                modifier = Modifier
+                                    .onSizeChanged { doneHeight = it.height }
+                                    .graphicsLayer {
+                                        if (doneY.floatValue.isNaN()) {
+                                            alpha = 0f
+                                            return@graphicsLayer
+                                        }
+                                        translationY = doneTop()
+                                        val local = shownPosition() - doneStep
+                                        alpha = when {
+                                            effects.animationsEnabled -> 1f
+                                            local <= 0f -> 1f + local
+                                            doneHasNext -> 1f - local
+                                            else -> 1f
+                                        }
+                                    }
+                                    .drawWithContent {
+                                        val local = shownPosition() - doneStep
+                                        if (effects.animationsEnabled && doneHasNext && local > 0f) {
+                                            // A aresta de cima da página que entra, no sítio do Done.
+                                            clipRect(bottom = pageHeight[0] * (1f - local) - doneTop()) { this@drawWithContent.drawContent() }
+                                        } else {
+                                            drawContent()
+                                        }
+                                    },
+                            )
+                        }
+                    }
+
                     // FIXO: o X e o anel de progresso.
                     IntroTopBar(
                         progress = progress,
                         progressDescription = stringResource(
                             R.string.introduction_progress,
                             if (isEditor) step - EditorFirstStep + 1 else step.coerceAtLeast(1),
-                            if (isEditor) LastRoutineStep - EditorFirstStep + 1 else TutorialStepCount,
+                            if (isEditor) editorLastStep - EditorFirstStep + 1 else TutorialStepCount,
                         ),
                         onClose = ::close,
                         closeAlpha = { 1f - toSeven() },
@@ -1024,8 +1111,9 @@ private const val SaveLeaveReach = 0.02f
 /** A entrada do "Done": a fração de [CycloMotion.DoneRevealSpring] em que já está opaco. */
 private const val DoneOpaqueAt = 0.6f
 
-/** done-b: 315 dp num ecrã de 393 (39 dp de cada lado). */
-private val DoneMargin = 39.dp
+/** done-b (Cyclo 3.2.9, 8041:149): 345 dp num ecrã de 393 (24 dp de cada lado), como no Introduction 6. */
+private val DoneMargin = CycloDimens.ScreenMargin
+
 
 /**
  * O done-b (Cyclo 3.2.5, Introduction 6 6092:50; também o "Done" do editor): o botão roxo, assente
@@ -1033,24 +1121,26 @@ private val DoneMargin = 39.dp
  * cedo (quem se lê é a subida, não um fade); sem animações, só o fade.
  */
 @Composable
-private fun BoxScope.DoneButton(
+private fun DoneButton(
     enabled: Boolean,
     onClick: () -> Unit,
-    bottomInset: Dp,
     reveal: () -> Float,
     effects: VisualEffects,
+    sheetOpen: Boolean,
+    modifier: Modifier = Modifier,
 ) {
+    // Cyclo 3.2.9: com a folha dos dias aberta por cima, o "Done" some-se (como o que está por baixo
+    // da caixa do nome com o teclado) e volta quando ela fecha.
+    val shown by animateFloatAsState(if (sheetOpen) 0f else 1f, CycloMotion.FadeSpring, label = "doneWithSheet")
     CycloPrimaryButton(
         text = stringResource(R.string.editor_done),
         enabled = enabled,
         onClick = onClick,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
+        modifier = modifier
             .padding(horizontal = DoneMargin)
-            .padding(bottom = bottomInset)
             .graphicsLayer {
                 val p = reveal()
-                alpha = if (effects.animationsEnabled) smoothStep(p, 0f, DoneOpaqueAt) else p
+                alpha = (if (effects.animationsEnabled) smoothStep(p, 0f, DoneOpaqueAt) else p) * shown
                 if (effects.animationsEnabled) translationY = (1f - p) * CycloMotion.DoneRise.toPx()
             },
     )
@@ -1061,7 +1151,7 @@ private val HintBottomGap = CycloDimens.ScreenMargin - (CycloDimens.TouchTarget 
 
 /**
  * O Introduction 0 por baixo do grupo: enquanto o grupo sobe, recua com zoom out, desfoque e um
- * véu escuro (seguem [enter]). Abaixo de 0 (a resistência do gesto para baixo), desce com o dedo.
+ * véu escuro (seguem [enter]). O dedo a descer não o mexe (Cyclo 3.2.9: não há nada para trás).
  */
 @Composable
 private fun IntroductionZero(
@@ -1115,9 +1205,12 @@ private fun IntroductionZero(
 }
 
 /**
- * Uma página do fluxo, empilhada ([stackedPage]) e opaca (tapa a que recua). O conteúdo fica entre
- * o X e o anel ([top]) e o indicador ([bottom]); [bottomBar] (o "Done") fica no fundo da página
- * inteira, com a mesma transformação. Só a do passo atual chega ao TalkBack.
+ * Uma página do fluxo, empilhada ([stackedPage]) e opaca (tapa a que recua). Cyclo 3.2.9: a página
+ * inteira tem um só scroll, do ecrã todo (passa por baixo das faixas fixas): o conteúdo começa
+ * abaixo do X e do anel ([top]) e, sem "Done", acaba acima do indicador ([bottom]); com
+ * [doneHeight], guarda o lugar do "Done" no fim do mesmo scroll (encostado ao fundo quando o
+ * conteúdo é curto) e diz onde ele está ([onDoneY], px na página): o botão em si fica numa camada
+ * por cima da faixa de baixo. Só a do passo atual chega ao TalkBack.
  */
 @Composable
 private fun IntroPage(
@@ -1129,10 +1222,21 @@ private fun IntroPage(
     active: Boolean,
     top: Dp,
     bottom: Dp,
+    bottomInset: Dp,
+    scrolls: Boolean,
     content: @Composable () -> Unit,
-    bottomBar: (@Composable BoxScope.() -> Unit)? = null,
+    doneHeight: Dp? = null,
+    onDoneY: (Float) -> Unit = {},
 ) {
-    Box(
+    val focusManager = LocalFocusManager.current
+    // A página e o lugar do "Done" (para dizer onde ele está, sem a transformação da página).
+    val spots = remember { arrayOfNulls<LayoutCoordinates>(2) }
+    val report = {
+        val page = spots[0]
+        val slot = spots[1]
+        if (page != null && slot != null && page.isAttached && slot.isAttached) onDoneY(page.localPositionOf(slot, Offset.Zero).y)
+    }
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             // A demonstração do gesto: só a página à vista, por cima do resto da transformação.
@@ -1141,7 +1245,59 @@ private fun IntroPage(
             .background(CycloColors.Background)
             .then(if (active) Modifier else Modifier.clearAndSetSemantics { }),
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(top = top, bottom = bottom)) { content() }
-        bottomBar?.invoke(this)
+        if (!scrolls) {
+            Box(modifier = Modifier.fillMaxSize().padding(top = top, bottom = bottom)) { content() }
+        } else Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (doneHeight != null) Modifier.onGloballyPositioned { spots[0] = it; report() } else Modifier)
+                .cycloVerticalScroll(rememberScrollState())
+                // Tocar fora das caixas fecha o teclado.
+                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+
+                // A altura da própria página (a da janela dava uns píxeis de scroll a mais, e uma página
+                // que cabia ganhava um scroll "falso" que roubava o gesto às páginas).
+                .heightIn(min = maxHeight)
+                .padding(top = top, bottom = if (doneHeight != null) bottomInset else bottom),
+        ) {
+            content()
+            if (doneHeight != null) {
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(CycloDimens.Spacing))
+                Spacer(Modifier.fillMaxWidth().height(doneHeight).onGloballyPositioned { spots[1] = it; report() })
+            }
+        }
     }
 }
+
+private val IntroTopBand = 156.dp
+private val IntroBottomBand = 63.dp
+
+/** As faixas das Introduction (só o gradiente na cor do fundo, 0 na borda de dentro e 100 % na do ecrã). */
+@Composable
+private fun BoxScope.IntroEdgeBands() {
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topHeight = IntroTopBand + (statusTop - 24.dp).coerceAtLeast(0.dp)
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .height(topHeight)
+            .drawWithCache {
+                val brush = Brush.verticalGradient(listOf(CycloColors.Background, CycloColors.Background.copy(alpha = 0f)))
+                onDrawBehind { drawRect(brush) }
+            },
+    )
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(IntroBottomBand)
+            .drawWithCache {
+                val brush = Brush.verticalGradient(listOf(CycloColors.Background.copy(alpha = 0f), CycloColors.Background))
+                onDrawBehind { drawRect(brush) }
+            },
+    )
+}
+
+

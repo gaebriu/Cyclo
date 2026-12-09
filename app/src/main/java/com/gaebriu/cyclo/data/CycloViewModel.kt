@@ -104,7 +104,52 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * "+" junta um café com a hora de agora (o [BedtimeEngine] usa-a para saber quanto ainda atua à
+     * "Archive" do more-b (Cyclo 3.2.9): sai da lista para o arquivo e mostra "Routine archived" com
+     * "Undo", que a volta a pôr no mesmo sítio.
+     */
+    fun archiveRoutine(routine: Routine) {
+        val index = data.value?.routines?.indexOfFirst { it.id == routine.id } ?: 0
+        write(
+            onSuccess = {
+                showMessage(string(R.string.routine_archived), string(R.string.undo)) {
+                    write { repository.unarchiveRoutine(routine, index) }
+                }
+            },
+        ) { repository.archiveRoutine(routine.id) }
+    }
+
+    /** "Add back" do arquivo: volta para o fim da lista, com "Routine back in your list" (sem botão). */
+    fun restoreArchived(routine: Routine, onDone: () -> Unit) =
+        write(onSuccess = {
+            onDone()
+            showMessage(string(R.string.routine_restored))
+        }) { repository.restoreArchived(routine.id) }
+
+    /** Apagar uma arquivada: de vez, com "Routine removed" e "Undo" (volta ao mesmo lugar do arquivo). */
+    fun deleteArchived(routine: Routine) {
+        val index = data.value?.archived?.indexOfFirst { it.id == routine.id } ?: 0
+        write(
+            onSuccess = {
+                showMessage(string(R.string.routine_removed), string(R.string.undo)) {
+                    write { repository.restoreDeletedArchived(routine, index) }
+                }
+            },
+        ) { repository.deleteArchived(routine.id) }
+    }
+
+    /** O que aconteceu ao enviar uma rotina para a app de relógio ([com.gaebriu.cyclo.reminder.ClockApp]). */
+    fun clockResult(result: com.gaebriu.cyclo.reminder.ClockApp.Result, retry: () -> Unit) {
+        when (result) {
+            com.gaebriu.cyclo.reminder.ClockApp.Result.Sent -> showMessage(string(R.string.clock_sent))
+            com.gaebriu.cyclo.reminder.ClockApp.Result.Missing -> showMessage(string(R.string.clock_missing), isError = true)
+            com.gaebriu.cyclo.reminder.ClockApp.Result.Failed ->
+                showMessage(string(R.string.clock_failed), string(R.string.try_again), isError = true, action = retry)
+        }
+    }
+
+    /**
+     * "+" junta um café
+ com a hora de agora (o [BedtimeEngine] usa-a para saber quanto ainda atua à
      * hora de deitar); "−" tira o mais recente.
      */
     fun changeCaffeine(delta: Int) {
@@ -217,11 +262,22 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
     /** O que ficou guardado dos X dos prompts. */
     val promptMemory: StateFlow<PromptMemory> = prompts.memory
 
-    /** O X de um prompt (as regras de cada um estão em [PromptRules]). */
+    /**
+     * O X de um prompt (as regras de cada um estão em [PromptRules]). Cyclo 3.2.9: diz quando volta,
+     * com "Undo", que o mostra outra vez logo.
+     */
     fun dismissPrompt(prompt: CycloPrompt) {
         if (prompt == CycloPrompt.NewUpdate) return
+        val before = prompts.memory.value
         prompts.dismiss(prompt, logDay(), System.currentTimeMillis(), com.gaebriu.cyclo.BuildConfig.VERSION_CODE)
+        val text = when (prompt) {
+            CycloPrompt.SleepEvaluation -> R.string.prompt_dismissed_tomorrow
+            CycloPrompt.KeepProgressSafe -> R.string.prompt_dismissed_update
+            else -> R.string.prompt_dismissed_week
+        }
+        showMessage(string(text), actionLabel = string(R.string.undo)) { prompts.undoDismiss(prompt, before) }
     }
+
 
     private val _updateDismissedTag = MutableStateFlow<String?>(null)
 

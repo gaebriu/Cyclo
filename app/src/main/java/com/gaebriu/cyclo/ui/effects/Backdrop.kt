@@ -66,6 +66,12 @@ class BackdropLayer internal constructor(internal val layer: GraphicsLayer) {
 class Backdrop internal constructor(internal val layers: List<BackdropLayer>) {
     operator fun plus(layer: BackdropLayer): Backdrop = Backdrop(layers + layer)
 
+    // Desempenho: o Backdrop.of(...) do MainScreen, do CycloApp e do Feed é novo a cada recomposição
+    // (cada escrita de dados). Sem igualdade pelas camadas, o LocalBackdrop mudava sempre e tudo o
+    // que o lê (a página fora de vista, os cartões de vidro, os menus) recompunha-se a cada toque.
+    override fun equals(other: Any?): Boolean = other is Backdrop && other.layers == layers
+    override fun hashCode(): Int = layers.hashCode()
+
     companion object {
         val None = Backdrop(emptyList())
         fun of(vararg layers: BackdropLayer) = Backdrop(layers.toList())

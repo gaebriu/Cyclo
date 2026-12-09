@@ -32,8 +32,8 @@ import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
  * action-menu-log-sleep (Cyclo-2, Componentes 5, 2013:40): a folha "How well did you sleep last
- * night?" com o nível escolhido por cima do sleep-quality-meter (Really well → Very poor, da esquerda
- * para a direita) e o "Done" roxo. É o [CycloBigSheet] (mesmas medidas: pega, 15 dp entre tudo) com o
+ * night?" com o nível escolhido por cima do sleep-quality-meter (Very poor → Really well, da esquerda
+ * para a direita, desde o Cyclo 3.2.9) e o "Done" roxo. É o [CycloBigSheet] (mesmas medidas: pega, 15 dp entre tudo) com o
  * [CycloMeter] do Feed, dentro do [BottomSheetHost] de todas as folhas.
  *
  * - A bola começa em [start] (a média, ou "Really well"); o texto muda com ela, num fade curto.

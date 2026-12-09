@@ -43,6 +43,7 @@ internal fun Modifier.repeatMenuSurface(): Modifier {
     val effects = LocalVisualEffects.current
     val backdrop = LocalBackdrop.current
     val sampler = rememberBackdropSampler()
+    val shadow = androidx.compose.runtime.remember { com.gaebriu.cyclo.ui.effects.ShadowCache() }
     return backdropSampler(sampler, backdrop).drawWithCache {
         val shape = roundRectPath(size.width, size.height, CycloDimens.CornerRadius.toPx())
         val edge = CycloColors.TextSecondary.copy(alpha = EdgeAlpha)
@@ -54,6 +55,8 @@ internal fun Modifier.repeatMenuSurface(): Modifier {
             listOf(CycloColors.Background.copy(alpha = 0f), CycloColors.Background.copy(alpha = FallbackShadeAlpha)),
         )
         onDrawBehind {
+            // Sombra 0, 4, desfoque 39, preto a 24 % (Cyclo 3.2.9), por baixo do brilho.
+            shadow.drawDropShadow(this, shape, 39.dp.toPx(), OverlayShadowColor, Offset(0f, 4.dp.toPx()))
             // Brilho exterior, só fora da forma.
             clipPath(shape, clipOp = ClipOp.Difference) { drawBlurredPath(shape, edge, glowBlur) }
 
