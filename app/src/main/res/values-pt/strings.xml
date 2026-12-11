@@ -262,6 +262,6 @@
     <string name="news_item_2">Agora podes criar alarmes a partir das rotinas</string>
     <string name="news_item_3">Agora podes arquivar rotinas</string>
     <string name="news_item_4">Melhorias na interface</string>
-    <string name="news_item_5">Pequenas melhorias no dia a dia</string>
-    <string name="news_item_6">Melhorias de desempenho</string>
+    <string name="news_bug_fixes">Correções de erros</string>
+    <string name="news_previously">Em versões anteriores:</string>
 </resources>
