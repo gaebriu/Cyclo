@@ -53,8 +53,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.util.lerp
-import com.gaebriu.cyclo.ui.effects.drawFigmaNoise
-import com.gaebriu.cyclo.ui.effects.rememberFigmaNoise
 import com.gaebriu.cyclo.ui.theme.CycloSpring
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import com.gaebriu.cyclo.ui.theme.springProgress
@@ -71,7 +69,7 @@ private val TopShadeHeight = 130.dp
 //   #4A3C99 de 39 % (em cima) a 100 % (em baixo), desfoque 267;
 // - por cima, a sombra: elipse de 267 x 165 dp, também com o topo no topo do ecrã (centro a 82,5 dp),
 //   preto de 39 % a 100 %, desfoque 165;
-// - cada uma com o Noise do Figma (MONOTONE 1 desde a 3.2.5, #FCFCFE a 39 %), recortado por ela.
+// - sem o Noise do Figma desde a 3.2.10 (saiu de 23:5 e 2012:43).
 private const val GlowGroupAlpha = 0.63f
 private val LightRadiusX = 216.dp
 private val LightRadiusY = 133.5.dp
@@ -188,13 +186,13 @@ fun Introduction0Screen(
 }
 
 /**
- * O brilho do topo (Cyclo-2 23:8): a luz roxa e a sombra por cima dela, com o grão do Figma.
+ * O brilho do topo (Cyclo-2 23:8): a luz roxa e a sombra por cima dela.
  *
  * A entrada (uma só vez, ao abrir): a luz nasce de baixo e abre (escala, subida e intensidade numa
  * mola lenta, [LightRise], com um ressalto quase invisível); a sombra assenta de cima um pouco
  * depois ([ShadeSettle]) e dá à luz a forma de horizonte do Figma. Depois, a cena respira: a luz e a
  * sombra mexem-se muito devagar (escala, intensidade e um pequeno desvio lateral), desfasadas, sem
- * nunca sair do desenho do Figma mais do que ~2 %. O grão fica parado (é a superfície). O relógio
+ * nunca sair do desenho do Figma mais do que ~2 %. O relógio
  * pára com o ecrã tapado pelo Introduction 1.
  *
  * Desenhado só com gradientes (ver [drawGaussianGlow]), SEM RenderEffect: igual em qualquer
@@ -202,8 +200,6 @@ fun Introduction0Screen(
  */
 @Composable
 private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Float, effects: VisualEffects) {
-    // Cyclo 3.2.5: grão de tamanho 1 (23:5, 2012:43).
-    val noise = rememberFigmaNoise(grainSize = 1)
     // O relógio da cena (s): a entrada e a respiração leem-no ao desenhar (nada se recompõe), e as
     // letras do "Hello!" também (ver Introduction0Screen).
     LaunchedEffect(effects.animationsEnabled) {
@@ -232,9 +228,8 @@ private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Floa
             .drawBehind {
                 val scene = if (effects.animationsEnabled) glowScene(clock.floatValue) else GlowScene.Final
                 val fade = if (effects.animationsEnabled) 1f else glow.value
-                val tile = if (effects.textures) noise.value else null
-                drawLight(scene, fade, tile)
-                drawShade(scene, fade, tile)
+                drawLight(scene, fade)
+                drawShade(scene, fade)
                 drawRecedeFade(recede())
             },
     )
@@ -290,8 +285,8 @@ private fun glowScene(t: Float): GlowScene {
 }
 
 /**
- * Uma elipse desfocada com gradiente vertical (de [topAlpha] em cima a 100 % em baixo) e o grão do
- * Figma, numa camada própria (o grão é recortado só por ela). O desfoque gaussiano de uma elipse de
+ * Uma elipse desfocada com gradiente vertical (de [topAlpha] em cima a 100 % em baixo), numa camada
+ * própria. O desfoque gaussiano de uma elipse de
  * semieixos a e b é, com muito boa aproximação, uma gaussiana com sigma_x² = sigma² + a²/4 e
  * sigma_y² = sigma² + b²/4, de pico a·b / (2·sigma_x·sigma_y); o gradiente pinta-a por cima (SrcIn).
  */
@@ -303,7 +298,6 @@ private fun DrawScope.drawBlurredEllipse(
     b: Float,
     sigma: Float,
     intensity: Float,
-    tile: androidx.compose.ui.graphics.ImageBitmap?,
 ) {
     if (intensity <= 0f || a <= 0f || b <= 0f) return
     val sigmaX = sqrt(sigma * sigma + a * a / 4f)
@@ -319,15 +313,11 @@ private fun DrawScope.drawBlurredEllipse(
     canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
     drawGaussianGlow(Color.White, center, sigmaX, sigmaY, peak)
     drawRect(brush = fill, blendMode = BlendMode.SrcIn)
-    drawFigmaNoise(tile) {
-        drawGaussianGlow(Color.White, center, sigmaX, sigmaY, peak)
-        drawRect(brush = fill, blendMode = BlendMode.DstIn)
-    }
     canvas.restore()
 }
 
 /** A luz roxa (432 x 267, desfoque 267). */
-private fun DrawScope.drawLight(scene: GlowScene, fade: Float, tile: androidx.compose.ui.graphics.ImageBitmap?) {
+private fun DrawScope.drawLight(scene: GlowScene, fade: Float) {
     val dp = 1.dp.toPx()
     val a = LightRadiusX.toPx() * scene.lightScale
     val b = LightRadiusY.toPx() * scene.lightScale
@@ -339,12 +329,11 @@ private fun DrawScope.drawLight(scene: GlowScene, fade: Float, tile: androidx.co
         b = b,
         sigma = figmaBlurPx(FigmaBlur.Glow),
         intensity = scene.lightIntensity * fade,
-        tile = tile,
     )
 }
 
 /** A sombra preta por cima da luz (267 x 165, desfoque 165). */
-private fun DrawScope.drawShade(scene: GlowScene, fade: Float, tile: androidx.compose.ui.graphics.ImageBitmap?) {
+private fun DrawScope.drawShade(scene: GlowScene, fade: Float) {
     val dp = 1.dp.toPx()
     val a = ShadeRadiusX.toPx() * scene.shadeScale
     val b = ShadeRadiusY.toPx() * scene.shadeScale
@@ -355,7 +344,6 @@ private fun DrawScope.drawShade(scene: GlowScene, fade: Float, tile: androidx.co
         b = b,
         sigma = figmaBlurPx(ShadeFigmaBlur),
         intensity = scene.shadeIntensity * fade,
-        tile = tile,
     )
 }
 

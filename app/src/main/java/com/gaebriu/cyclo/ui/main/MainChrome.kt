@@ -1,6 +1,5 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
-import android.graphics.BitmapShader
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Shader
@@ -35,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -57,14 +55,12 @@ import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.ProgressiveBlurEdge
 import com.gaebriu.cyclo.ui.effects.gaussianGlowShader
-import com.gaebriu.cyclo.ui.effects.rememberFigmaNoise
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.FigmaBlur
 import com.gaebriu.cyclo.ui.theme.figmaBlurPx
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import androidx.compose.ui.graphics.nativePaint
 
@@ -157,12 +153,6 @@ fun FeedTopGlow(
     modifier: Modifier = Modifier,
 ) {
     val effects = LocalVisualEffects.current
-    // O grão do Figma: tamanho 1 no Feed, 2 nas rotinas guardadas (Cyclo 3.2.5).
-    val fineTile = rememberFigmaNoise(grainSize = 1).value
-    val coarseTile = rememberFigmaNoise(grainSize = 2).value
-    // As telhas como shaders, por cima do pixel 0,0 do brilho (como o drawRect de drawFigmaNoise).
-    val fineNoise = remember(fineTile) { fineTile?.let { BitmapShader(it.asAndroidBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) } }
-    val coarseNoise = remember(coarseTile) { coarseTile?.let { BitmapShader(it.asAndroidBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) } }
     val paint = remember { Paint().apply { filterQuality = FilterQuality.Low } }
     Spacer(
         modifier = modifier
@@ -221,30 +211,9 @@ fun FeedTopGlow(
                     light != null && shade != null -> ComposeShader(light, shade, android.graphics.BlendMode.SRC_OVER)
                     else -> light ?: shade ?: return@drawBehind
                 }
-                // O grão do Figma, recortado pelo brilho e por cima dele (textura: sem as "Advanced
-                // textures", sem grão). Parado (só um grão), tudo num só desenho, como desde a 3.2.1;
-                // só no deslize Feed ⇄ Saved o grão de cada página entra num desenho à parte.
-                val rest = if (s <= 0f) fineNoise else if (s >= 1f) coarseNoise else null
-                framework.shader = if (effects.textures && rest != null) {
-                    ComposeShader(color, ComposeShader(color, rest, android.graphics.BlendMode.SRC_IN), android.graphics.BlendMode.SRC_OVER)
-                } else {
-                    color
-                }
-                val bottom = minOf(reach, size.height)
-                drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, bottom, framework) }
-                if (effects.textures && rest == null) {
-                    if (fineNoise != null) {
-                        framework.shader = ComposeShader(color, fineNoise, android.graphics.BlendMode.SRC_IN)
-                        framework.alpha = ((1f - s) * 255f).roundToInt()
-                        drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, bottom, framework) }
-                    }
-                    if (coarseNoise != null) {
-                        framework.shader = ComposeShader(color, coarseNoise, android.graphics.BlendMode.SRC_IN)
-                        framework.alpha = (s * 255f).roundToInt()
-                        drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, bottom, framework) }
-                    }
-                    framework.alpha = 255
-                }
+                // Cyclo 3.2.10: sem o grão (Noise) do Figma, que saiu dos brilhos (2066:266, 6095:50, 72:289).
+                framework.shader = color
+                drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, minOf(reach, size.height), framework) }
                 framework.shader = null
             },
     )

@@ -603,7 +603,8 @@ private fun WeekAndMonthChart(
     val locale = rememberAppLocale()
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val dayStyle = CycloType.CardTitle.copy(textAlign = TextAlign.Center)
+    // As iniciais dos dias a #A3A2A7 (Cyclo 3.2.10, 2066:427 e seguintes; antes #FCFCFE).
+    val dayStyle = CycloType.CardTitle.copy(color = CycloColors.TextSecondary, textAlign = TextAlign.Center)
     val maxText: TextLayoutResult? = remember(maxLabel, density, measurer) {
         maxLabel?.let { measurer.measure(it, CycloType.CardTitle.copy(color = MaxLabelColor)) }
     }
