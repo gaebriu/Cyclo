@@ -161,6 +161,9 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
     companion object {
         const val White = 0xFFFCFCFE.toInt()
 
+        /** #A3A2A7: o sol e o calendário dos widgets (Cyclo 3.2.10, 244:73, 244:76, 244:112). */
+        const val Grey = 0xFFA3A2A7.toInt()
+
         const val TextSize = 15f
 
         /** A altura de uma linha de Inter 15 com line-height "normal" no Figma. */

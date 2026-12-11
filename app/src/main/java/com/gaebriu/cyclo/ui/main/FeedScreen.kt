@@ -636,7 +636,8 @@ private fun WakeTimeCard(
             .padding(CardPadding),
     ) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            CycloIcon(path = CycloAppIconPaths.Sunny, size = 15.dp, tint = CycloColors.TextPrimary)
+            // wb_sunny a #A3A2A7 (Cyclo 3.2.10, 2066:353).
+            CycloIcon(path = CycloAppIconPaths.Sunny, size = 15.dp, tint = CycloColors.TextSecondary)
             Spacer(Modifier.width(6.dp))
             BasicText(
                 text = wake,
@@ -864,7 +865,8 @@ private fun MeterCard(
             modifier = rowModifier.fillMaxWidth(),
             lead = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextPrimary)
+                    // A chávena e a gota a #A3A2A7 (Cyclo 3.2.10, 6020:66 e 6020:158; antes #FCFCFE).
+                    CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary)
                     Spacer(Modifier.width(9.dp))
                     // Beta-3.2: a cara muda com um movimento (ergue-se a melhorar, descai a piorar).
                     AnimatedFace(path = face, tint = faceTint, level = faceLevel)
