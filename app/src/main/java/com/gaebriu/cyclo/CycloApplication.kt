@@ -15,8 +15,6 @@ class CycloApplication : Application() {
         fontScale = resources.configuration.fontScale
         palette = BedtimeWidgets.systemPalette(this)
         CycloSync.start(this)
-        // O grão dos brilhos (Noise do Figma) calcula-se já, em segundo plano, para o primeiro ecrã.
-        com.gaebriu.cyclo.ui.effects.FigmaNoise.prewarm(resources.displayMetrics.density)
     }
 
     /**

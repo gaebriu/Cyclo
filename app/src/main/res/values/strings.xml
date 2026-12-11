@@ -276,6 +276,6 @@
     <string name="news_item_2">You can now create alarms from routines</string>
     <string name="news_item_3">Routines can now be archived</string>
     <string name="news_item_4">Interface improvements</string>
-    <string name="news_item_5">Quality of life improvements</string>
-    <string name="news_item_6">Performance improvements</string>
+    <string name="news_bug_fixes">Bug fixes</string>
+    <string name="news_previously">Previously added:</string>
 </resources>

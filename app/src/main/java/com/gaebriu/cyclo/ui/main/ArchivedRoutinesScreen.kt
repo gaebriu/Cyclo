@@ -22,11 +22,13 @@ import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.ui.components.ReorderableColumn
+import com.gaebriu.cyclo.ui.effects.LocalCoverDrag
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.rememberChromeHide
 import com.gaebriu.cyclo.ui.effects.trackChromeHide
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.icons.CycloIconPaths
+import com.gaebriu.cyclo.ui.screens.IntroSwipe
 import com.gaebriu.cyclo.ui.settings.SettingsPageFrame
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 
@@ -59,11 +61,25 @@ fun ArchivedRoutinesScreen(
         if (archived.isEmpty()) latestOnClose()
     }
 
+    // Arrastar para baixo fecha a página, como nas definições (Cyclo 3.2.10): o scroll anda primeiro e
+    // o ecrã só segue o que sobra no topo ([LocalCoverDrag], [IntroSwipe]).
+    val coverDrag = LocalCoverDrag.current
+    val dismissSwipe = remember(coverDrag) {
+        IntroSwipe(object : IntroSwipe.Target {
+            override fun begin(): Boolean = coverDrag != null && coverDrag.start()
+
+            override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
+
+            override fun release(pagesPerSecond: Float) = coverDrag?.release(-pagesPerSecond) ?: Unit
+        }, downOnly = true)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { motion.overlay = it }
-            .trackChromeHide(chrome),
+            .trackChromeHide(chrome)
+            .then(with(dismissSwipe) { Modifier.introSwipe() }),
     ) {
         SettingsPageFrame(
             title = stringResource(R.string.archive_title),

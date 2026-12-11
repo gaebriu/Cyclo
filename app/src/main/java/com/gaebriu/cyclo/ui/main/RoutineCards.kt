@@ -97,7 +97,7 @@ import java.time.LocalTime
 
 // Medidas do Figma (routine 1, 2, 3 das Saved routines e os cartões das Archived routines, 3.2.9).
 private val CardHeight = 178.dp
-/** routine widget - preview (Introduction 5, 3.2.9): 345 x 171 dp, raio 24. */
+/** routine widget - preview (Introduction 5, 3.2.9): 345 x 171 dp, raio 15 (24 até à 3.2.9). */
 private val PreviewHeight = 171.dp
 internal val RoutineCardPadding = 15.dp
 internal val ActionButtonSize = 39.dp
@@ -109,8 +109,8 @@ private val SeparatorGap = 14.dp
 /** Das linhas da informação aos botões: os botões ficam a 124 dp do topo, a informação acaba a 111. */
 private val InfoToButtons = 13.dp
 
-/** Dias da semana desligados: #A3A2A7 a 39 %. */
-private val DayOff = CycloColors.TextSecondary.copy(alpha = 0.39f)
+/** Dias da semana desligados: #FCFCFE a 24 % (Cyclo 3.2.10, 8010:86; antes #A3A2A7 a 39 %). */
+private val DayOff = CycloColors.TextPrimary.copy(alpha = 0.24f)
 
 /** "fx upper-shadow" das rotinas desligadas: #101011 a 63 % em Luminosity, por cima do texto. */
 private val DeactivatedVeil = CycloColors.GlassFill.copy(alpha = 0.63f)
@@ -149,11 +149,11 @@ internal fun RoutineCard(
             .then(
                 if (preview) Modifier.drawWithCache {
                     // Pré-visualização do widget (Figma 13:132): #101011 liso e contorno tracejado de
-                    // 2 dp por dentro, #A3A2A7 a 15 %, traços de 6 dp.
+                    // 2 dp por dentro, #A3A2A7 a 15 %, traços de 6 dp; raio 15 (Cyclo 3.2.10, 8010:169; antes 24).
                     val stroke = 2.dp.toPx()
-                    val fill = smoothRoundRectPath(size.width, size.height, 24.dp.toPx())
+                    val fill = smoothRoundRectPath(size.width, size.height, 15.dp.toPx())
                     val inset = stroke / 2f
-                    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 24.dp.toPx() - inset)
+                    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 15.dp.toPx() - inset)
                     edge.translate(Offset(inset, inset))
                     val dash = 6.dp.toPx()
                     val style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
@@ -199,9 +199,11 @@ internal fun RoutineCard(
                 Spacer(Modifier.height(SeparatorGap))
                 Separator()
                 Spacer(Modifier.height(SeparatorGap))
-                InfoRow(CycloAppIconPaths.Sunny) { BasicText(text = time, style = CycloType.CardValue) }
+                // O sol e o calendário a #A3A2A7 (Cyclo 3.2.10, 76:504); na pré-visualização do Introduction 5 continuam #FCFCFE (8008:87).
+                val iconTint = if (preview) CycloColors.TextPrimary else CycloColors.TextSecondary
+                InfoRow(CycloAppIconPaths.Sunny, iconTint) { BasicText(text = time, style = CycloType.CardValue) }
                 Spacer(Modifier.height(12.dp))
-                InfoRow(CycloAppIconPaths.CalendarToday) {
+                InfoRow(CycloAppIconPaths.CalendarToday, iconTint) {
                     BasicText(
                         text = repeatText.first,
                         style = CycloType.CardValue,
@@ -252,9 +254,9 @@ internal fun RoutineCard(
 }
 
 @Composable
-private fun InfoRow(iconPath: String, content: @Composable () -> Unit) {
+private fun InfoRow(iconPath: String, tint: Color, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 18.dp)) {
-        CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
+        CycloIcon(path = iconPath, size = 15.dp, tint = tint)
         Spacer(Modifier.width(6.dp))
         content()
     }

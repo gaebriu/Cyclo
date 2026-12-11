@@ -19,6 +19,8 @@
         android:layout_gravity="center">
 
         <ImageView android:id="@+id/widget_you_surface" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_surface" />
+        <!-- separator: outlineVariant, como o do Wake Time Widget (Cyclo 3.2.10). -->
+        <ImageView android:id="@+id/widget_you_outline" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_outline_variant" />
         <ImageView android:id="@+id/widget_you_primary" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_primary" />
         <ImageView android:id="@+id/widget_you_variant" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
         <ImageView android:id="@+id/widget_image" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface" android:importantForAccessibility="yes" />

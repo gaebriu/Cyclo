@@ -339,9 +339,9 @@ object BedtimeWidgets {
                 text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(semiBold = false), Width - Inset * 2)
                 return
             }
-            icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.White)
+            icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.Grey)
             text(wake, Inset + IconToText, 63f, paint(semiBold = false), Width - Inset * 2 - IconToText)
-            icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.White)
+            icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.Grey)
             text(repeat, Inset + IconToText, 93f, paint(semiBold = false), Width - Inset * 2 - IconToText)
             if (dim >= 0) restoreToCount(dim)
             // edit-routine-b: #A3A2A7 a 15 % e a borda #313233 a 24 %, já misturados sobre o #101011.
@@ -389,9 +389,14 @@ object BedtimeWidgets {
                 icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.White, shadow = false)
                 restoreToCount(layer)
             })
-            views.setImageViewBitmap(R.id.widget_you_variant, mask(Width, RoutineHeight) {
+            // separator em outlineVariant, a mesma cor do Wake Time Widget (Cyclo 3.2.10; antes ia na camada onSurfaceVariant).
+            views.setImageViewBitmap(R.id.widget_you_outline, mask(Width, RoutineHeight) {
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
                 separator(WidgetCanvas.White)
+                restoreToCount(layer)
+            })
+            views.setImageViewBitmap(R.id.widget_you_variant, mask(Width, RoutineHeight) {
+                val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
                 if (routine == null || !shown || routine.repeat == RepeatOption.JustOnce) {
                     restoreToCount(layer)
                     return@mask
@@ -521,7 +526,7 @@ object BedtimeWidgets {
         with(canvas) {
             card(Width, WakeHeight)
             // wake-time-text: o sol e a hora de acordar (Medium 15, com a sombra do Feed).
-            icon(CycloAppIconPaths.Sunny, Inset, 16f, WidgetCanvas.White)
+            icon(CycloAppIconPaths.Sunny, Inset, 16f, WidgetCanvas.Grey)
             text(
                 wakeText ?: context.getString(R.string.widget_no_bedtime),
                 Inset + IconToText,
