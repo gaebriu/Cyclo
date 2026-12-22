@@ -114,14 +114,14 @@ internal class PromptChrome(
 /** Um cartão sozinho, sem troca (fora de um [PromptSlot]). */
 private val StillChrome = PromptChrome(closeAlpha = { 1f }, closeEnabled = true, extraBottom = { 0f })
 
-/** O texto dos prompts (Inter Medium 15, #A3A2A7), alinhado à esquerda. */
+/** O texto dos prompts (Google Sans Medium 15, #A3A2A7), alinhado à esquerda. */
 internal val PromptTextStyle: TextStyle = CycloType.Body.copy(textAlign = TextAlign.Start)
 
 /**
  * Um prompt (sleep-evaluation-prompt 2006:416, never-miss-bedtime 6062:70, keep-the-water-flowing
  * 6063:111, keep-your-progress-safe 6063:141, new-update-group 6031:80): 345 dp de largura, o vidro
  * dos cartões com a sombra (0, 4, desfoque 39, preto a 24 %; Cyclo 3.2.5: sem o "fx blur type 01");
- * o título (Inter Semi Bold 15), [TitleToText], o texto, [textToButton], o botão roxo compacto e o
+ * o título (Google Sans Bold 15), [TitleToText], o texto, [textToButton], o botão roxo compacto e o
  * close-b no canto (39 dp a 15 dp do topo e da direita; a zona de toque de 48 dp sai 4,5 dp).
  *
  * @param minHeight a altura do Figma (156; o new-update-group, com uma linha de texto, 147).

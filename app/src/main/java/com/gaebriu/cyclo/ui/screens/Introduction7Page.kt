@@ -57,7 +57,7 @@ fun Introduction7Page(
     Box(modifier = modifier.fillMaxSize()) {
         LetterRevealText(
             state = reveal,
-            // Inter Medium 15, #A3A2A7, centrado (sem sombra, como no Figma).
+            // Google Sans Medium 15, #A3A2A7, centrado (sem sombra, como no Figma).
             style = CycloType.Body,
             modifier = Modifier
                 .align(Alignment.TopCenter)

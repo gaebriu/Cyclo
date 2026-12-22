@@ -43,11 +43,11 @@ class WhenToShowItem(val label: String, val hint: String? = null)
  *
  * Medidas do Figma (224 x 254 dp):
  * - 24 dp da borda de cima até ao primeiro texto e 24 dp à esquerda;
- * - um texto a cada 42 dp (Inter Medium 15, #FCFCFE): cada opção é uma faixa de 42 dp, com 12 dp
+ * - um texto a cada 42 dp (Google Sans Medium 15, #FCFCFE): cada opção é uma faixa de 42 dp, com 12 dp
  *   em cima e em baixo do texto;
  * - a opção escolhida tem o visto (15 x 15, #FCFCFE em Luminosity) 9 dp depois do fim do texto e
  *   1 dp abaixo do topo dele;
- * - a dica (Inter Medium 9, #A3A2A7) fica 9 dp por baixo do texto da sua opção, e 24 dp acima da
+ * - a dica (Google Sans Medium 9, #A3A2A7) fica 9 dp por baixo do texto da sua opção, e 24 dp acima da
  *   borda de baixo do menu.
  *
  * O fundo é o [repeatMenuSurface].
@@ -149,11 +149,11 @@ private val CheckSize = 15.dp
 private val HintGap = 9.dp
 
 /**
- * Os textos com a altura de linha das caixas do Figma (18 e 11; a altura natural da Inter é
+ * Os textos com a altura de linha das caixas do Figma (18 e 11; a altura natural da Google Sans é
  * 1,21 em, que arredondava cada faixa para 43 dp). Com a letra do sistema maior, crescem com ela.
  */
 private val FigmaLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-private val LabelStyle: TextStyle = CycloType.MenuItem.copy(lineHeight = 18.sp, lineHeightStyle = FigmaLine)
+private val LabelStyle: TextStyle = CycloType.MenuItem.copy(lineHeight = 19.sp, lineHeightStyle = FigmaLine)
 private val HintStyle: TextStyle = CycloType.MenuHint.copy(lineHeight = 11.sp, lineHeightStyle = FigmaLine)
 
 /** O viewBox do SVG do visto (0 0 15 15). */

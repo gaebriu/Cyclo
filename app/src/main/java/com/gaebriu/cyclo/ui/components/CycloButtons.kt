@@ -19,7 +19,7 @@ import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
  * Botão principal roxo: o done-b do Figma (Cyclo 3.2.5; Introduction 6 6092:50, menus e prompts):
- * #4A3C99 liso, 48 dp de altura, raio 15 com o corner smoothing de 60 %, texto Inter Semi Bold 15
+ * #4A3C99 liso, 48 dp de altura, raio 15 com o corner smoothing de 60 %, texto Google Sans Bold 15
  * ao centro. Sem contorno nem sombra interior (saíram do Figma na 3.2.5). A largura é a de quem o
  * usa: 315 dp nos menus e prompts (margens de 15 num cartão de 345) e no Introduction 6 / editor
  * (margens de 39 num ecrã de 393).
@@ -52,7 +52,7 @@ fun CycloPrimaryButton(
  * Botão secundário (Cyclo 3.2.9): export-data-b do action-menu-big (94:136) e o "Add widget" da
  * Introduction 5 (8008:138). #A3A2A7 a 15 % ([luminosity]: Luminosity no restauro, normal na
  * Introduction 5) e contorno de 2 dp por dentro, em gradiente de cima para baixo #313233 a 24 %,
- * 9 % e 24 %. 48 dp de altura, raio 15; texto Inter Semi Bold 15 ao centro ou à esquerda (15 dp).
+ * 9 % e 24 %. 48 dp de altura, raio 15; texto Google Sans Bold 15 ao centro ou à esquerda (15 dp).
  */
 @Composable
 fun CycloSecondaryButton(

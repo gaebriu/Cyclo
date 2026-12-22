@@ -344,7 +344,7 @@ fun SavedRoutinesScreen(
 
 /**
  * Saved routines (no routines), Figma 255:40: "Nothing here just yet" e "Tap the + to create your
- * first routine", Inter Medium 15, #A3A2A7, centrados, a 27 um do outro (topos a 391 e 418 num
+ * first routine", Google Sans Medium 15, #A3A2A7, centrados, a 27 um do outro (topos a 391 e 418 num
  * ecrã de 852: o meio do grupo fica 12,5 acima do meio do ecrã). O glow, o mini-menu e a barra de
  * navegação são os de sempre (fixos). Entra como os blocos do Feed ([StaggeredReveal]), uma só vez
  * por sessão: [onShown] marca-a como vista quando a cascata começa.

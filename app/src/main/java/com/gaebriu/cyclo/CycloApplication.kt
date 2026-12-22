@@ -18,7 +18,7 @@ class CycloApplication : Application() {
     }
 
     /**
-     * O tamanho de letra do sistema mudou: os textos dos widgets (desenhados com a Inter em
+     * O tamanho de letra do sistema mudou: os textos dos widgets (desenhados com a Google Sans em
      * bitmaps, ver WidgetText) voltam a ser desenhados no tamanho novo. A Paleta de cores do
      * Android foi ligada ou desligada (Cyclo 3.2.8): os widgets trocam de aspeto. (As cores da
      * paleta e o modo claro/escuro não precisam disto: o lançador resolve-as sozinho.)

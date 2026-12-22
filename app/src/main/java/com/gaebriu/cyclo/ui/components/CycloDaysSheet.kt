@@ -50,8 +50,8 @@ import kotlin.math.roundToInt
  *
  * Medidas do Figma (345 x 240 dp, conteúdo com 15 dp de cada lado, 315 dp de largura):
  * - pega swipe-to-close-b: 39 x 2, #FCFCFE a 15 %, pontas redondas, 22 dp abaixo do topo;
- * - 15 dp, título "Choose days" (Inter Semi Bold 15, #FCFCFE, ao centro);
- * - 15 dp, descrição (Inter Medium 15, #A3A2A7, ao centro);
+ * - 15 dp, título "Choose days" (Google Sans Bold 15, #FCFCFE, ao centro);
+ * - 15 dp, descrição (Google Sans Medium 15, #A3A2A7, ao centro);
  * - 15 dp, os sete dias (domingo primeiro), círculos de 39 dp com 7 dp entre eles (ver [DaysRow]);
  * - 15 dp, done-b (o botão roxo compacto, 315 x 48) e 15 dp até à borda de baixo.
  *
@@ -225,7 +225,7 @@ private val DayGap = 7.dp
  * Com a letra do sistema maior, crescem com ela.
  */
 private val FigmaLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-private val TitleStyle: TextStyle = CycloType.SheetTitle.copy(lineHeight = 18.sp, lineHeightStyle = FigmaLine)
+private val TitleStyle: TextStyle = CycloType.SheetTitle.copy(lineHeight = 19.sp, lineHeightStyle = FigmaLine)
 
 // Cores do Figma (6092:83 background-off, 6092:86 background-on, letras 6092:84 / 6092:87).
 private val DayFillOff = CycloColors.TextSecondary.copy(alpha = 0.24f)
