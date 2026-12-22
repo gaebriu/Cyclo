@@ -8,150 +8,149 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.gaebriu.cyclo.R
 
-val Inter = FontFamily(
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
+val GoogleSans = FontFamily(
+    Font(R.font.google_sans_medium, FontWeight.Medium),
+    Font(R.font.google_sans_bold, FontWeight.Bold),
 )
 
 object CycloType {
-    /** "header-big": Inter Bold 39. */
+    /** "header-big": Google Sans Bold 39. */
     val HeaderBig = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Bold,
         fontSize = 39.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** "header-medium": Inter Bold 24, centrado. */
+    /** "header-medium": Google Sans Bold 24, centrado. */
     val HeaderMedium = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         color = CycloColors.TextPrimary,
         textAlign = TextAlign.Center,
     )
 
-    /** Texto corrido: Inter Medium 15, cinzento, centrado. */
+    /** Texto corrido: Google Sans Medium 15, cinzento, centrado. */
     val Body = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
         textAlign = TextAlign.Center,
     )
 
-    /** Números das caixas de hora e minuto: Inter SemiBold 24. */
+    /** Números das caixas de hora e minuto: Google Sans Medium 24. */
     val Picker = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        color = CycloColors.TextPrimary,
-        textAlign = TextAlign.Center,
-    )
-
-    /** Os dois pontos entre a hora e os minutos: Inter Medium 24. */
-    val PickerColon = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 24.sp,
         color = CycloColors.TextPrimary,
         textAlign = TextAlign.Center,
     )
 
-    /** Texto escrito na caixa do nome: Inter SemiBold 15, branco. */
+    /** Os dois pontos entre a hora e os minutos: Google Sans Medium 24. */
+    val PickerColon = TextStyle(
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 24.sp,
+        color = CycloColors.TextPrimary,
+        textAlign = TextAlign.Center,
+    )
+
+    /** Texto escrito na caixa do nome: Google Sans Medium 15, branco. */
     val Input = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** "Tap to write" e "Listening...": Inter SemiBold 15, cinzento. */
+    /** "Tap to write" e "Listening...": Google Sans Medium 15, cinzento. */
     val InputHint = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
     )
 
-    /** Opção de um menu: Inter Medium 15, branco, alinhado à esquerda. */
+    /** Opção de um menu: Google Sans Medium 15, branco, alinhado à esquerda. */
     val MenuItem = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** Texto pequeno por baixo de uma opção de menu: Inter Medium 9, cinzento. */
+    /** Texto pequeno por baixo de uma opção de menu: Google Sans Medium 9, cinzento. */
     val MenuHint = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 9.sp,
         color = CycloColors.TextSecondary,
     )
 
-    /** Título de uma folha ("Choose days"): Inter SemiBold 15, branco, centrado. */
+    /** Título de uma folha ("Choose days"): Google Sans Bold 15, branco, centrado. */
     val SheetTitle = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
         textAlign = TextAlign.Center,
     )
 
-    /** Botão de texto à direita da barra de baixo ("Undo", undo-b): Inter Medium 15, cinzento. */
+    /** Botão de texto à direita da barra de baixo ("Undo", undo-b): Google Sans Medium 15, cinzento. */
     val MenuAction = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
     )
 
-    /** Saudação do Feed ("Good afternoon", header-greetings): Inter Bold 24, branco, à esquerda. */
+    /** Saudação do Feed ("Good afternoon", header-greetings): Google Sans Bold 24, branco, à esquerda. */
     val Greeting = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** Data por baixo da saudação: Inter SemiBold 15, cinzento. */
+    /** Data por baixo da saudação: Google Sans Medium 15, cinzento. */
     val GreetingDate = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
     )
 
-    /** Título de cada grupo do Feed ("To rise refreshed tomorrow:"): Inter Medium 15, cinzento, à esquerda. */
+    /** Título de cada grupo do Feed ("To rise refreshed tomorrow:"): Google Sans Medium 15, cinzento, à esquerda. */
     val SectionLabel = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
     )
 
-    /** Valores dentro dos cartões ("06:00", "Show just this once"): Inter Medium 15, branco. */
+    /** Valores dentro dos cartões ("06:00", "Show just this once"): Google Sans Medium 15, branco. */
     val CardValue = TextStyle(
-        fontFamily = Inter,
+        fontFamily = GoogleSans,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** Nomes e números dos cartões ("Routine 1", "08:45", "Intense exercise"): Inter SemiBold 15, branco. */
+    /** Nomes e números dos cartões ("Routine 1", "08:45", "Intense exercise"): Google Sans Bold 15, branco. */
     val CardTitle = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
     )
 
-    /** Texto dos botões: Inter SemiBold 15. */
+    /** Texto dos botões: Google Sans Bold 15. */
     val Button = TextStyle(
-        fontFamily = Inter,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = GoogleSans,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         color = CycloColors.TextPrimary,
         textAlign = TextAlign.Center,

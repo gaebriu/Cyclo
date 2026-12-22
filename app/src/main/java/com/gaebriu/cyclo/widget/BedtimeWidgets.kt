@@ -331,18 +331,18 @@ object BedtimeWidgets {
             // Desligada: o conteúdo escurece como com o véu de 63 % do cartão (#101011 a 63 % por cima
             // dele), mas o fundo e os botões ficam como estão (beta-3.0, decisão do utilizador).
             val dim = if (!active && wake != null) saveLayerAlpha(0f, 0f, Width, RoutineHeight, OffContentAlpha) else -1
-            // routine-name (SemiBold 15), a hora (sol) e a repetição (calendário), Medium 15.
-            text(name, Inset, 15f, paint(semiBold = true), Width - Inset * 2)
+            // routine-name (Bold 15), a hora (sol) e a repetição (calendário), Medium 15.
+            text(name, Inset, 15f, paint(bold = true), Width - Inset * 2)
             // separator (8010:133, Cyclo 3.2.9): como o do Wake Time Widget; a hora e os dias descem 16.
             separator()
             if (wake == null || repeat == null) {
-                text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(semiBold = false), Width - Inset * 2)
+                text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(bold = false), Width - Inset * 2)
                 return
             }
             icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.Grey)
-            text(wake, Inset + IconToText, 63f, paint(semiBold = false), Width - Inset * 2 - IconToText)
+            text(wake, Inset + IconToText, 63f, paint(bold = false), Width - Inset * 2 - IconToText)
             icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.Grey)
-            text(repeat, Inset + IconToText, 93f, paint(semiBold = false), Width - Inset * 2 - IconToText)
+            text(repeat, Inset + IconToText, 93f, paint(bold = false), Width - Inset * 2 - IconToText)
             if (dim >= 0) restoreToCount(dim)
             // edit-routine-b: #A3A2A7 a 15 % e a borda #313233 a 24 %, já misturados sobre o #101011.
             circleButton(EditX, ButtonsY, fill = 0xFF262628.toInt(), border = 0x3D313233)
@@ -373,12 +373,12 @@ object BedtimeWidgets {
             views.setImageViewBitmap(R.id.widget_you_surface, mask(Width, RoutineHeight) { cardShape(Width, RoutineHeight) })
             views.setImageViewBitmap(R.id.widget_image, mask(Width, RoutineHeight) {
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
-                text(name, Inset, 15f, paint(semiBold = true, shadow = false), Width - Inset * 2)
+                text(name, Inset, 15f, paint(bold = true, shadow = false), Width - Inset * 2)
                 if (routine == null || wake == null) {
-                    text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(semiBold = false, shadow = false), Width - Inset * 2)
+                    text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(bold = false, shadow = false), Width - Inset * 2)
                 } else {
-                    text(wake, Inset + IconToText, 63f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
-                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 93f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(wake, Inset + IconToText, 63f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 93f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
                 }
                 restoreToCount(layer)
             })
@@ -401,7 +401,7 @@ object BedtimeWidgets {
                     restoreToCount(layer)
                     return@mask
                 }
-                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 93f, paint(semiBold = false, shadow = false), Width - Inset * 2 - IconToText)
+                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 93f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
                 restoreToCount(layer)
             })
             if (!shown) return
@@ -477,7 +477,7 @@ object BedtimeWidgets {
         fun build(size: SizeF): RemoteViews {
             val scale = fit(size, WakeHeight)
             val canvas = WidgetCanvas(context, scale * context.resources.displayMetrics.density)
-            val timePaint = canvas.paint(semiBold = true, size = timeSize(canvas, times), shadow = !you)
+            val timePaint = canvas.paint(bold = true, size = timeSize(canvas, times), shadow = !you)
             val slots = layoutSlots(canvas, bedtimes.map { CycloAppIconPaths.bedtime(it.cycles) }, flips.map { it.texts.values.toList() }, timePaint)
             val views = RemoteViews(context.packageName, if (you) R.layout.widget_wake_time_you else R.layout.widget_wake_time)
             sizeCard(views, scale, WakeHeight)
@@ -531,7 +531,7 @@ object BedtimeWidgets {
                 wakeText ?: context.getString(R.string.widget_no_bedtime),
                 Inset + IconToText,
                 15f,
-                paint(semiBold = false, shadow = true),
+                paint(bold = false, shadow = true),
                 Width - Inset * 2 - IconToText,
             )
             if (wakeText == null) return
@@ -568,7 +568,7 @@ object BedtimeWidgets {
                     wakeText ?: context.getString(R.string.widget_no_bedtime),
                     Inset + IconToText,
                     15f,
-                    paint(semiBold = false, shadow = false),
+                    paint(bold = false, shadow = false),
                     Width - Inset * 2 - IconToText,
                 )
             })
@@ -623,7 +623,7 @@ object BedtimeWidgets {
             R.string.widget_preview_bed_4,
             R.string.widget_preview_bed_5,
         ).map(context::getString)
-        val timePaint = canvas.paint(semiBold = true, size = timeSize(canvas, times), shadow = true)
+        val timePaint = canvas.paint(bold = true, size = timeSize(canvas, times), shadow = true)
         // Os ícones do Feed pela mesma ordem (6 ciclos primeiro).
         val slots = layoutSlots(canvas, (6 downTo 1).map { CycloAppIconPaths.bedtime(it) }, times.map { listOf(it) }, timePaint)
         val wake = canvas.bitmap(Width, WakeHeight) {
@@ -643,7 +643,7 @@ object BedtimeWidgets {
     private fun timeSize(canvas: WidgetCanvas, times: List<String>): Float {
         var size = WidgetCanvas.TextSize
         while (size > 9f) {
-            val paint = canvas.paint(semiBold = true, size = size)
+            val paint = canvas.paint(bold = true, size = size)
             val fits = listOf(times.take(2), times.drop(2)).all { row ->
                 row.sumOf { maxOf(15f, canvas.width(it, paint)).toDouble() } + ItemGap * (row.size - 1).coerceAtLeast(0) <= Width - Inset * 2
             }
