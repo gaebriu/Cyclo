@@ -1,7 +1,6 @@
 # Cyclo
 
-Cyclo is an Android app that plans bedtimes around sleep cycles, from your
-wake-up routines.
+Cyclo is an Android app that plans bedtimes around sleep cycles, from your routines.
 
 Official releases are published on the
 [Releases page](https://github.com/gaebriu/Cyclo/releases); the app also
