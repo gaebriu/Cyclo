@@ -15,7 +15,7 @@
     <FrameLayout
         android:id="@+id/widget_card"
         android:layout_width="345dp"
-        android:layout_height="171dp"
+        android:layout_height="172dp"
         android:layout_gravity="center">
 
         <ImageView android:id="@+id/widget_you_surface" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_surface" />
