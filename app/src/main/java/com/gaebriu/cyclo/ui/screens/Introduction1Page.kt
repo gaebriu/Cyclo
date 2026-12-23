@@ -48,12 +48,8 @@ fun Introduction1Page(
     ) {
         IntroIconHeader(icon = CycloHeaderIcons.Bed, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        // 7 + 8 dp = 15 dp até ao título. Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(IconToTitle))
         Column {
-
-            Spacer(Modifier.height(8.dp))
-
             BasicText(
                 text = stringResource(R.string.introduction_1_title),
                 style = CycloType.HeaderMedium,

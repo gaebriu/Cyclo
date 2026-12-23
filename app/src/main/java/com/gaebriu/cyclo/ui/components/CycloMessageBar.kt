@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -30,14 +31,16 @@ import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.data.AppMessage
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
+import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
+import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloType
 import kotlinx.coroutines.delay
 
-// Medidas do Figma (undo-action 78:602, Cyclo 3.2.5: 345 x 48 dp, raio 15, texto e "Undo" a 15 dp
-// das pontas; antes 66 dp, raio 24 e 24 dp).
-private val BarHeight = 48.dp
+// Medidas do Figma (undo-action 8119:368, redesign 3.4: 345 x 54 dp, raio 15; o texto e o ícone de
+// "Undo" (24 dp) a 15 dp das pontas).
+private val BarHeight = CycloDimens.InputHeight
 private val BarRadius = 15.dp
 private val TextInset = 15.dp
 
@@ -45,13 +48,13 @@ private val TextInset = 15.dp
  * Beta 2.4: um texto que não cabe numa linha (ex.: "Não conseguimos exportar os teus dados" ao lado
  * do "Tentar de novo") passa à linha seguinte e a barra cresce PARA CIMA (está presa ao fundo), com
  * 15 dp por cima e por baixo do texto; antes ficava cortado com reticências. Com uma linha continua
- * com os 48 dp do Figma, e o botão fica sempre ao centro da altura da barra.
+ * com os 54 dp do Figma, e o botão fica sempre ao centro da altura da barra.
  */
 private val TextVerticalMargin = 15.dp
 
 /**
- * Barra de baixo (undo-action): um texto e, à direita, um botão ("Undo", ou "Try again" depois de
- * um erro). Usa o mesmo fundo dos menus ([cycloOverlaySurface]). Entra de baixo com uma mola e fade,
+ * Barra de baixo (undo-action): um texto e, à direita, o ícone de anular (ou "Try again", em texto,
+ * depois de um erro: não há ícone no Figma para isso). Usa o mesmo fundo dos menus ([cycloOverlaySurface]). Entra de baixo com uma mola e fade,
  * e sai sozinha ao fim de [CycloMotion.MessageDurationMs] (ou ao tocar no botão).
  *
  * Tem de estar num sítio que ocupe o ecrã todo.
@@ -124,7 +127,16 @@ fun CycloMessageBar(
                         .padding(start = 15.dp, end = TextInset),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(text = current.actionLabel, style = CycloType.MenuAction)
+                    if (current.isError) {
+                        BasicText(text = current.actionLabel, style = CycloType.MenuAction)
+                    } else {
+                        CycloIcon(
+                            path = CycloAppIconPaths.Undo,
+                            size = 24.dp,
+                            tint = CycloColors.TextSecondary,
+                            modifier = Modifier.semantics { contentDescription = current.actionLabel },
+                        )
+                    }
                 }
             } else {
                 Spacer(Modifier.width(TextInset))

@@ -38,7 +38,6 @@ import com.gaebriu.cyclo.ui.settings.loadingDataBlur
 import com.gaebriu.cyclo.ui.settings.rememberLoadingDataState
 import com.gaebriu.cyclo.widget.BedtimeWidgets
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -95,7 +94,6 @@ import com.gaebriu.cyclo.ui.main.MainActions
 import com.gaebriu.cyclo.ui.main.MainScreen
 import com.gaebriu.cyclo.ui.main.ArchivedRoutinesScreen
 
-import com.gaebriu.cyclo.ui.main.NavigationBarHeight
 import com.gaebriu.cyclo.ui.screens.IntroductionFlow
 import com.gaebriu.cyclo.ui.screens.IntroductionMode
 import com.gaebriu.cyclo.ui.theme.CycloColors
@@ -572,6 +570,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                     bedtimeReminderOn = reminderOn,
                     hydrationReminderOn = hydrationOn,
                     trackingRequest = trackingRequest,
+                    messageShown = message != null,
                     restoredId = restoredId,
                     covered = coverNow,
                 )
@@ -625,13 +624,18 @@ fun CycloApp(viewModel: CycloViewModel) {
             ) {
             CompositionLocalProvider(LocalCoverDrag provides if (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive) coverDrag else null) {
                 if (overlay == OverlayUpdated) {
-                    // Depois de uma atualização: o "Hello!" do Introduction 0 e, no fim dele, o
-                    // ecrã desce e o Feed aparece com a sua entrada. Voltar salta a espera.
-                    Introduction0Screen(onGetStarted = {}, showButtons = false)
-                    LaunchedEffect(Unit) {
-                        delay(CycloMotion.LettersStartDelayMs + CycloMotion.HelloDurationMs + CycloMotion.AllSetHoldMs)
-                        overlayOpen = false
-                    }
+                    // Depois de uma atualização: a saudação do Introduction 0 e, no fim dela, o ecrã
+                    // desce e o Feed aparece com a sua entrada. Voltar salta a espera.
+                    Introduction0Screen(
+                        onGetStarted = {},
+                        showButtons = false,
+                        onRevealed = {
+                            scope.launch {
+                                delay(CycloMotion.AllSetHoldMs)
+                                overlayOpen = false
+                            }
+                        },
+                    )
                     BackHandler(enabled = overlayOpen) { overlayOpen = false }
                 } else if (overlay == OverlayTutorial) {
                     IntroductionFlow(
@@ -787,7 +791,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                 message = if (loadingData.holdsMessages) null else message,
                 onDismiss = viewModel::dismissMessage,
                 bottomMargin = bottomInset + CycloDimens.Spacing +
-                    if (overlayOpen) CycloDimens.InputHeight else NavigationBarHeight,
+                    CycloDimens.RoundButtonSize,
             )
         }
     }

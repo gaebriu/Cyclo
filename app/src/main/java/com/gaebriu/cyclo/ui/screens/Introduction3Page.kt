@@ -50,7 +50,7 @@ fun Introduction3Page(
     ) {
         IntroIconHeader(icon = CycloHeaderIcons.Label, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        Spacer(Modifier.height(CycloDimens.Spacing))
+        Spacer(Modifier.height(IconToTitle))
         // O padding horizontal vai por dentro, para a área com scroll ocupar o ecrã todo
         // e o brilho da caixa a ouvir não ser cortado nas laterais.
         // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
@@ -73,7 +73,7 @@ fun Introduction3Page(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = subtitleFade.value },
                 )
-                Spacer(Modifier.height(64.dp))
+                Spacer(Modifier.height(63.dp))
             }
 
             RoutineNameInput(

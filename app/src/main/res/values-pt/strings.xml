@@ -14,12 +14,10 @@
 
     <!-- Editor de rotinas (Introduction 2 a 5) -->
     <string name="editor_done">Concluído</string>
-    <string name="editor_save_changes">Guardar alterações</string>
 
     <!-- Barra de navegação e mini-menu -->
     <string name="main_tab_feed">Feed</string>
     <string name="main_tab_saved">Rotinas guardadas</string>
-    <string name="main_search">Procurar rotinas</string>
     <string name="main_add_routine">Adicionar rotina</string>
     <string name="main_settings">Definições</string>
 
@@ -59,7 +57,7 @@
     <string name="feed_feeling_level_5">Mal</string>
 
     <!-- Rotinas guardadas -->
-    <string name="saved_search_placeholder">O que procuras?</string>
+    <string name="saved_search_placeholder">Pesquisar</string>
     <string name="saved_empty_title">Ainda não há rotinas</string>
     <string name="saved_empty_text">Toca em + para criares a primeira</string>
     <string name="saved_state_on">Ligada</string>
@@ -112,19 +110,19 @@
     <!-- action-menu-lang (Componentes 4): o nome de cada língua -->
     <string name="language_english">Inglês</string>
     <string name="language_portuguese">Português</string>
-    <string name="settings_interface">Interface</string>
+    <string name="settings_interface">Aparência</string>
     <string name="settings_advanced_textures">Texturas avançadas</string>
     <string name="settings_advanced_textures_description">Dá mais detalhe aos visuais. Desliga para tudo correr mais fluido</string>
     <string name="settings_data">Dados</string>
     <string name="settings_export_data">Exportar os meus dados</string>
     <string name="settings_restore_data">Restaurar os meus dados</string>
-    <string name="settings_data_description">Exporta os teus dados para um ficheiro, ou importa-os a partir de um</string>
     <string name="settings_auto_backup">Cópias automáticas</string>
     <string name="settings_auto_backup_description">Guarda uma cópia das tuas rotinas, registos e definições, para as restaurares quando quiseres</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_github">Ver no GitHub</string>
     <!-- Ex.: "Cyclo Alpha 0.7.3" -->
     <string name="settings_version">Cyclo %1$s</string>
+    <string name="settings_version_by">Cyclo %1$s por gaebriu</string>
 
     <!-- new-update-group (Definições): uma versão nova no GitHub -->
     <!-- Ex.: "Chegou o Cyclo Alpha 0.7.4" -->
@@ -258,10 +256,9 @@
     <string name="prompt_dismissed_update">Só voltamos a mostrar isto na próxima atualização</string>
     <string name="settings_news">Novidades</string>
     <string name="news_title">Novidades do %1$s</string>
-    <string name="news_item_1">Novo ecrã de novidades</string>
-    <string name="news_item_2">Agora podes criar alarmes a partir das rotinas</string>
-    <string name="news_item_3">Agora podes arquivar rotinas</string>
-    <string name="news_item_4">Melhorias na interface</string>
-    <string name="news_bug_fixes">Correções de erros</string>
+    <string name="news_major_ui">Grandes melhorias na interface</string>
+    <string name="news_quality_of_life">Melhorias no uso diário</string>
     <string name="news_previously">Em versões anteriores:</string>
+    <string name="news_alarms">Agora podes criar alarmes a partir das rotinas</string>
+    <string name="news_archive">Agora podes arquivar rotinas</string>
 </resources>

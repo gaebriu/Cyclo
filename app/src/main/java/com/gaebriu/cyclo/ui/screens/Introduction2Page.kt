@@ -6,7 +6,6 @@ import kotlinx.coroutines.channels.Channel
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.abs
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -16,16 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +33,7 @@ import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.components.CycloTimeUnitPicker
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.PickerHeight
+import com.gaebriu.cyclo.ui.components.HourPickerWidth
 import com.gaebriu.cyclo.ui.components.PickerWidth
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.icons.CycloHeaderIcons
@@ -46,13 +42,12 @@ import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloType
 import androidx.compose.runtime.key
 import com.gaebriu.cyclo.ui.time.LocalTimeFormat
-import kotlinx.coroutines.launch
 
 /** Espaço entre as duas caixas, onde ficam os dois pontos. */
-private val PickerGap = 45.dp
+private val PickerGap = 37.dp
 
-/** Dos minutos ao AM-PM-Slider no formato de 12 h (Figma 244:150: 247 → 271). */
-private val PeriodGap = 24.dp
+/** Dos minutos ao AM-PM-Slider no formato de 12 h (Figma 8131:402). */
+private val PeriodGap = 15.dp
 
 /**
  * Introduction 2: "What time do you want to wake up?" (só o conteúdo; o botão de cima, a barra
@@ -135,7 +130,7 @@ fun Introduction2Page(
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
 
-        Spacer(Modifier.height(CycloDimens.Spacing))
+        Spacer(Modifier.height(IconToTitle))
         // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
 
@@ -149,13 +144,14 @@ fun Introduction2Page(
 
             Spacer(Modifier.height(63.dp))
 
-            // As medidas do Figma (ecrã de 393 dp): 24 h = 79 + 45 + 79 = 203 dp; 12 h = 203 + 24 + 79
-            // = 306 dp. Num ecrã mais estreito do que isso (ex.: 320 dp), uma Row com larguras fixas
+            // As medidas do Figma (ecrã de 393 dp): 24 h = 78 + 37 + 80 = 195 dp; 12 h = 195 + 15 + 80
+            // = 290 dp. Num ecrã mais estreito do que isso, uma Row com larguras fixas
             // espremia a última caixa (o AM/PM ficava com 45 dp). Aqui caixas e espaços encolhem
             // juntos, na proporção do Figma, até caberem; com espaço, ficam exatamente as do Figma.
             BoxWithConstraints {
-                val figmaRow = PickerWidth * (if (use24Hour) 2 else 3) + PickerGap + (if (use24Hour) 0.dp else PeriodGap)
+                val figmaRow = HourPickerWidth + PickerWidth * (if (use24Hour) 1 else 2) + PickerGap + (if (use24Hour) 0.dp else PeriodGap)
                 val fit = if (maxWidth < figmaRow) maxWidth / figmaRow else 1f
+                val hourWidth = HourPickerWidth * fit
                 val boxWidth = PickerWidth * fit
                 val gap = PickerGap * fit
                 val periodGap = PeriodGap * fit
@@ -165,7 +161,7 @@ fun Introduction2Page(
                         BasicText(
                             text = stringResource(R.string.introduction_2_hour),
                             style = CycloType.Body,
-                            modifier = Modifier.width(boxWidth),
+                            modifier = Modifier.width(hourWidth),
                         )
                         Spacer(Modifier.width(gap))
                         BasicText(
@@ -190,7 +186,7 @@ fun Introduction2Page(
                                 },
                                 onWheelMove = { turnSun(it * CycloMotion.SunDegreesPerHour) },
                                 label = if (use24Hour) TwoDigits else ::hour12Label,
-                                modifier = Modifier.width(boxWidth),
+                                modifier = Modifier.width(hourWidth),
                             )
                         }
                         Box(
@@ -199,12 +195,7 @@ fun Introduction2Page(
                                 .height(PickerHeight),
                             contentAlignment = Alignment.Center,
                         ) {
-                            // No Figma os dois pontos ficam 2 dp abaixo do centro das caixas.
-                            BasicText(
-                                text = ":",
-                                style = CycloType.PickerColon,
-                                modifier = Modifier.offset(y = 2.dp),
-                            )
+                            BasicText(text = ":", style = CycloType.PickerColon)
                         }
                         CycloTimeUnitPicker(
                             value = wakeMinute,

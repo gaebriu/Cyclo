@@ -51,22 +51,18 @@ object FigmaBlur {
     /** Brilho do topo do Feed e das rotinas guardadas ("fx background blur"): desfoque 267. */
     const val FeedGlow = 267f
 
-    /** Barra de navegação (navigation-bar): "background blur" 39 sobre o conteúdo que passa por trás. */
+    /** Barra de navegação e botões redondos de 72 dp: "background blur" 39 sobre o que passa por trás. */
     const val NavigationBar = 39f
-
-    /** Mini-menu (mini-menu-group): "background blur" 63. */
-    const val MiniMenu = 63f
 
     /** Menus, folhas, barra de baixo e caixa de pesquisa (undo-action, action-menu, search-box): 39. */
     const val Overlay = 39f
 
     /**
      * "fx progressive-blur-top" e "-bottom" do Feed, das rotinas guardadas e das definições:
-     * desfoque progressivo de 15 na borda do ecrã até 0 na borda de dentro (Cyclo 3.2.9: startRadius 15
-     * em todas as faixas, também nas Introduction 1–6; 24 da 3.2.5 à 3.2.8). O "fx spotlight" do
-     * Introduction 0 é à parte (imagem em tools/bake_spotlight.py).
+     * desfoque progressivo de 39 na borda do ecrã até 0 na borda de dentro (redesign 3.4), igual em
+     * todas as faixas.
      */
-    const val EdgeProgressive = 15f
+    const val EdgeProgressive = 39f
 
 
     /** Menus (action-menu) a abrir e a fechar: desfoque 6 a 0, como os títulos a aparecer. */

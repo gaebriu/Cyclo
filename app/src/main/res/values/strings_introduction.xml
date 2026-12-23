@@ -8,8 +8,7 @@
     <string name="next">Next</string>
     <string name="introduction_progress">Step %1$d of %2$d</string>
 
-    <!-- Introduction 0 -->
-    <string name="introduction_0_greeting">Hello!</string>
+    <!-- Introduction 0 (a saudação é a do Feed: feed_greeting_*) -->
     <!-- Cyclo 3 (beta-3.2): os indicadores do gesto (swipe-to-get-started / swipe-to-continue). -->
     <string name="introduction_swipe_get_started">swipe up to get started</string>
     <string name="introduction_swipe_continue">swipe up to continue</string>

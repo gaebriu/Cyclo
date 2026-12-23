@@ -36,16 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -58,7 +54,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
-import androidx.compose.ui.graphics.BlendMode
 import com.gaebriu.cyclo.ui.effects.LocalBackdrop
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.backdropSampler
@@ -66,6 +61,8 @@ import com.gaebriu.cyclo.ui.effects.drawBackdrop
 import com.gaebriu.cyclo.ui.effects.rememberBackdropSampler
 import com.gaebriu.cyclo.ui.theme.FigmaBlur
 import com.gaebriu.cyclo.ui.icons.CycloIconPaths
+import com.gaebriu.cyclo.ui.effects.ShadowCache
+import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
@@ -76,7 +73,7 @@ import kotlinx.coroutines.launch
 /** Máximo de caracteres do nome de uma rotina. */
 const val MaxRoutineNameLength = 39
 
-// Medidas da caixa de 345 x 48 dp (Figma): o texto começa a 15 dp e o ícone de 24 dp fica a 15 dp da direita.
+// Medidas da caixa de 345 x 54 dp (Figma): o texto começa a 15 dp e o ícone de 24 dp fica a 15 dp da direita.
 private val TextStart = 15.dp
 private val ActionTarget = 48.dp
 private val ActionTargetEnd = 3.dp
@@ -84,9 +81,9 @@ private val ActionTargetEnd = 3.dp
 /**
  * Caixa do nome da rotina (tap-to-write-box), que se transforma na caixa a ouvir
  * (tap-to-write-while-listening-box) com uma mola:
- * - o microfone dá lugar ao ícone do teclado, no MESMO sítio;
+ * - o microfone dá lugar ao X, no MESMO sítio;
  * - "Tap to write" (ou o texto escrito) dá lugar a "Listening...";
- * - aparecem a borda e o brilho, e os gradientes do texto e da borda correm da esquerda para a direita.
+ * - aparece o fio de luz do vidro em cima e em baixo, e o gradiente do texto corre da esquerda para a direita.
  *
  * Quando o ditado COMPLETA ([completionKey] muda), a troca para a caixa de escrever faz um zoom
  * com mola: a de escrever entra com zoom in e a de ouvir sai com zoom out, em sincronia.
@@ -94,7 +91,7 @@ private val ActionTargetEnd = 3.dp
  *
  * @param micVisible falso quando o ditado não está disponível (ex.: microfone recusado): o botão some.
  * @param completionKey sobe uma unidade de cada vez que o ditado completa com um nome.
- * @param onSwitchToKeyboard ícone do teclado (só ao ouvir): deixa de ouvir e passa a escrever.
+ * @param onSwitchToKeyboard o X (só ao ouvir): deixa de ouvir e passa a escrever.
  * @param placeholder o texto da caixa vazia ("Tap to write"; "What are you looking for?" na
  *                    pesquisa, search-box).
  * @param search o fundo de vidro da caixa de pesquisa (search-box), em vez do da caixa do nome.
@@ -208,42 +205,28 @@ private fun rememberListeningShimmer(listening: State<Float>): State<Float> {
 }
 
 /**
- * Fundo da caixa (#101011, raio 15).
- *
- * Na pesquisa ([search], search-box do Figma) é vidro: #101011 em Luminosity e #101011 a 39 % por
- * cima, sobre o desfoque de fundo 39, e borda de 2 dp em gradiente da esquerda para a direita
- * (#A3A2A7 a 9 % até 0 %). Cyclo 3.2.5: sem o brilho exterior; antes, borda de 1 dp a 24 / 9 / 0 %.
+ * Fundo da caixa (raio 15): #101011 em Luminosity sobre o que está por trás. A do nome tem a sombra
+ * 0, 4, desfoque 24 (#101011 a 24 %); a da pesquisa ([search], search-box) o desfoque de fundo 39.
  */
 @Composable
 private fun BoxScope.NameFieldFill(search: Boolean) {
-    if (!search) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawPath(roundedShape(CycloDimens.InputRadius.toPx()), CycloColors.GlassFill)
-        }
-        return
-    }
     val effects = LocalVisualEffects.current
     val backdrop = LocalBackdrop.current
     val sampler = rememberBackdropSampler()
+    val shadow = remember { ShadowCache() }
     Canvas(modifier = Modifier.matchParentSize().backdropSampler(sampler, backdrop)) {
-        val radius = CycloDimens.InputRadius.toPx()
-        val shape = roundedShape(radius)
-        val edge = CycloColors.TextSecondary
-        val blend = effects.luminosity
-        if (effects.textures) drawBackdrop(sampler, backdrop, shape, FigmaBlur.Overlay)
-        drawGlassFill(shape, blend)
-        drawInsideBorder(
-            radius,
-            Brush.horizontalGradient(0f to edge.copy(alpha = 0.09f), 1f to edge.copy(alpha = 0f)),
-            blend,
-            width = 2.dp,
-        )
+        val shape = roundedShape(CycloDimens.InputRadius.toPx())
+        if (!search) shadow.drawDropShadow(this, shape, 24.dp.toPx(), FieldShadowColor, Offset(0f, 4.dp.toPx()))
+        if (effects.textures) drawBackdrop(sampler, backdrop, shape, if (search) FigmaBlur.Overlay else 0f)
+        drawGlassFill(shape, effects.luminosity)
     }
 }
 
+private val FieldShadowColor = CycloColors.GlassFill.copy(alpha = 0.24f)
+
 private fun DrawScope.roundedShape(radius: Float): Path = smoothRoundRectPath(size.width, size.height, radius)
 
-/** Tudo o que só existe ao ouvir: a borda em gradiente e o texto "Listening..." (sem brilho desde a 3.2.5). */
+/** Tudo o que só existe ao ouvir: o fio de luz do vidro e o texto "Listening...". */
 @Composable
 private fun BoxScope.ListeningLayer(
     listening: State<Float>,
@@ -252,6 +235,9 @@ private fun BoxScope.ListeningLayer(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val label = stringResource(R.string.introduction_3_listening)
+    val blend = LocalVisualEffects.current.luminosity
+    val rimTop = remember { ShadowCache() }
+    val rimBottom = remember { ShadowCache() }
     val layout = remember(label) { textMeasurer.measure(label, CycloType.InputHint) }
 
     Box(
@@ -262,9 +248,8 @@ private fun BoxScope.ListeningLayer(
                 scaleY = zoom.overlay.value
             },
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val amount = listening.value.coerceIn(0f, 1f)
-            if (amount > 0f) drawListeningBorder(CycloDimens.InputRadius.toPx(), shimmer.value, amount)
+        Canvas(modifier = Modifier.matchParentSize().graphicsLayer { alpha = listening.value.coerceIn(0f, 1f) }) {
+            if (listening.value > 0f) drawGlassRim(this, roundedShape(CycloDimens.InputRadius.toPx()), rimTop, rimBottom, blend)
         }
         Box(
             modifier = Modifier
@@ -277,32 +262,9 @@ private fun BoxScope.ListeningLayer(
     }
 }
 
-/**
- * Borda de 2 dp em gradiente (#A3A2A7 a 9 %, 0 % no meio, 9 %; Cyclo 3.2.5, antes 1 dp a 24 / 9 / 24 %),
- * que corre da esquerda para a direita.
- */
-private fun DrawScope.drawListeningBorder(radius: Float, phase: Float, amount: Float) {
-    val color = CycloColors.TextSecondary
-    val inset = 1.dp.toPx()
-    val start = phase * size.width
-    drawPath(
-        Path().apply { addSmoothRoundRect(inset, inset, size.width - inset, size.height - inset, radius - inset) },
-        brush = Brush.linearGradient(
-            0f to color.copy(alpha = 0.09f),
-            0.5f to color.copy(alpha = 0f),
-            1f to color.copy(alpha = 0.09f),
-            start = Offset(start, 0f),
-            end = Offset(start + size.width, 0f),
-            tileMode = TileMode.Repeated,
-        ),
-        style = Stroke(width = 2.dp.toPx()),
-        alpha = amount,
-    )
-}
-
-/** "Listening...": gradiente (#A3A2A7, 63 % no meio, #A3A2A7) a correr da esquerda para a direita. */
+/** "Listening...": gradiente (#FCFCFE, 63 % no meio, #FCFCFE) a correr da esquerda para a direita. */
 private fun DrawScope.drawListeningLabel(layout: TextLayoutResult, phase: Float, amount: Float) {
-    val color = CycloColors.TextSecondary
+    val color = CycloColors.TextPrimary
     val left = TextStart.toPx() + (1f - amount) * 8.dp.toPx()
     val top = (size.height - layout.size.height) / 2f
     val period = layout.size.width.toFloat()
@@ -367,7 +329,7 @@ private fun BoxScope.NameFieldInput(
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     // Uma linha, como o que se escreve: com letra muito grande acaba em "…" (antes partia
-                    // em duas e a segunda ficava cortada pela caixa de 48 dp).
+                    // em duas e a segunda ficava cortada pela caixa de 54 dp).
                     if (value.isEmpty()) BasicText(text = placeholder, style = CycloType.InputHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     innerTextField()
                 }
@@ -377,9 +339,8 @@ private fun BoxScope.NameFieldInput(
 }
 
 /**
- * O botão do canto direito: microfone ao escrever; ao ouvir, o microfone dá lugar ao ícone do
- * teclado no mesmo sítio (e o toque passa a voltar ao teclado). Não há X: o ícone do teclado já
- * é a forma de parar de ouvir.
+ * O botão do canto direito: microfone ao escrever; ao ouvir, o microfone dá lugar ao X no mesmo
+ * sítio, que pára de ouvir e volta ao teclado.
  *
  * Tem o zoom out dos botões mas NÃO tem háptico: entrar e sair do ditado por este botão é
  * silencioso; o háptico só acontece quando o ditado completa.
@@ -394,7 +355,7 @@ private fun BoxScope.NameFieldAction(
     onSwitchToKeyboard: () -> Unit,
 ) {
     val mic = remember { PathParser().parsePathString(CycloIconPaths.Mic).toPath() }
-    val keyboard = remember { PathParser().parsePathString(CycloIconPaths.Keyboard).toPath() }
+    val close = remember { PathParser().parsePathString(CycloAppIconPaths.CloseLarge).toPath() }
     val dictateDescription = stringResource(R.string.introduction_3_dictate)
     val keyboardDescription = stringResource(R.string.introduction_3_switch_to_keyboard)
 
@@ -418,7 +379,7 @@ private fun BoxScope.NameFieldAction(
             scaleOf = { (1f - 0.3f * listening.value.coerceIn(0f, 1f)) * zoom.typing.value },
         )
         FieldIcon(
-            path = keyboard,
+            path = close,
             alphaOf = { listening.value.coerceIn(0f, 1f) },
             scaleOf = { (0.7f + 0.3f * listening.value.coerceIn(0f, 1f)) * zoom.overlay.value },
         )
