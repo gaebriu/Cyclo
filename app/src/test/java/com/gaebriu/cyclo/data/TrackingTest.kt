@@ -158,23 +158,7 @@ class TrackingTest {
     }
 
     @Test
-    fun caffeineBlocksGoFromNinePercentToTheMonthMax() {
-        val history = listOf(
-            DailyLog(today.minusDays(3), caffeine = 0, opened = true),
-            DailyLog(today.minusDays(2), caffeine = 3, opened = true),
-            DailyLog(today.minusDays(1), caffeine = 6, opened = true),
-        )
-        val s = trackingSummary(history, null, today)
-        assertEquals(6, s.caffeineMonthMax)
-        assertEquals(MinBlockAlpha, s.caffeineBlockAlpha(0), 1e-6f)
-        assertEquals(1f, s.caffeineBlockAlpha(6), 1e-6f)
-        assertEquals(MinBlockAlpha + (1 - MinBlockAlpha) / 2, s.caffeineBlockAlpha(3), 1e-6f)
-    }
-
-    @Test
-    fun sleepOpacityAndAverage() {
-        assertEquals(1f, SleepQuality.ReallyWell.blockAlpha(), 1e-6f)
-        assertEquals(MinBlockAlpha, SleepQuality.VeryPoor.blockAlpha(), 1e-6f)
+    fun sleepAverage() {
         assertEquals(SleepQuality.Well, averageQuality(listOf(SleepQuality.ReallyWell, SleepQuality.Well, SleepQuality.Meh)))
         // 0, 0, 1, 4 → média 1,25 → Well.
         assertEquals(

@@ -10,7 +10,7 @@ import kotlin.math.abs
  * Uma página de um conjunto lado a lado, guiado por UMA posição contínua ([position]: 0 = a
  * primeira, 1 = a segunda...). É a transição do Feed, das rotinas guardadas e da Tracking
  * ([com.gaebriu.cyclo.ui.main.MainScreen]). As Introduction usaram-na da Beta 2.2 à 3.1; desde a
- * beta-3.2 estão empilhadas ([stackedPage]):
+ * beta-3.2 são uma fita vertical ([stripPage]):
  *
  * - a página desliza a largura inteira com a posição: a que entra vem encostada à que sai, e as
  *   duas veem-se sempre (nunca há um fotograma sem nenhuma);

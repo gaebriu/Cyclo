@@ -1,14 +1,19 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
+import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import android.os.SystemClock
 import androidx.compose.animation.core.FloatExponentialDecaySpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -29,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -53,8 +59,10 @@ import kotlin.math.sign
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-val PickerWidth: Dp = 79.dp
-val PickerHeight: Dp = 47.dp
+/** As caixas do Figma: 78 dp a das horas, 80 as dos minutos e do AM/PM. */
+val HourPickerWidth: Dp = 78.dp
+val PickerWidth: Dp = 80.dp
+val PickerHeight: Dp = 48.dp
 
 /** Intervalo mínimo entre dois hápticos, para uma deslizada rápida não virar uma vibração contínua. */
 private const val MinTickIntervalMs = 35L
@@ -63,7 +71,7 @@ private const val MinTickIntervalMs = 35L
  * Caixa de hora ou de minuto (hours-slider / minutes-slider): mostra só o valor atual.
  * Desliza-se na vertical, sem teclado: o número acompanha o dedo, rola para o seguinte,
  * continua com inércia ao largar e assenta sempre num valor inteiro. Dá a volta (23 volta a 00).
- * Tocar sem deslizar não muda nada.
+ * Tocar sem deslizar não muda nada; com a roda a andar, segura-a. A caixa cresce um nadinha na mão.
  *
  * @param valueCount quantos valores há (24 para horas, 60 para minutos).
  * @param manyChoices háptico mais leve, para seletores com muitos valores (minutos).
@@ -100,6 +108,14 @@ fun CycloTimeUnitPicker(
     // Posição da "roda", em unidades de valor (sem limites; o valor mostrado é o resto da divisão).
     var position by remember { mutableFloatStateOf(value.toFloat()) }
     var motion by remember { mutableStateOf<Job?>(null) }
+    // A roda anda sozinha (inércia ou mola): pousar o dedo agarra-a logo.
+    var gliding by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    val heldScale = animateFloatAsState(
+        targetValue = if (held && LocalVisualEffects.current.animationsEnabled) CycloMotion.PickerHeldScale else 1f,
+        animationSpec = CycloMotion.MoodBallScaleSpring,
+        label = "pickerHeld",
+    )
 
     // A última posição avisada a [onWheelMove] (um salto de fora não conta como movimento).
     val reported = remember { floatArrayOf(position) }
@@ -166,17 +182,39 @@ fun CycloTimeUnitPicker(
                     CustomAccessibilityAction(decreaseLabel) { nudge(-1); true },
                 )
             }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    held = true
+                    try {
+                        do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+                    } finally {
+                        held = false
+                    }
+                }
+            }
+            .graphicsLayer {
+                scaleX = heldScale.value
+                scaleY = heldScale.value
+            }
             .clip(SmoothRoundedCornerShape(15.dp))
             .background(CycloColors.GlassFill)
             .draggable(
                 state = dragState,
                 orientation = Orientation.Vertical,
+                startDragImmediately = gliding,
                 onDragStarted = { motion?.cancel() },
                 onDragStopped = { velocity ->
                     // Dedo para cima = valores a subir; a velocidade passa de px/s para valores/s.
                     val unitsPerSecond = -velocity / stepPx
-                    motion = scope.launch { land(position, unitsPerSecond, ::bound) { position = bound(it) }
- }
+                    motion = scope.launch {
+                        gliding = true
+                        try {
+                            land(position, unitsPerSecond, ::bound) { position = bound(it) }
+                        } finally {
+                            gliding = false
+                        }
+                    }
                 },
             ),
     ) {

@@ -1,5 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import com.gaebriu.cyclo.ui.theme.rubberBand
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,14 +40,11 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -52,20 +53,14 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
-import com.gaebriu.cyclo.ui.effects.drawInnerShadow
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
 import com.gaebriu.cyclo.ui.main.excludeFromPageSwipe
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
-import com.gaebriu.cyclo.ui.theme.rubberBand
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -78,14 +73,8 @@ import kotlin.math.roundToInt
 /**
  * O medidor de pontos do Cyclo: o emotion-meter do Feed ("How are you feeling tonight?", 6020:277) e
  * o sleep-quality-meter do action-menu-log-sleep (Componentes 5, 6045:111), iguais desde o Cyclo 3.2:
- * - o fundo: o gradiente das cinco cores (0, 25, 50, 75 e 100 %) a 63 % e duas sombras interiores
- *   #F6F4FF a 15 % (0, 4 e 0, -4, desfoque 6); sem o brilho de cima desde o Cyclo 3.2.5;
- * - os pontos de 9 dp, #FCFCFE a 15 % em Luminosity, e a bola (ball-b) de 16 dp, #FCFCFE, por cima
- *   dos pontos, só com os brilhos (sem sombras interiores nem contorno desde o Cyclo 3.2.5).
- *
- * Brilho (Cyclo 3.2): enquanto o dedo prime ou arrasta a bola, as sombras interiores do fundo
- * acendem de 15 % para 39 % (o fundo acende por dentro); a luz sobe depressa ([CycloSprings.LightIn])
- * e apaga-se devagar ao largar ([CycloSprings.LightOut]), como os reflexos dos botões.
+ * - o fundo: o gradiente das cinco cores (0, 25, 50, 75 e 100 %);
+ * - os pontos de 9 dp, #FCFCFE a 15 % em Luminosity, e a bola (ball-b) de 16 dp, #FCFCFE.
  *
  * Sentido (Cyclo 3.2.9, Figma: emotion-meter-background rodado 180°): o pior à esquerda (verde) e o
  * melhor à direita (roxo). Os valores guardados não mudam (0 = o melhor, como em [com.gaebriu.cyclo.data.DailyLog.mood] e
@@ -102,8 +91,7 @@ import kotlin.math.roundToInt
  * - Háptico: um tique quando a bola DESENHADA passa ou chega a um ponto (também durante a mola e
  *   no fim dela, quando assenta), e não quando o ponto mais perto muda a meio do caminho; com
  *   histerese, para não repetir no mesmo ponto com o ressalto final ou um dedo a tremer.
- * - Desenho: o fundo é uma camada própria, gravada uma vez (não se redesenha ao arrastar); a bola
- *   é uma imagem feita uma vez (os desfoques são caros) e só se move, escala e estica.
+ * - Desenho: o fundo é uma camada própria, gravada uma vez (não se redesenha ao arrastar).
  *
  * @param value o valor guardado, de 0 (o melhor, ponto da direita) a 1 (o pior, o da esquerda).
  * @param levels o nome de cada ponto (TalkBack), do melhor ao pior; o número de pontos é o tamanho da lista.
@@ -111,6 +99,9 @@ import kotlin.math.roundToInt
  *        a meio da mola).
  * @param onStepChange o índice (em [levels]) do ponto mais perto da bola, enquanto ela anda (ex.: o
  *        texto por cima do medidor do sono muda com ela).
+ * @param above o que anda por cima da bola, a 15 dp do medidor (a cara do emotion-meter): lê a posição
+ *        dela no mesmo fotograma, com o dedo, a mola e a resistência das pontas. Recebe essa posição
+ *        em [levels] (0 = o melhor), contínua, para se transformar com ela.
  */
 @Composable
 fun CycloMeter(
@@ -120,6 +111,7 @@ fun CycloMeter(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onStepChange: (Int) -> Unit = {},
+    above: (@Composable (position: () -> Float) -> Unit)? = null,
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
@@ -150,17 +142,6 @@ fun CycloMeter(
         label = "meterBall",
     )
     val stretch = remember { mutableFloatStateOf(0f) }
-    // O brilho do fundo (0 = 15 %, 1 = 39 %), lido só ao desenhar. Sem animações, um fade.
-    val glowOn = held || dragging
-    val glow = animateFloatAsState(
-        targetValue = if (glowOn) 1f else 0f,
-        animationSpec = when {
-            !effects.animationsEnabled -> CycloMotion.FadeSpring
-            glowOn -> CycloSprings.LightIn.float
-            else -> CycloSprings.LightOut.float
-        },
-        label = "meterGlow",
-    )
     // A última escolha feita aqui (e quando): um valor guardado mais antigo que chegue depois (duas
     // escolhas seguidas) não leva a bola para trás.
     var localStep by remember { mutableIntStateOf(-1) }
@@ -279,108 +260,108 @@ fun CycloMeter(
         }
     }
 
-    val ballSprite = remember(density) { ballSprite(density) }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(24.dp)
-            .onSizeChanged { trackWidth.floatValue = it.width - 2f * ballInset }
-            // O medidor arrasta na horizontal: o swipe entre páginas não começa aqui.
-            .excludeFromPageSwipe()
-            .semantics {
-                contentDescription = description
-                stateDescription = levels[last - step]
-                progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..last.toFloat(), steps - 2)
-                setProgress { target ->
-                    setStep(target.roundToInt().coerceIn(0, last))
-                    settle(ball.value)
-                    true
-                }
-            },
-    ) {
-        // O fundo e os pontos: não mudam, por isso gravam-se uma vez (arrastar só redesenha a bola).
-        MeterTrack(steps = steps, ballInset = ballInset, luminosity = effects.luminosity, glow = { glow.value })
-        Canvas(
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (above != null) {
+            Box(
+                Modifier
+                    .padding(bottom = 15.dp)
+                    .graphicsLayer { translationX = ballInset + trackWidth.floatValue * drawnPosition() - size.width / 2f },
+            ) { above { (1f - drawnPosition()) * last } }
+        }
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            held = true
-                            tryAwaitRelease()
-                            held = false
-                        },
-                    ) { offset ->
-                        val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
-                        setStep((((offset.x - ballInset) / trackPx).coerceIn(0f, 1f) * last).roundToInt())
-                        settle(drawnPosition())
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
-                        fun rawFractionAt(x: Float) = (x - ballInset) / trackPx
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                            change.consume()
-                        } ?: return@awaitEachGesture
-                        val tracker = VelocityTracker()
-                        tracker.addPosition(start.uptimeMillis, start.position)
-                        // A mola anterior pára já (antes, ao acabar, devolvia a bola a meio do arrasto).
-                        settleJob?.cancel()
-                        val shown = drawnPosition()
-                        val finger = rawFractionAt(start.position.x)
-                        dragFinger = finger
-                        // Medida a partir do dedo já com o encaixe: a bola não salta no primeiro frame.
-                        grabOffset = shown - meterDetent(finger, last)
-                        dragging = true
-                        grabJob?.cancel()
-                        grabJob = if (effects.animationsEnabled) {
-                            scope.launch { closeGrab(grabOffset) { grabOffset = it } }
-                        } else {
-                            grabOffset = 0f
-                            null
-                        }
-                        setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
-                        horizontalDrag(start.id) { change ->
-                            change.consume()
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            dragFinger = rawFractionAt(change.position.x)
-                            setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
-                        }
-                        // Larga-se onde a bola está desenhada; a mola parte daí, com a velocidade do dedo.
-                        grabJob?.cancel()
-                        val released = dragPosition()
-                        val velocity = tracker.calculateVelocity().x / trackPx
-                        val projected = (released + velocity * CycloMotion.MoodFlingProjectionS).coerceIn(0f, 1f)
-                        setStep((projected * last).roundToInt())
-                        settle(released, velocity)
+                .fillMaxWidth()
+                .height(24.dp)
+                .onSizeChanged { trackWidth.floatValue = it.width - 2f * ballInset }
+                // O medidor arrasta na horizontal: o swipe entre páginas não começa aqui.
+                .excludeFromPageSwipe()
+                .semantics {
+                    contentDescription = description
+                    stateDescription = levels[last - step]
+                    progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..last.toFloat(), steps - 2)
+                    setProgress { target ->
+                        setStep(target.roundToInt().coerceIn(0, last))
+                        settle(ball.value)
+                        true
                     }
                 },
         ) {
-            val y = size.height / 2f
-            // Enquanto arrasta: o dedo mais o que falta fechar da distância inicial (lido aqui, a cada fotograma).
-            val center = Offset(lerp(ballInset, size.width - ballInset, drawnPosition()), y)
-            val s = stretch.floatValue
-            val scale = ballScale.value
-            drawBallSprite(
-                sprite = ballSprite,
-                center = center,
-                scaleX = scale * (1f + MaxStretch * s),
-                scaleY = scale * (1f - MaxStretch * StretchFlatten * s),
-            )
+            // O fundo e os pontos: não mudam, por isso gravam-se uma vez (arrastar só redesenha a bola).
+            MeterTrack(steps = steps, ballInset = ballInset, luminosity = effects.luminosity)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                held = true
+                                tryAwaitRelease()
+                                held = false
+                            },
+                        ) { offset ->
+                            val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
+                            setStep((((offset.x - ballInset) / trackPx).coerceIn(0f, 1f) * last).roundToInt())
+                            settle(drawnPosition())
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
+                            fun rawFractionAt(x: Float) = (x - ballInset) / trackPx
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                change.consume()
+                            } ?: return@awaitEachGesture
+                            val tracker = VelocityTracker()
+                            tracker.addPointerInputChange(start)
+                            // A mola anterior pára já (antes, ao acabar, devolvia a bola a meio do arrasto).
+                            settleJob?.cancel()
+                            val shown = drawnPosition()
+                            val finger = rawFractionAt(start.position.x)
+                            dragFinger = finger
+                            // Medida a partir do dedo já com o encaixe: a bola não salta no primeiro frame.
+                            grabOffset = shown - meterDetent(finger, last)
+                            dragging = true
+                            grabJob?.cancel()
+                            grabJob = if (effects.animationsEnabled) {
+                                scope.launch { closeGrab(grabOffset) { grabOffset = it } }
+                            } else {
+                                grabOffset = 0f
+                                null
+                            }
+                            setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
+                            horizontalDrag(start.id) { change ->
+                                change.consume()
+                                tracker.addPointerInputChange(change)
+                                dragFinger = rawFractionAt(change.position.x)
+                                setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
+                            }
+                            // Larga-se onde a bola está desenhada; a mola parte daí, com a velocidade do dedo.
+                            grabJob?.cancel()
+                            val released = dragPosition()
+                            val velocity = tracker.calculateVelocity().x / trackPx
+                            val projected = (released + velocity * CycloMotion.MoodFlingProjectionS).coerceIn(0f, 1f)
+                            setStep((projected * last).roundToInt())
+                            settle(released, velocity)
+                        }
+                    },
+            ) {
+                val y = size.height / 2f
+                // Enquanto arrasta: o dedo mais o que falta fechar da distância inicial (lido aqui, a cada fotograma).
+                val center = Offset(lerp(ballInset, size.width - ballInset, drawnPosition()), y)
+                val s = stretch.floatValue
+                val scale = ballScale.value
+                val w = BallDiameter.toPx() * scale * (1f + MaxStretch * s)
+                val h = BallDiameter.toPx() * scale * (1f - MaxStretch * StretchFlatten * s)
+                drawOval(CycloColors.TextPrimary, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            }
         }
     }
 }
 
-/**
- * O fundo do medidor (gradiente), as sombras interiores (que acendem com [glow]) e os pontos. O
- * fundo e os pontos desenham-se uma vez por tamanho; as sombras interiores são uma imagem feita uma
- * vez (os desfoques são caros) que só muda de opacidade.
- */
+/** O fundo do medidor (gradiente) e os pontos: desenham-se uma vez por tamanho. */
 @Composable
-private fun MeterTrack(steps: Int, ballInset: Float, luminosity: BlendMode, glow: () -> Float) {
+private fun MeterTrack(steps: Int, ballInset: Float, luminosity: BlendMode) {
     val last = steps - 1
     Spacer(
         modifier = Modifier
@@ -389,24 +370,13 @@ private fun MeterTrack(steps: Int, ballInset: Float, luminosity: BlendMode, glow
                 val pill = pillPath(size)
                 val gradient = Brush.horizontalGradient(
                     // Cyclo 3.2.9: rodado 180° no Figma, verde (o pior) à esquerda e roxo (o melhor) à direita.
-                    0f to CycloColors.MoodMint.copy(alpha = MoodGradientAlpha),
-                    0.25f to CycloColors.MoodSky.copy(alpha = MoodGradientAlpha),
-                    0.5f to CycloColors.MoodOkay.copy(alpha = MoodGradientAlpha),
-                    0.75f to CycloColors.MoodBlue.copy(alpha = MoodGradientAlpha),
-                    1f to CycloColors.MoodViolet.copy(alpha = MoodGradientAlpha),
+                    0f to CycloColors.MoodMint,
+                    0.25f to CycloColors.MoodSky,
+                    0.5f to CycloColors.MoodOkay,
+                    0.75f to CycloColors.MoodBlue,
+                    1f to CycloColors.MoodViolet,
                 )
                 onDrawBehind { drawPath(pill, gradient) }
-            },
-    )
-    // As sombras interiores: gravadas a 24 % e mostradas de 15 % (parado) a 24 % (a premir).
-    Spacer(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawWithCache {
-                val shadows = meterGlowSprite(this, size)
-                onDrawBehind {
-                    drawImage(shadows, alpha = lerp(TrackShadowRest / TrackShadowLit, 1f, glow().coerceIn(0f, 1f)))
-                }
             },
     )
     // Os pontos (9 dp, a 15 % em Luminosity), nas posições da bola.
@@ -436,63 +406,6 @@ private fun MeterTrack(steps: Int, ballInset: Float, luminosity: BlendMode, glow
 private fun pillPath(size: Size): Path =
     Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(size.height / 2f))) }
 
-/** As duas sombras interiores do fundo (0, 4 e 0, -4, desfoque 6, #F6F4FF a 24 %), numa imagem. */
-private fun meterGlowSprite(density: Density, size: Size): ImageBitmap {
-    val image = ImageBitmap(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1))
-    val area = Size(image.width.toFloat(), image.height.toFloat())
-    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-        density,
-        LayoutDirection.Ltr,
-        androidx.compose.ui.graphics.Canvas(image),
-        area,
-    ) {
-        val pill = pillPath(area)
-        val light = CycloColors.MeterWhite.copy(alpha = TrackShadowLit)
-        drawInnerShadow(pill, light, Offset(0f, 4.dp.toPx()), cssBlurPx = 6.dp.toPx())
-        drawInnerShadow(pill, light, Offset(0f, -4.dp.toPx()), cssBlurPx = 6.dp.toPx())
-    }
-    return image
-}
-
-/** A bola (ball-b) desenhada uma vez, já à maior escala a que pode aparecer, com margem para os brilhos. */
-private class BallSprite(val image: ImageBitmap, val scale: Float)
-
-private fun ballSprite(density: Density): BallSprite {
-    val scale = SpriteScale
-    val side = with(density) { (BallSpriteSide * scale).dp.toPx() }.roundToInt()
-    val image = ImageBitmap(side, side)
-    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-        density,
-        LayoutDirection.Ltr,
-        androidx.compose.ui.graphics.Canvas(image),
-        androidx.compose.ui.geometry.Size(side.toFloat(), side.toFloat()),
-    ) {
-        drawCycloBall(
-            center = center,
-            scale = scale,
-            diameterDp = BallDiameterDp,
-            color = CycloColors.TextPrimary,
-            // Cyclo 3.2.5: a bola dos medidores já não tem sombras interiores.
-            shade = Color.Transparent,
-        )
-    }
-    return BallSprite(image, scale)
-}
-
-/** A bola em [center], a [scaleX] x [scaleY] do tamanho do Figma (o esticão do gel). */
-private fun DrawScope.drawBallSprite(sprite: BallSprite, center: Offset, scaleX: Float, scaleY: Float) {
-    val w = sprite.image.width * scaleX / sprite.scale
-    val h = sprite.image.height * scaleY / sprite.scale
-    drawImage(
-        image = sprite.image,
-        srcOffset = IntOffset.Zero,
-        srcSize = IntSize(sprite.image.width, sprite.image.height),
-        dstOffset = IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()),
-        dstSize = IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)),
-        filterQuality = FilterQuality.High,
-    )
-}
-
 /**
  * O ponto (0 a [last]) por onde a bola passou ou a que chegou entre [from] e [to] (posições em
  * passos); -1 se nenhum. Com vários no mesmo fotograma, o último (o mais perto de [to]).
@@ -513,15 +426,8 @@ private fun crossedDot(from: Float, to: Float, last: Int): Int {
 /** Quanto tempo uma escolha feita no medidor manda sobre valores guardados diferentes (ms). */
 private const val PendingMeterMs = 2_000L
 
-/** O gradiente do fundo a 63 %. */
-private const val MoodGradientAlpha = 0.63f
-
-/** As sombras interiores do fundo: 15 % parado, 24 % enquanto o dedo prime ou arrasta a bola. */
-private const val TrackShadowRest = 0.15f
-private const val TrackShadowLit = 0.24f
-
-/** A bola (ball-b) dos medidores: 16 dp desde a beta-3.0 (era 15). */
-private const val BallDiameterDp = 16f
+/** A bola (ball-b). */
+private val BallDiameter = 16.dp
 
 /** O esticão máximo da bola a andar (+12 % na largura) e quanto ela achata em proporção (metade). */
 private const val MaxStretch = 0.12f
@@ -539,9 +445,6 @@ private const val TickRearm = 0.3f
 /** Intervalo mínimo entre dois tiques (uma passagem rápida por vários pontos não vira um zumbido). */
 private const val MinTickIntervalMs = 35L
 
-/** A imagem da bola: 16 dp mais os brilhos (6 de deslocamento e o desfoque 9), à maior escala possível. */
-private const val BallSpriteSide = BallDiameterDp + 2f * (6f + 9f * 1.5f)
-private val SpriteScale = CycloMotion.MoodBallHeldScale * (1f + MaxStretch)
 
 /**
  * Para lá das pontas, a bola anda cada vez menos do que o dedo (a resistência do iOS, [rubberBand]):

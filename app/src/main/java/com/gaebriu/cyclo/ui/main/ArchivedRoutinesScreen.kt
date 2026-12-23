@@ -27,15 +27,14 @@ import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.rememberChromeHide
 import com.gaebriu.cyclo.ui.effects.trackChromeHide
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
-import com.gaebriu.cyclo.ui.icons.CycloIconPaths
+import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.screens.IntroSwipe
 import com.gaebriu.cyclo.ui.settings.SettingsPageFrame
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 
 /**
  * Archived routines (Cyclo 3.2.9, Figma 8012:175): abre do "Add from archive" do "+" e sobe por cima
- * do ecrã principal como as definições (o mesmo esqueleto: close-b a 48 dp, título a 111 dp, cartões
- * a 179 dp, faixas em cima e em baixo). Cada cartão é o das rotinas guardadas sem o more-b, com dois
+ * do ecrã principal como as definições (o mesmo esqueleto). Cada cartão é o das rotinas guardadas sem o more-b, com dois
  * botões: delete-routine-b (apaga de vez, com "Undo") e restore-archived-routine-b (#4A3C99 com o
  * "add": a página fecha e a rotina volta para o fim das rotinas guardadas, com zoom).
  *
@@ -66,13 +65,18 @@ fun ArchivedRoutinesScreen(
     val coverDrag = LocalCoverDrag.current
     val dismissSwipe = remember(coverDrag) {
         IntroSwipe(object : IntroSwipe.Target {
-            override fun begin(): Boolean = coverDrag != null && coverDrag.start()
+            // Quando o dedo leva a página, o botão fica à vista e transforma-se com ela.
+            override fun begin(): Boolean = (coverDrag != null && coverDrag.start()).also { if (it) chrome.show() }
 
             override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
 
             override fun release(pagesPerSecond: Float) = coverDrag?.release(-pagesPerSecond) ?: Unit
         }, downOnly = true)
     }
+
+    PublishTopChrome(
+        remember { TopChromeState(MorphGlyphs.CloseToBack, MorphGlyphs.Back, toBack = { 0f }, onLeading = { latestOnClose() }) },
+    )
 
     Box(
         modifier = Modifier
@@ -83,7 +87,6 @@ fun ArchivedRoutinesScreen(
     ) {
         SettingsPageFrame(
             title = stringResource(R.string.archive_title),
-            buttonIcon = CycloIconPaths.Close,
             buttonDescription = stringResource(R.string.close),
             onButton = onClose,
             chrome = chrome,
@@ -101,9 +104,9 @@ fun ArchivedRoutinesScreen(
             ) { routine, _, _ ->
                 Column {
                     PoppingIn(entering = routine.id in entering, onStarted = { entering -= routine.id }) {
-                        RoutineCard(routine = routine, modifier = motion.card(routine.id)) {
+                        RoutineCard(routine = routine, modifier = motion.card(routine.id), archived = true) {
                             RoundActionButton(
-                                iconPath = CycloAppIconPaths.RoutineDelete,
+                                iconPath = CycloAppIconPaths.Delete,
                                 description = stringResource(R.string.saved_delete, routine.name),
                                 onClick = {
                                     motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, { size ->
@@ -112,7 +115,7 @@ fun ArchivedRoutinesScreen(
                                 },
                             )
                             RoundActionButton(
-                                iconPath = CycloAppIconPaths.Add,
+                                iconPath = CycloAppIconPaths.AddSmall,
                                 description = stringResource(R.string.archive_restore, routine.name),
                                 onClick = { onRestore(routine) },
                                 accent = true,
