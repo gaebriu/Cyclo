@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -122,6 +123,51 @@ internal fun DrawScope.drawMicToClose(t: Float, color: Color, path: Path) {
         lerp(18.52f, 17.6f, t), lerp(12.33f, 6.4f, t),
     )
     drawPath(path, color, style = Stroke(lerp(2.42f, GlyphStroke, t), cap = StrokeCap.Round))
+}
+
+/**
+ * O triângulo do "play" aberto ao meio: cada metade estreita até ser uma das barras da pausa. Os quatro
+ * cantos (x, y) de cada metade e das barras, na grelha de 15, por dentro do arredondado das pontas.
+ */
+private val PlayHalves = floatArrayOf(
+    5.53f, 4.1f, 8.2f, 5.8f, 8.2f, 9.2f, 5.53f, 10.9f,
+    8.2f, 5.8f, 10.88f, 7.5f, 10.88f, 7.5f, 8.2f, 9.2f,
+)
+private val PauseBars = floatArrayOf(
+    4.735f, 4.2425f, 4.735f, 4.2425f, 4.735f, 10.7575f, 4.735f, 10.7575f,
+    10.265f, 4.2425f, 10.265f, 4.2425f, 10.265f, 10.7575f, 10.265f, 10.7575f,
+)
+
+/** A espessura do arredondado: a do canto do "play" e a largura das barras. */
+private const val PlayCorner = 1.656f
+private const val PauseWidth = 3.3125f
+
+/** O ícone de 15 dp de ligar (0, "play") e desligar (1, pausa) uma rotina. */
+@Composable
+fun PlayPauseIcon(progress: () -> Float, tint: Color = CycloColors.TextPrimary) {
+    val play = remember { PathParser().parsePathString(CycloAppIconPaths.Play).toPath() }
+    val pause = remember { PathParser().parsePathString(CycloAppIconPaths.Pause).toPath() }
+    val between = remember { Path() }
+    Canvas(Modifier.size(15.dp)) {
+        val t = progress().coerceIn(0f, 1f)
+        scale(density, density, Offset.Zero) {
+            when (t) {
+                0f -> drawPath(play, tint)
+                1f -> drawPath(pause, tint)
+                else -> {
+                    between.rewind()
+                    for (i in PlayHalves.indices step 2) {
+                        val x = lerp(PlayHalves[i], PauseBars[i], t)
+                        val y = lerp(PlayHalves[i + 1], PauseBars[i + 1], t)
+                        if (i % 8 == 0) between.moveTo(x, y) else between.lineTo(x, y)
+                        if (i % 8 == 6) between.close()
+                    }
+                    drawPath(between, tint)
+                    drawPath(between, tint, style = Stroke(lerp(PlayCorner, PauseWidth, t), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+        }
+    }
 }
 
 /** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */

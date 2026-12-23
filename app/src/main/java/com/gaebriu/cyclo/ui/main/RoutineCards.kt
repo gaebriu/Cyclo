@@ -68,6 +68,7 @@ import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.ui.components.CycloIcon
+import com.gaebriu.cyclo.ui.components.PlayPauseIcon
 import com.gaebriu.cyclo.ui.components.cycloCard
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
@@ -302,7 +303,7 @@ internal fun RoundActionButton(iconPath: String, description: String, onClick: (
 
 /**
  * return/pause-routine-b: ligada, círculo #4A3C99 com a pausa; desligada, #A3A2A7 a 24 % com o
- * contorno de 2 dp #A3A2A7 a 9 % e o "play". Muda com uma mola.
+ * contorno de 2 dp #A3A2A7 a 9 % e o "play". Muda com uma mola, e as barras juntam-se no triângulo.
  */
 @Composable
 internal fun ActiveToggleButton(active: () -> Float, isActive: Boolean, description: String, onClick: () -> Unit) {
@@ -336,8 +337,7 @@ internal fun ActiveToggleButton(active: () -> Float, isActive: Boolean, descript
             }
         }
         Box(modifier = Modifier.size(ActionButtonSize), contentAlignment = Alignment.Center) {
-            CycloIcon(path = CycloAppIconPaths.Play, size = 15.dp, tint = CycloColors.TextPrimary, alpha = { 1f - active().coerceIn(0f, 1f) })
-            CycloIcon(path = CycloAppIconPaths.Pause, size = 15.dp, tint = CycloColors.TextPrimary, alpha = { active().coerceIn(0f, 1f) })
+            PlayPauseIcon(active)
         }
     }
 }
