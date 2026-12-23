@@ -6,12 +6,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -28,14 +30,15 @@ import kotlin.math.sin
  *
  * @param strokes x1, y1, x2, y2 de cada traço. O mesmo índice é o mesmo traço nos dois ícones, por
  *        isso o X existe em duas ordens ([CloseToDown], [CloseToBack]), iguais à vista.
+ * @param points para onde aponta a seta (0 nos outros): é para onde ela se adianta ([withPressGesture]).
  */
-class MorphGlyph(val path: String, val strokes: FloatArray)
+class MorphGlyph(val path: String, val strokes: FloatArray, val points: Offset = Offset.Zero)
 
 object MorphGlyphs {
     /** arrow_upward: haste, ponta esquerda e ponta direita. */
-    val Up = MorphGlyph(CycloAppIconPaths.ArrowUpward, floatArrayOf(12f, 19.16f, 12f, 5.4f, 12f, 5.4f, 5.39f, 12.02f, 12f, 5.4f, 18.61f, 12.02f))
-    val Down = MorphGlyph(CycloAppIconPaths.ArrowDownward, floatArrayOf(12f, 4.84f, 12f, 18.6f, 12f, 18.6f, 5.39f, 11.98f, 12f, 18.6f, 18.61f, 11.98f))
-    val Back = MorphGlyph(CycloAppIconPaths.ArrowBack, floatArrayOf(19.16f, 12f, 5.4f, 12f, 5.4f, 12f, 12.02f, 5.39f, 5.4f, 12f, 12.02f, 18.61f))
+    val Up = MorphGlyph(CycloAppIconPaths.ArrowUpward, floatArrayOf(12f, 19.16f, 12f, 5.4f, 12f, 5.4f, 5.39f, 12.02f, 12f, 5.4f, 18.61f, 12.02f), points = Offset(0f, -1f))
+    val Down = MorphGlyph(CycloAppIconPaths.ArrowDownward, floatArrayOf(12f, 4.84f, 12f, 18.6f, 12f, 18.6f, 5.39f, 11.98f, 12f, 18.6f, 18.61f, 11.98f), points = Offset(0f, 1f))
+    val Back = MorphGlyph(CycloAppIconPaths.ArrowBack, floatArrayOf(19.16f, 12f, 5.4f, 12f, 5.4f, 12f, 12.02f, 5.39f, 5.4f, 12f, 12.02f, 18.61f), points = Offset(-1f, 0f))
 
     /** check: a haste da seta deita-se no braço comprido e a ponta esquerda desce para o curto. */
     val Check = MorphGlyph(CycloAppIconPaths.CheckLarge, floatArrayOf(9.55f, 16.58f, 18.71f, 7.39f, 9.55f, 16.58f, 5.27f, 12.28f, 18.71f, 7.39f, 18.71f, 7.39f))
@@ -47,6 +50,22 @@ object MorphGlyphs {
     val CloseToDown = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(6.4f, 6.4f, 17.6f, 17.6f, 12f, 12f, 6.4f, 17.6f, 12f, 12f, 17.6f, 6.4f))
     val CloseToBack = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(17.6f, 17.6f, 6.4f, 6.4f, 12f, 12f, 17.6f, 6.4f, 12f, 12f, 6.4f, 17.6f))
 }
+
+/**
+ * O gesto do ícone enquanto o botão está carregado ([press], de 0 a 1, com o ressalto do gel): a seta
+ * adianta-se um pouco para onde aponta ([points]) e os outros (o X, o visto, o "+") recolhem-se.
+ */
+internal inline fun DrawScope.withPressGesture(press: Float, points: Offset, block: DrawScope.() -> Unit) {
+    val gather = 1f - PressGather * press * (1f - points.getDistance().coerceAtMost(1f))
+    val reach = PressReach.toPx() * press
+    withTransform({
+        translate(points.x * reach, points.y * reach)
+        scale(gather, gather)
+    }, block)
+}
+
+internal const val PressGather = 0.14f
+internal val PressReach = 2.5.dp
 
 /** A espessura dos traços na grelha de 24. */
 internal const val GlyphStroke = 2.65f
@@ -76,11 +95,13 @@ private const val CloseArm = 7.92f
 
 /** O ícone do "+" da barra: X enquanto o menu dele está aberto. */
 @Composable
-fun PlusToCloseIcon(progress: () -> Float) {
+fun PlusToCloseIcon(progress: () -> Float, press: PressState) {
     val strokes = remember { FloatArray(12) }
     Canvas(Modifier.size(24.dp)) {
         plusToClose(progress(), strokes)
-        scale(density, density, Offset.Zero) { drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary) }
+        withPressGesture(press.amount, Offset.Zero) {
+            scale(density, density, Offset.Zero) { drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary) }
+        }
     }
 }
 
@@ -118,19 +139,21 @@ internal fun DrawScope.drawGlyph(from: FloatArray, to: FloatArray, t: Float, col
 
 /**
  * Um ícone de 24 dp que se transforma noutro com [progress] (0 = [from], 1 = [to]), lido só ao
- * desenhar: segue o dedo e a mola de quem o usa, sem recompor nada.
+ * desenhar: segue o dedo e a mola de quem o usa, sem recompor nada. [press] é o gel do botão dele.
  */
 @Composable
-fun MorphIcon(from: MorphGlyph, to: MorphGlyph, progress: () -> Float, modifier: Modifier = Modifier, tint: Color = CycloColors.TextPrimary) {
+fun MorphIcon(from: MorphGlyph, to: MorphGlyph, progress: () -> Float, press: PressState, modifier: Modifier = Modifier, tint: Color = CycloColors.TextPrimary) {
     val start = remember(from) { PathParser().parsePathString(from.path).toPath() }
     val end = remember(to) { PathParser().parsePathString(to.path).toPath() }
     Canvas(modifier.size(24.dp)) {
         val t = progress().coerceIn(0f, 1f)
-        scale(density, density, Offset.Zero) {
-            when (t) {
-                0f -> drawPath(start, tint)
-                1f -> drawPath(end, tint)
-                else -> drawGlyph(from.strokes, to.strokes, t, tint)
+        withPressGesture(press.amount, lerp(from.points, to.points, t)) {
+            scale(density, density, Offset.Zero) {
+                when (t) {
+                    0f -> drawPath(start, tint)
+                    1f -> drawPath(end, tint)
+                    else -> drawGlyph(from.strokes, to.strokes, t, tint)
+                }
             }
         }
     }

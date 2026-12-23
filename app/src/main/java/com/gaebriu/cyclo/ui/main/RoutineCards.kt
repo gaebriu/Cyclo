@@ -439,6 +439,26 @@ internal class RoutineCardMotion(
             drawLayer(layer)
         }
 
+    /** Os cartões que a pesquisa deixa de fora: recolhem no lugar enquanto os outros sobem. */
+    fun filterOut(ids: Collection<Long>, density: Density) {
+        ids.forEach { id ->
+            val card = cards[id]?.takeIf { it.isAttached } ?: return@forEach
+            val host = overlay?.takeIf { it.isAttached } ?: return@forEach
+            // A camada passa a ser da saída (um cartão que volte tem outra).
+            val layer = layers.remove(id) ?: return@forEach
+            val center = Offset(card.size.width / 2f, card.size.height / 2f)
+            val exit = exits.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density)
+            scope.launch {
+                try {
+                    exit.progress.animateTo(1f, CycloSprings.CardCollapse.float)
+                } finally {
+                    exits.finish(exit)
+                    graphicsContext.releaseGraphicsLayer(layer)
+                }
+            }
+        }
+    }
+
     /**
      * O cartão [id] sai a recolher para [origin] (relativo ao cartão) e [commit] tira-o da lista a
      * meio da saída. Sem animações (ou sem o cartão à vista), sai logo.
@@ -540,13 +560,15 @@ internal class ReturningCards {
 /**
  * Um cartão que volta: zoom de 90 % com opacidade, e a mola [CycloSprings.PopIn] passa um pouco do
  * tamanho final e volta (overshoot controlado), com o háptico a acompanhar. Espera por [ready] (3.2.9:
- * a reposta do arquivo só entra quando a página do arquivo já desceu). Sem animações, aparece logo.
+ * a reposta do arquivo só entra quando a página do arquivo já desceu). Sem [haptic], os que a pesquisa
+ * volta a mostrar. Sem animações, aparece logo.
  */
 @Composable
 internal fun PoppingIn(
     entering: Boolean,
     onStarted: () -> Unit,
     ready: () -> Boolean = { true },
+    haptic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val effects = LocalVisualEffects.current
@@ -558,7 +580,7 @@ internal fun PoppingIn(
         if (pop.value < 1f) {
             snapshotFlow { latestReady() }.first { it }
             latestOnStarted()
-            CycloHaptics.popIn(view)
+            if (haptic) CycloHaptics.popIn(view)
             pop.animateTo(1f, CycloSprings.PopIn.float)
         }
     }

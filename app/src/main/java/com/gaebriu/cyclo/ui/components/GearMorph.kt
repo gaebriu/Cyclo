@@ -31,6 +31,9 @@ private const val OutlinePoints = 180
 /** Quanto a roda roda até ser um X. */
 private const val GearTurn = 90f
 
+/** Quanto a roda roda com o botão carregado (meio dente), no sentido em que depois vai para o X. */
+internal const val GearPressTurn = 22f
+
 /** A distância do centro ao contorno do X na direção [angle] (radianos). */
 internal fun crossRadius(angle: Float): Float {
     // Os dois braços são iguais, a 45 graus: conta o que chega mais longe.

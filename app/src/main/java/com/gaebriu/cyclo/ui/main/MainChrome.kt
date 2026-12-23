@@ -58,6 +58,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.Constraints
+import com.gaebriu.cyclo.ui.components.GearPressTurn
 import com.gaebriu.cyclo.ui.components.PlusToCloseIcon
 import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.theme.smoothStep
@@ -275,10 +276,20 @@ fun MainBottomBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings, press = chrome?.leading ?: rememberPressState())
+                val settingsPress = chrome?.leading ?: rememberPressState()
+                CycloRoundButton(contentDescription = settingsLabel, onClick = onSettings, press = settingsPress) {
+                    CycloIcon(
+                        path = CycloAppIconPaths.SettingsLarge,
+                        size = 24.dp,
+                        tint = CycloColors.TextPrimary,
+                        luminosity = false,
+                        modifier = Modifier.graphicsLayer { rotationZ = GearPressTurn * settingsPress.amount },
+                    )
+                }
                 navigation()
-                CycloRoundButton(contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = chrome?.trailing ?: rememberPressState()) {
-                    PlusToCloseIcon(adding)
+                val addPress = chrome?.trailing ?: rememberPressState()
+                CycloRoundButton(contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = addPress) {
+                    PlusToCloseIcon(adding, addPress)
                 }
             }
         }

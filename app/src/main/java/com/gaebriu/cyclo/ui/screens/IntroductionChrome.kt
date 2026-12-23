@@ -135,7 +135,7 @@ internal fun IntroButtons(
                 modifier = reachable(enabled),
                 press = leadingPress,
             ) {
-                MorphIcon(from = MorphGlyphs.CloseToDown, to = MorphGlyphs.Down, progress = toBack)
+                MorphIcon(from = MorphGlyphs.CloseToDown, to = MorphGlyphs.Down, progress = toBack, press = leadingPress)
             }
             CycloRoundButton(
                 iconPath = CycloAppIconPaths.CheckLarge,
@@ -157,6 +157,7 @@ internal fun IntroButtons(
                     from = MorphGlyphs.Up,
                     to = MorphGlyphs.Check,
                     progress = toDone,
+                    press = trailingPress,
                     modifier = Modifier.graphicsLayer { this.alpha = if (arrow()) 1f else 0f },
                 )
             }
