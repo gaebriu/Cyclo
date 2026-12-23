@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
@@ -342,12 +341,12 @@ private fun rememberAnimatedAverage(average: Pair<String, Color>?): AnimatedAver
     val effects = LocalVisualEffects.current
     val alpha = animateFloatAsState(
         targetValue = if (average != null) 1f else 0f,
-        animationSpec = if (effects.animationsEnabled) CycloSprings.ChartChange.float else snap(),
+        animationSpec = (if (effects.animationsEnabled) CycloSprings.ChartChange else CycloSprings.Gentle).float,
         label = "inlineAverage",
     )
     val color = animateColorAsState(
         targetValue = average?.second ?: CycloColors.MoodViolet,
-        animationSpec = if (effects.animationsEnabled) CycloSprings.ChartChange.spec() else snap(),
+        animationSpec = (if (effects.animationsEnabled) CycloSprings.ChartChange else CycloSprings.Gentle).spec(),
         label = "inlineAverageColor",
     )
     // Ao desaparecer, a cara que estava fica até acabar de se apagar.
@@ -420,8 +419,8 @@ private fun WeekAndMonthChart(
     val maxFacePath = remember(maxFace?.first) { maxFace?.first?.let { PathParser().parsePathString(it).toPath() } }
     val inlineAverage = rememberAnimatedAverage(average)
 
-    // As colunas e os blocos vão para os valores novos com uma mola (sem animações: logo).
-    fun <T> spec() = if (effects.animationsEnabled) CycloSprings.ChartChange.spec<T>() else snap()
+    // As colunas e os blocos vão para os valores novos com uma mola (sem animações completas, sem ressalto).
+    fun <T> spec() = (if (effects.animationsEnabled) CycloSprings.ChartChange else CycloSprings.CardCollapse).spec<T>()
     val barHeights = week.mapIndexed { i, (_, h) ->
         animateFloatAsState(h ?: 0f, spec(), label = "bar$i")
     }
@@ -587,7 +586,7 @@ private fun DrawScope.drawFace(path: Path, color: Color, x: Float, y: Float, u: 
 @Composable
 private fun MoodGrid(days: List<TrackedDay<Int>>, grow: State<Float>, average: Pair<String, Color>?) {
     val effects = LocalVisualEffects.current
-    fun <T> spec() = if (effects.animationsEnabled) CycloSprings.ChartChange.spec<T>() else snap()
+    fun <T> spec() = (if (effects.animationsEnabled) CycloSprings.ChartChange else CycloSprings.CardCollapse).spec<T>()
     val colors = days.mapIndexed { i, day ->
         animateColorAsState(day.value?.let(::moodColor) ?: CycloColors.MoodOkay, spec(), label = "mood$i")
     }

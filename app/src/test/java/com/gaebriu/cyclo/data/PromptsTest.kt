@@ -170,6 +170,18 @@ class PromptsTest {
     }
 
     @Test
+    fun runningSlowComesLastAndRestsUntilTheNextVersion() {
+        val progress = week(7) { DailyLog(it, water = 500) }
+        assertEquals(
+            listOf(CycloPrompt.NewUpdate, CycloPrompt.KeepProgressSafe, CycloPrompt.RunningSlow),
+            PromptRules.settings(true, data(progress), PromptMemory(), 71, runningSlow = true),
+        )
+        val closed = PromptMemory(slowDismissedVersion = 71)
+        assertEquals(emptyList<CycloPrompt>(), PromptRules.settings(false, data(emptyList()), closed, 71, runningSlow = true))
+        assertEquals(listOf(CycloPrompt.RunningSlow), PromptRules.settings(false, data(emptyList()), closed, 72, runningSlow = true))
+    }
+
+    @Test
     fun updateAndBackupShareTheirPlaceUpdateFirst() {
         val progress = week(7) { DailyLog(it, water = 500) }
         assertEquals(

@@ -272,7 +272,7 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
         prompts.dismiss(prompt, logDay(), System.currentTimeMillis(), com.gaebriu.cyclo.BuildConfig.VERSION_CODE)
         val text = when (prompt) {
             CycloPrompt.SleepEvaluation -> R.string.prompt_dismissed_tomorrow
-            CycloPrompt.KeepProgressSafe -> R.string.prompt_dismissed_update
+            CycloPrompt.KeepProgressSafe, CycloPrompt.RunningSlow -> R.string.prompt_dismissed_update
             else -> R.string.prompt_dismissed_week
         }
         showMessage(string(text), actionLabel = string(R.string.undo)) { prompts.undoDismiss(prompt, before) }
@@ -300,6 +300,13 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
 
     /** "Advanced textures" (definições, Performance). */
     fun setAdvancedTextures(on: Boolean) = write { repository.setAdvancedTextures(on) }
+
+    /** "Pause in battery saver" (Appearance, Cyclo 3.4.1). */
+    fun setPauseInBatterySaver(on: Boolean) = write { repository.setPauseInBatterySaver(on) }
+    fun setReduceMotion(on: Boolean) = write { repository.setReduceMotion(on) }
+
+    /** O que se mediu do desenho nesta abertura da app (o cyclo-running-slow). */
+    val slowRendering = SlowRendering()
 
     /** "Hydration" (Settings → Reminders, Cyclo 3.1). */
     fun setHydrationReminder(on: Boolean) = write { repository.setHydrationReminder(on) }

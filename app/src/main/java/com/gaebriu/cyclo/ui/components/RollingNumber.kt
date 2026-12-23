@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.theme.CycloSprings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
@@ -50,8 +51,8 @@ import com.gaebriu.cyclo.ui.theme.figmaBlurPx
  * ([CycloMotion.CounterWidthSpring]): um algarismo novo abre o seu espaço e o "−" ao lado vai atrás
  * da largura real, em vez de saltar.
  *
- * Os algarismos têm todos a mesma largura ("tnum"). Sem animações, só fade e larguras de imediato;
- * sem desfoque, sem desfoque.
+ * Os algarismos têm todos a mesma largura ("tnum"). Sem animações completas, só fade, e as larguras sem
+ * ressalto; sem desfoque, sem desfoque.
  */
 @Composable
 fun RollingNumber(value: Int, style: TextStyle, modifier: Modifier = Modifier) {
@@ -159,7 +160,7 @@ private class DigitCounter(initial: Int) {
         }
         scope.launch {
             val to = if (want != null) 1f else 0f
-            if (animate) presence.animateTo(to, CycloMotion.CounterWidthSpring) else presence.snapTo(to)
+            presence.animateTo(to, if (animate) CycloMotion.CounterWidthSpring else CycloSprings.Gentle.float)
         }
     }
 }

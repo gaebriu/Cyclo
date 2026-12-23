@@ -337,7 +337,7 @@ fun <T> ReorderableColumn(
                     }
                     // Carregar: aparece depois de um instante (o scroll não acende os cartões).
                     if (m.pressAtNanos != Long.MAX_VALUE && now >= m.pressAtNanos) {
-                        m.press.target = 1f
+                        m.press.target = if (animations) 1f else 0f
                         m.pressAtNanos = Long.MAX_VALUE
                     }
                     if (!m.press.settled) {
@@ -345,7 +345,7 @@ fun <T> ReorderableColumn(
                         busy = true
                     }
                     if (!m.lift.settled) {
-                        m.lift.step(dt, if (m.lift.target > 0f) CycloSprings.Lift else LiftDownSpring, 0.001f, 0.01f)
+                        m.lift.step(dt, if (m.lift.target > 0f && animations) CycloSprings.Lift else LiftDownSpring, 0.001f, 0.01f)
                         busy = true
                     }
                     if (m.pressAtNanos != Long.MAX_VALUE) busy = true
@@ -392,21 +392,14 @@ fun <T> ReorderableColumn(
         state.droppingKey = itemKey
         state.draggingKey = null
         CycloHaptics.drop(view)
-        if (animations) {
-            // Encaixa a partir de onde está e com a velocidade do dedo.
-            m.top.snap(state.desiredTop)
-            m.top.velocity = releaseVelocity
-            m.top.target = if (m.slot.isNaN()) state.desiredTop else m.slot
-            m.topSpring = CycloSprings.Drop
-            m.startAtNanos = 0L
-            m.lift.target = 0f
-            m.press.target = 0f
-        } else {
-            m.top.snap(if (m.slot.isNaN()) state.desiredTop else m.slot)
-            m.lift.snap(0f)
-            m.press.snap(0f)
-            m.stretch.snap(0f)
-        }
+        // Encaixa a partir de onde está e com a velocidade do dedo.
+        m.top.snap(state.desiredTop)
+        m.top.velocity = releaseVelocity
+        m.top.target = if (m.slot.isNaN()) state.desiredTop else m.slot
+        m.topSpring = if (animations) CycloSprings.Drop else CalmSpring
+        m.startAtNanos = 0L
+        m.lift.target = 0f
+        m.press.target = 0f
         state.requestFrame()
         latestOnReorder(order.mapNotNull { k -> latestItems.firstOrNull { key(it) == k } })
     }
@@ -465,14 +458,9 @@ fun <T> ReorderableColumn(
                             }
                             state.draggingKey = itemKey
                             CycloHaptics.dragStart(view)
-                            if (animations) {
-                                m.lift.target = 1f
-                                m.press.target = 0f
-                                m.pressAtNanos = Long.MAX_VALUE
-                            } else {
-                                m.lift.snap(1f)
-                                m.press.snap(0f)
-                            }
+                            m.lift.target = 1f
+                            m.press.target = 0f
+                            m.pressAtNanos = Long.MAX_VALUE
                             state.requestFrame()
 
                             val tracker = VelocityTracker()
@@ -542,20 +530,20 @@ fun <T> ReorderableColumn(
                     // Primeiro layout deste elemento: aparece logo no lugar.
                     m.top.value.isNaN() -> m.top.snap(slotF)
                     m.slot != slotF && k != dragged -> {
-                        if (animations && (structural || state.isDragging) && !m.slot.isNaN()) {
+                        if ((structural || state.isDragging) && !m.slot.isNaN()) {
                             // Mudou de lugar: a posição visual fica onde está e a mola leva-a ao novo
                             // lugar, a partir da velocidade que tinha (nada salta).
                             m.top.target = slotF
                             if (m.top.value == slotF && m.top.velocity == 0f) {
                                 m.top.snap(slotF)
                             } else {
-                                m.topSpring = if (k == dropping) CycloSprings.Drop else CycloSprings.Reflow
-                                val stagger = if (state.isDragging || k == dropping) 0 else (index - changeStart).coerceIn(0, MaxStaggerSteps)
+                                m.topSpring = if (!animations) CalmSpring else if (k == dropping) CycloSprings.Drop else CycloSprings.Reflow
+                                val stagger = if (!animations || state.isDragging || k == dropping) 0 else (index - changeStart).coerceIn(0, MaxStaggerSteps)
                                 m.startAtNanos = if (stagger == 0) 0L else nowNanos + stagger * StaggerNanos
                                 anyMoving = true
                             }
                         } else {
-                            // Só mudou o tamanho de algo acima (ou sem animações): acompanha logo.
+                            // Só mudou o tamanho de algo acima: acompanha logo.
                             m.top.snap(slotF)
                         }
                     }
@@ -605,7 +593,8 @@ private fun surfaceModifier(m: ItemMotion, animations: Boolean): Modifier {
             }
             val s = own + neighbour
             if (lift <= 0f && press <= 0f && s == 0f) return@graphicsLayer
-            val scale = (1f - PressDepth * press) * (1f + (CycloMotion.DragLiftScale - 1f) * lift)
+            // Sem animações completas, o que se levanta ganha só a sombra.
+            val scale = if (animations) (1f - PressDepth * press) * (1f + (CycloMotion.DragLiftScale - 1f) * lift) else 1f
             // Estica na direção do movimento e estreita metade disso (o volume quase constante).
             scaleX = scale * (1f - s * 0.5f)
             scaleY = scale * (1f + s)
@@ -625,6 +614,9 @@ private fun <T> reorderTo(keys: List<Any>, byKey: Map<Any, T>, from: Int, to: In
     order.add(to, order.removeAt(from))
     onReorder(order.mapNotNull { byKey[it] })
 }
+
+/** Sem animações completas: a lista abre e fecha espaço sem ressalto. */
+private val CalmSpring = CycloSprings.CardCollapse
 
 /** O cartão afunda isto (fração) enquanto se segura antes do long press. */
 private const val PressDepth = 0.018f

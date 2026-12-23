@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.animation.core.AnimationSpec
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
@@ -117,6 +118,11 @@ fun CycloTimeUnitPicker(
         label = "pickerHeld",
     )
 
+    // Sem animações completas, a roda assenta sem ressalto.
+    val settleSpring by rememberUpdatedState(
+        (if (LocalVisualEffects.current.animationsEnabled) CycloSprings.PickerSettle else CycloSprings.SheetClose).float,
+    )
+
     // A última posição avisada a [onWheelMove] (um salto de fora não conta como movimento).
     val reported = remember { floatArrayOf(position) }
     val latestOnWheelMove by rememberUpdatedState(onWheelMove)
@@ -163,7 +169,7 @@ fun CycloTimeUnitPicker(
             animate(
                 initialValue = position,
                 targetValue = bound(position.roundToInt() + direction.toFloat()),
-                animationSpec = CycloSprings.PickerSettle.float,
+                animationSpec = settleSpring,
             ) { v, _ -> position = v }
         }
     }
@@ -210,7 +216,7 @@ fun CycloTimeUnitPicker(
                     motion = scope.launch {
                         gliding = true
                         try {
-                            land(position, unitsPerSecond, ::bound) { position = bound(it) }
+                            land(position, unitsPerSecond, settleSpring, ::bound) { position = bound(it) }
                         } finally {
                             gliding = false
                         }
@@ -257,7 +263,7 @@ private fun format(number: Int): String = String.format(Locale.ROOT, "%02d", num
  * exponencial, sem segunda fase). Largada devagar (ou com o valor mais perto para trás), uma mola
  * que parte da velocidade do dedo ([CycloSprings.PickerSettle]).
  */
-private suspend fun land(from: Float, velocity: Float, bound: (Float) -> Float, set: (Float) -> Unit) {
+private suspend fun land(from: Float, velocity: Float, spring: AnimationSpec<Float>, bound: (Float) -> Float, set: (Float) -> Unit) {
     val projected = from + velocity / PickerFriction
     val target = bound(projected.roundToInt().toFloat())
 
@@ -281,7 +287,7 @@ private suspend fun land(from: Float, velocity: Float, bound: (Float) -> Float, 
             initialValue = from,
             targetValue = target,
             initialVelocity = velocity,
-            animationSpec = CycloSprings.PickerSettle.float,
+            animationSpec = spring,
         ) { v, _ -> set(v) }
     }
 }
