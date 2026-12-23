@@ -1,10 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
-import com.gaebriu.cyclo.ui.theme.motionSpec
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +42,7 @@ import com.gaebriu.cyclo.ui.components.ActionMenuItem
 import com.gaebriu.cyclo.ui.components.CycloActionMenu
 
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -57,7 +56,6 @@ import com.gaebriu.cyclo.data.DailyLog
 import com.gaebriu.cyclo.data.CycloPrompt
 import com.gaebriu.cyclo.data.PromptMemory
 import com.gaebriu.cyclo.data.FeedSection
-import com.gaebriu.cyclo.data.TrackingSection
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.data.SleepFactor
 import com.gaebriu.cyclo.ui.effects.BackGestureVelocity
@@ -73,7 +71,6 @@ import com.gaebriu.cyclo.ui.effects.sideBySidePage
 import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
 import com.gaebriu.cyclo.ui.effects.staggeredReveal
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
-import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
@@ -82,7 +79,13 @@ import com.gaebriu.cyclo.ui.theme.rubberBand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -131,11 +134,11 @@ private const val LastPage = SavedPage
 
 /**
  * O Feed e as rotinas guardadas, lado a lado (por esta ordem). Só o conteúdo muda entre eles; o
- * brilho do topo, as faixas do topo e do fundo, o mini-menu e a barra de navegação são FIXOS.
+ * brilho do topo, as faixas das bordas e a fila de baixo ([MainBottomBar]) são FIXOS.
  *
  * - Uma só posição contínua ([page], 0 = Feed, 1 = rotinas guardadas) guia tudo: as páginas
- *   (deslizam lado a lado e a que sai escurece um pouco), a pílula da barra de navegação, a lupa do
- *   mini-menu (só nas rotinas guardadas) e o gradiente do brilho. Assim, o gesto, o toque na barra e
+ *   (deslizam lado a lado e a que sai escurece um pouco), a pílula da barra de navegação e o brilho
+ *   (que se apaga a caminho das rotinas guardadas). Assim, o gesto, o toque na barra e
  *   o voltar são o mesmo movimento.
  * - Swipe: para a esquerda vai para a página seguinte, para a direita para a anterior. A página
  *   segue o dedo sem atraso; para lá das pontas há resistência (rubber band). Ao largar, muda para a
@@ -143,22 +146,21 @@ private const val LastPage = SavedPage
  *   [CycloSprings.Page] parte com a velocidade do dedo. Um háptico marca o momento em que passar
  *   o limite (e voltar atrás dele).
  * - O swipe só começa com um movimento claramente horizontal, fora das zonas de gesto do sistema,
- *   e não com a pesquisa aberta; o scroll, o medidor de emoções e o arrastar para reordenar ficam
+ *   e não com uma pesquisa escrita; o scroll, o medidor de emoções e o arrastar para reordenar ficam
  *   com os seus gestos (consomem-nos primeiro).
  * - Voltar recua uma página a seguir ao gesto (voltar preditivo): rotinas guardadas → Feed (decisão
  *   da Beta 2.0: a pré-visualização mostra a página que vem mesmo); no Feed, sai da app.
  * - O brilho do topo segue a hora do aparelho ([skyColorsAt]) e, ao mudar de página, volta a
- *   crescer e a acender um pouco enquanto passa para o gradiente complementar.
- * - A pesquisa: vazia, fecha quando se acaba de escrever (Enter, teclado fechado ou fim do ditado);
- *   com texto, fica aberta com os resultados até se mudar de página ou tocar outra vez na lupa.
+ *   crescer e a acender.
+ * - A pesquisa (search-box, com duas rotinas ou mais, a andar com a lista) limpa-se ao mudar de página.
  * - Sem animações no sistema, as páginas trocam com um fade (sem deslizar).
  * - Cyclo 3.1: o Feed e a Tracking são uma só experiência (Feed 2066:259): a barra de navegação
  *   tem só os dois botões (177 dp) e já não há opção para os separar.
- * - Cyclo 3.1: enquanto o dedo arrasta na vertical (para cima ou para baixo), o mini-menu e a barra de navegação saem de cena
+ * - Cyclo 3.1: enquanto o dedo arrasta na vertical (para cima ou para baixo), a fila de baixo sai de cena
  *   (ver [ChromeHide]) e voltam ao levantar o dedo.
  *
  * Camadas de fundo (ver effects/Backdrop.kt): o fundo com o brilho fica por baixo de tudo; o
- * conteúdo das páginas fica por baixo das faixas, do mini-menu e da barra de navegação.
+ * conteúdo das páginas fica por baixo das faixas e da fila de baixo.
  *
  * @param reveal entrada em cascata da primeira vez que o Feed aparece (ver [FeedRevealItems]).
  * @param glow de 0 a 1, o brilho do topo a nascer.
@@ -183,6 +185,8 @@ fun MainScreen(
     bedtimeReminderOn: Boolean = true,
     hydrationReminderOn: Boolean = true,
     trackingRequest: Int = 0,
+    /** A barra de mensagens está à vista, por cima da de navegação: o menu do "+" abre acima dela. */
+    messageShown: Boolean = false,
     /** A rotina acabada de repor do arquivo (entra com zoom nas rotinas guardadas, Cyclo 3.2.9). */
     restoredId: Long = -1L,
     /** Quanto o ecrã de cima (editor, definições, arquivo) tapa este: 0 a 1. */
@@ -204,35 +208,22 @@ fun MainScreen(
     var dragPosition by remember { mutableFloatStateOf(0f) }
     val position: () -> Float = { if (dragging) dragPosition else page.value }
     val tab = MainTab.entries[selected.coerceIn(FeedPage, LastPage)]
-    // Cyclo 3.1: o mini-menu e a barra saem de cena enquanto o dedo arrasta na vertical.
+    // Cyclo 3.1: a fila de baixo sai de cena enquanto o dedo arrasta na vertical.
     val chromeHide = rememberChromeHide()
 
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
     // O estado vazio das rotinas guardadas entra em cascata só na primeira vez desta sessão (do
     // processo: voltar a entrar nas rotinas guardadas, rodar ou recriar a atividade não repete).
     val savedEmptyReveal = remember { StaggeredReveal(2, startRevealed = SavedEmptySession.revealed) }
     val onSavedEmptyShown = { SavedEmptySession.revealed = true }
-    // Cyclo 3.2.9: a lupa só com duas rotinas ou mais (com uma não há o que procurar).
-    val canSearch = data.routines.size >= 2
-    val searchAvailable = animateFloatAsState(
-        targetValue = if (canSearch) 1f else 0f,
-        animationSpec = motionSpec(effects.animationsEnabled, CycloSprings.Snappy.float),
-        label = "searchAvailable",
-    )
     fun closeSearch() {
-        searchOpen = false
         query = ""
         focusManager.clearFocus()
     }
-    // Ficou menos de duas rotinas com a pesquisa aberta: a caixa fecha (já não há o que procurar).
-    LaunchedEffect(canSearch) {
-        if (!canSearch && searchOpen) closeSearch()
-    }
-    // O action-menu-from-add-routine (Cyclo 3.2.9) e onde se ancora (o mini-menu, na janela).
+    // O action-menu-from-add-routine (Cyclo 3.2.9) e onde se ancora (o "+", na janela).
     var addMenuOpen by remember { mutableStateOf(false) }
-    val miniMenuBounds = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val addBounds = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
 
     // O frame do Figma tem 24 dp de barra de estado e 48 dp de barra de navegação.
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -311,7 +302,7 @@ fun MainScreen(
         }
     }
 
-    val latestSearchOpen by rememberUpdatedState(searchOpen)
+    val searching by rememberUpdatedState(query.isNotBlank())
     val swipeExclusions = remember { PageSwipeExclusions() }
     val swipeCoordinates = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     // O gesto vê os eventos antes dos filhos (passagem Initial), mas só os reclama se ninguém os
@@ -322,7 +313,7 @@ fun MainScreen(
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             // O tamanho lê-se a cada gesto (no início do pointerInput ainda pode ser 0).
             val width = size.width.toFloat()
-            if (latestSearchOpen || width <= 0f) return@awaitEachGesture
+            if (searching || width <= 0f) return@awaitEachGesture
             val left = gestureInsets.getLeft(this@pointerInput, layoutDirection)
             val right = gestureInsets.getRight(this@pointerInput, layoutDirection)
             if (down.position.x < left || down.position.x > width - right) return@awaitEachGesture
@@ -352,7 +343,7 @@ fun MainScreen(
             val from = page.value
             val fromPage = selected
             val tracker = VelocityTracker()
-            tracker.addPosition(claimed.uptimeMillis, claimed.position)
+            tracker.addPointerInputChange(claimed)
             scope.launch { page.stop() }
             dragging = true
             var beyond = false
@@ -382,7 +373,7 @@ fun MainScreen(
                 }
                 change.consume()
                 if (!change.pressed) break
-                tracker.addPosition(change.uptimeMillis, change.position)
+                tracker.addPointerInputChange(change)
                 follow(change.position.x)
             }
             // Velocidade em páginas por segundo (positiva = para a página seguinte).
@@ -448,7 +439,42 @@ fun MainScreen(
     val showFeed = keepBoth || feedInView
     val showSaved = keepBoth || savedInView
 
+    // O que a fila de baixo é, para a passagem para a página de cima (CoverChrome).
+    val coverChrome = LocalCoverChrome.current
+    val latestActions by rememberUpdatedState(actions)
+    val latestArchived by rememberUpdatedState(data.archived)
+    // O "+" roda até ser um X com a mola do menu que abre, e volta com ela.
+    val adding = animateFloatAsState(
+        targetValue = if (addMenuOpen) 1f else 0f,
+        animationSpec = if (addMenuOpen) CycloMotion.MenuOpenSpring else CycloMotion.MenuCloseSpring,
+        label = "adding",
+    )
+    val chromeState = remember {
+        MainChromeState(
+            tab = { MainTab.entries[selected.coerceIn(FeedPage, LastPage)] },
+            position = position,
+            onSelect = ::selectTab,
+            onSettings = {
+                focusManager.clearFocus()
+                latestActions.onOpenSettings()
+            },
+            // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
+            onAdd = { if (latestArchived.isEmpty()) latestActions.onCreateRoutine() else addMenuOpen = !addMenuOpen },
+            adding = { adding.value },
+        )
+    }
+    SideEffect { coverChrome?.main = chromeState }
+    val screenHeight = remember { floatArrayOf(0f) }
+
     Box(modifier = modifier.fillMaxSize().then(touchWatch)) {
+        // O fundo e as páginas são a parte da fita que sobe quando outra página abre por baixo delas;
+        // as faixas e a fila de baixo ficam no sítio.
+        Box(
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                screenHeight[0] = size.height
+                if (effects.animationsEnabled) translationY = -covered() * size.height
+            },
+        ) {
         // Fundo e brilho: o que está por baixo de tudo.
         Box(
             modifier = Modifier
@@ -515,17 +541,11 @@ fun MainScreen(
                         saveable.SaveableStateProvider("saved") {
                             SavedRoutinesScreen(
                                 routines = data.routines,
-                                searchOpen = searchOpen,
                                 query = query,
                                 onQueryChange = { query = it },
-                                onSearchFinished = {
-                                    // Vazia, a caixa desaparece; com texto, fica com os resultados.
-                                    if (query.isBlank()) closeSearch() else focusManager.clearFocus()
-                                },
                                 onSearchEnter = { hasResults ->
-                                    // Enter: vazia ou sem resultados, a caixa fecha e voltam todas as
-                                    // rotinas; com resultados, fica aberta com o texto e só eles.
-                                    if (query.isBlank() || !hasResults) closeSearch()
+                                    // Enter sem resultados: a caixa limpa-se e voltam todas as rotinas.
+                                    if (!hasResults) closeSearch()
                                 },
                                 emptyReveal = savedEmptyReveal,
                                 onEmptyShown = onSavedEmptyShown,
@@ -547,70 +567,56 @@ fun MainScreen(
             }
         }
 
-        CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
-            MainEdgeFades(topExtra = topExtra)
+            // Ao subir, o fim da página leva a sombra que a faixa de baixo lhe dava parada: um cartão
+            // a meio apaga-se, em vez de acabar cortado a direito.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(BottomFadeHeight)
+                    .graphicsLayer { alpha = (covered() * screenHeight[0] / size.height).coerceIn(0f, 1f) }
+                    .background(PageEndShade),
+            )
+        }
 
-            // Desempenho: as listas do mini-menu e da barra ficam lembradas (uma lista nova a cada
-            // recomposição do MainScreen, ou seja a cada escrita de dados, recompunha os dois).
-            val searchLabel = stringResource(R.string.main_search)
-            val addLabel = stringResource(R.string.main_add_routine)
+        CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
+            MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
+
+            val addLabel = stringResource(if (addMenuOpen) R.string.close else R.string.main_add_routine)
             val settingsLabel = stringResource(R.string.main_settings)
             val feedTabLabel = stringResource(R.string.main_tab_feed)
             val savedTabLabel = stringResource(R.string.main_tab_saved)
-            val archiveEmpty by rememberUpdatedState(data.archived.isEmpty())
-            MiniMenu(
-                actions = remember(searchLabel, addLabel, settingsLabel) {
-                    listOf(
-                        MiniMenuAction(CycloAppIconPaths.Search, searchLabel) {
-                            if (searchOpen) closeSearch() else searchOpen = true
-                        },
-                        // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
-                        MiniMenuAction(CycloAppIconPaths.Add, addLabel) {
-                            if (archiveEmpty) actions.onCreateRoutine() else addMenuOpen = true
-                        },
-                        MiniMenuAction(CycloAppIconPaths.Settings, settingsLabel) {
-                            focusManager.clearFocus()
-                            actions.onOpenSettings()
-                        },
-                    )
-                },
-                // A lupa só existe nas rotinas guardadas, e só com rotinas (o estado vazio do Figma,
-                // 255:40, tem só o + e as definições). O mini-menu alarga e encolhe com a página.
-                slot = { index ->
-                    if (index == 0) (1f - abs(position() - SavedPage)).coerceIn(0f, 1f) * searchAvailable.value else 1f
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = maxOf(MiniMenuTop, statusTop + 24.dp), end = CycloDimens.ScreenMargin)
-                    .staggeredReveal(reveal, FeedRevealItems.MiniMenu, rise = (-12).dp)
-                    .chromeHidden(chromeHide)
-                    .onGloballyPositioned { miniMenuBounds[0] = it.boundsInWindow() },
-            )
-
-            MainNavigationBar(
-                selected = tab,
-                pagePosition = position,
-                onSelect = ::selectTab,
-                descriptions = remember(feedTabLabel, savedTabLabel) { listOf(feedTabLabel, savedTabLabel) },
+            MainBottomBar(
+                settingsLabel = settingsLabel,
+                onSettings = chromeState.onSettings,
+                addLabel = addLabel,
+                onAdd = chromeState.onAdd,
+                adding = chromeState.adding,
+                addModifier = Modifier.onGloballyPositioned { addBounds[0] = it.boundsInWindow() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInset)
+                    .coverChromeHidden()
                     .staggeredReveal(reveal, FeedRevealItems.NavigationBar, rise = CycloMotion.FeedRevealRise * 2)
                     .chromeHidden(chromeHide),
-            )
+            ) {
+                MainNavigationBar(
+                    selected = tab,
+                    pagePosition = position,
+                    onSelect = ::selectTab,
+                    // Lembrada: uma lista nova a cada escrita de dados recompunha a barra.
+                    descriptions = remember(feedTabLabel, savedTabLabel) { listOf(feedTabLabel, savedTabLabel) },
+                )
+            }
 
-            // action-menu-from-add-routine (8004:217; no Figma só como componente): abre a partir do
-            // topo dos ícones do mini-menu, alinhado pela direita dele, como o menu do "..." do Feed
-            // abre a partir do ícone dele.
+            // action-menu-from-add-routine (8004:217; no Figma só como componente): 15 dp acima da fila de
+            // baixo, alinhado pela direita do "+", a crescer a partir dele.
             AnchoredMenuHost(
                 visible = addMenuOpen,
-                anchor = {
-                    val b = miniMenuBounds[0]
-                    val iconTop = b.top + with(density) { ((MiniMenuHeight - 15.dp) / 2).toPx() }
-                    androidx.compose.ui.geometry.Rect(b.left, iconTop, b.right, b.bottom)
-                },
+                anchor = { addBounds[0] },
                 onDismiss = { addMenuOpen = false },
-                bottomMargin = bottomReserve,
+                bottomMargin = bottomInset + NavigationBarHeight + CycloDimens.Spacing +
+                    if (messageShown) CycloDimens.InputHeight + CycloDimens.Spacing else 0.dp,
                 alignEnd = true,
             ) {
                 val create = stringResource(R.string.add_menu_create)
@@ -651,6 +657,8 @@ private fun MainPage(
         content()
     }
 }
+
+private val PageEndShade = Brush.verticalGradient(listOf(Color.Transparent, CycloColors.Background))
 
 /** Quanto depois da entrada do Feed a outra página passa a ficar composta (com tudo parado). */
 private const val KeepPagesAfterRevealMs = 1_500L

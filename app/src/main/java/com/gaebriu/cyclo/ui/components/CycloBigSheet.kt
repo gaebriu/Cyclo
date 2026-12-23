@@ -12,17 +12,18 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
- * Folha de confirmação (action-menu-big, ex.: action-menu-big-open-github do Componentes 3,
- * 345 x 219 dp): pega, título, um ou dois textos centrados e o botão roxo de 48 dp. Todos os
- * espaços são de 15 dp, como na folha dos dias.
+ * Folha de baixo (action-menu-big, action-menu-log-sleep): pega, título, os textos centrados, [extra]
+ * e o botão roxo de 49 dp, com 15 dp entre tudo.
  *
  * @param texts os textos centrados por baixo do título; [textContent], se houver, desenha-os em vez
  *        disso (ex.: o nível do sono, que muda com a bola).
@@ -36,6 +37,8 @@ fun CycloBigSheet(
     buttonText: String,
     onButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
+    handleColor: Color = SheetHandleColor,
+    textGap: Dp = 15.dp,
     textContent: (@Composable () -> Unit)? = null,
     extra: (@Composable () -> Unit)? = null,
 ) {
@@ -46,14 +49,7 @@ fun CycloBigSheet(
             .padding(horizontal = 15.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(22.dp))
-        // Pega para arrastar a folha para baixo (swipe-to-close-b).
-        Box(
-            modifier = Modifier
-                .size(width = 39.dp, height = 2.dp)
-                .background(CycloColors.TextPrimary.copy(alpha = 0.15f), SmoothRoundedCornerShape(1.dp)),
-        )
-        Spacer(Modifier.height(15.dp))
+        SheetHandle(handleColor)
         // Cyclo 3.2.9 (228:95, 2013:65): o título ocupa a largura toda e centra-se (também em duas linhas).
         BasicText(
             text = title,
@@ -62,7 +58,7 @@ fun CycloBigSheet(
         )
 
         if (textContent != null) {
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(textGap))
             textContent()
         } else {
             texts.forEach { text ->
@@ -75,7 +71,7 @@ fun CycloBigSheet(
             }
         }
         if (extra != null) {
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(textGap))
             extra()
         }
         Spacer(Modifier.height(15.dp))
@@ -83,3 +79,16 @@ fun CycloBigSheet(
         Spacer(Modifier.height(15.dp))
     }
 }
+
+/** A pega das folhas (swipe-to-close-b): 39 x 2 dp a 24 dp do topo; o título começa a 39. */
+@Composable
+internal fun SheetHandle(color: Color = SheetHandleColor) {
+    Box(
+        modifier = Modifier
+            .padding(top = 23.dp, bottom = 14.dp)
+            .size(width = 39.dp, height = 2.dp)
+            .background(color, SmoothRoundedCornerShape(1.dp)),
+    )
+}
+
+private val SheetHandleColor = CycloColors.TextPrimary.copy(alpha = 0.39f)

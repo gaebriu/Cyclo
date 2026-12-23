@@ -20,7 +20,4 @@ object CycloColors {
     val MoodOkay = Color(0xFF7FB4FB)
     val MoodSky = Color(0xFF6FC2F7)
     val MoodMint = Color(0xFF5ED6D0)
-
-    /** O branco dos medidores (ball-b, os pontos e as luzes do fundo, Cyclo 3.2). */
-    val MeterWhite = Color(0xFFF6F4FF)
 }

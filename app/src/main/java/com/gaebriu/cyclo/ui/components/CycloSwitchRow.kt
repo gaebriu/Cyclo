@@ -15,8 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
@@ -28,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
 import com.gaebriu.cyclo.R
@@ -38,7 +37,7 @@ import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import com.gaebriu.cyclo.ui.theme.CycloType
 
-// Medidas do Figma (as linhas com y/n das definições e do Introduction 6: 345 x 48 dp).
+// Medidas do Figma (as linhas com y/n das definições e do Introduction 6: 345 x 49 dp).
 /** O texto a 15 dp da esquerda; o interruptor a 15 dp da direita. */
 private val RowInset = 15.dp
 
@@ -50,7 +49,7 @@ private val RowTextVertical = 6.dp
 
 /**
  * Uma linha com o interruptor (y/n): "Bedtime", "Log sleep", "Advanced textures", "Beta updates"
- * (definições, Cyclo-2 2039:40) e as do Introduction 6 (2039:150). 345 x 48 dp, raio 15, #101011
+ * (definições, Cyclo-2 2039:40) e as do Introduction 6 (2039:150). 345 x 49 dp, raio 15, #101011
  * em Luminosity. Toda a linha liga e desliga.
  *
  * Beta 2.3: vinha das definições (privada lá); passou para aqui para o Introduction 6 usar a mesma.
@@ -67,13 +66,14 @@ internal fun SwitchRow(
     toggleHaptic: Boolean = true,
     pressHaptic: Boolean = !toggleHaptic,
     shake: () -> Float = { 0f },
+    minHeight: Dp = CycloDimens.RowHeight,
 ) {
     val view = LocalView.current
     val stateText = stringResource(if (on) R.string.saved_state_on else R.string.saved_state_off)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = minHeight)
             // A recusa: a linha toda abana, como a caixa da idade (ver playRejectShake nas definições).
             .graphicsLayer { translationX = shake().dp.toPx() }
             .cycloPressable(
@@ -90,22 +90,22 @@ internal fun SwitchRow(
                 toggleableState = ToggleableState(on)
                 role = Role.Switch
             }
-            .cycloCard(shadowColor = null),
+            .cycloCard(shadowColor = null, veil = true),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicText(
             text = label,
-            style = CycloType.CardTitle,
-            modifier = Modifier.padding(start = RowInset, end = RowInset + 42.dp + RowLabelGap, top = RowTextVertical, bottom = RowTextVertical),
+            style = CycloType.CardValue,
+            modifier = Modifier.padding(start = RowInset, end = RowInset + SwitchWidth + RowLabelGap, top = RowTextVertical, bottom = RowTextVertical),
         )
         CycloSwitch(on = on, modifier = Modifier.align(Alignment.CenterEnd).padding(end = RowInset))
     }
 }
 
 /**
- * Interruptor (y/n): 42 x 23 dp, raio 15. Ligado: #4A3C99 com a bola à direita; desligado:
- * #A3A2A7 a 15 % com a bola à esquerda a 63 %. A bola tem 15 dp, a 4 dp das pontas, com
- * gradiente #FCFCFE a 100 % → 63 % em Luminosity (Cyclo 3.1; antes #FCFCFE a #9F9FA0).
+ * Interruptor (y/n): 38 x 23 dp, raio 15. Ligado: #4A3C99 com a bola à direita; desligado:
+ * #A3A2A7 a 15 % com a bola à esquerda a 63 %. A bola tem 15 dp, a 4 dp das pontas, #FCFCFE em
+ * Luminosity.
  *
  * A mudança é uma mola com um ressalto muito leve: a bola desliza e, a meio do caminho, estica um
  * pouco no sentido do movimento (e volta a ser redonda ao chegar); a cor do fundo e a opacidade da
@@ -123,7 +123,7 @@ internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
     }
     Box(
         modifier = modifier
-            .size(width = 42.dp, height = 23.dp)
+            .size(width = SwitchWidth, height = 23.dp)
             .drawBehind {
                 val p = motion.value
                 val radius = CornerRadius(15.dp.toPx())
@@ -139,11 +139,7 @@ internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
                 val x = inset + travel * p - stretch * p
                 val alpha = lerpFloat(0.63f, 1f, p.coerceIn(0f, 1f))
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(CycloColors.TextPrimary.copy(alpha = alpha), CycloColors.TextPrimary.copy(alpha = alpha * 0.63f)),
-                        startY = inset,
-                        endY = inset + knob,
-                    ),
+                    color = CycloColors.TextPrimary.copy(alpha = alpha),
                     topLeft = Offset(x, inset),
                     size = androidx.compose.ui.geometry.Size(knob + stretch, knob),
                     cornerRadius = radius,
@@ -155,3 +151,5 @@ internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
 
 /** A esta velocidade (percursos por segundo) a bola do interruptor já estica os 5 dp todos. */
 private const val ToggleFullStretchSpeed = 6f
+
+private val SwitchWidth = 38.dp

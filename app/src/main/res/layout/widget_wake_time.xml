@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Wake Time Widget (Figma 244:107, 345 x 171): o wake-time-container do Feed. O cartão (fundo,
+    Wake Time Widget (Figma 244:107, 345 x 172): o wake-time-container do Feed. O cartão (fundo,
     sol e hora de acordar, separador e ícones) é um bitmap à escala que cabe no lançador, com a
     proporção do Figma; cada uma das seis horas é um ViewFlipper posto por cima no sítio dela, para
     a hora nova rolar quando o tempo para adormecer muda (ver widget/BedtimeWidgets.kt).
@@ -21,7 +21,7 @@
     <FrameLayout
         android:id="@+id/widget_card"
         android:layout_width="345dp"
-        android:layout_height="171dp"
+        android:layout_height="172dp"
         android:layout_gravity="center">
 
         <ImageView

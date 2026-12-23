@@ -152,8 +152,8 @@ The Copyright Holder does not claim ownership of Third-Party Materials. They
 remain subject to their own licenses and copyright notices, which this
 License does not replace, override or restrict. They include:
 
-  - the Inter typeface (app/src/main/res/font/), licensed under the SIL Open
-    Font License 1.1 (see licenses/Inter-OFL.txt);
+  - the Google Sans typeface (app/src/main/res/font/), licensed under the SIL
+    Open Font License 1.1 (see licenses/GoogleSans-OFL.txt);
   - the Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper/), licensed
     under the Apache License 2.0;
   - the libraries Cyclo depends on (for example AndroidX, Jetpack Compose,

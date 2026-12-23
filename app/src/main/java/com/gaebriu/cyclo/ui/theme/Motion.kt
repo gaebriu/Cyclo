@@ -68,16 +68,15 @@ object CycloMotion {
      */
     const val PageBackReach = 0.35f
 
-    /** Ecrã que recua por baixo de outro: zoom out até 92 % e um véu #010101 a 24 %. */
-    const val BackgroundScale = 0.92f
-    const val BackgroundOverlayAlpha = 0.24f
-
 
     /** Desaparecimento do texto "Scroll or tap to interact". */
     const val HintFadeDurationMs = 350
 
     /** Transição da caixa do nome entre escrever e ouvir (ícones, borda, textos). */
     val ListeningSpring = CycloSprings.fromStiffness(Spring.StiffnessMediumLow, 0.8f).float
+
+    /** O texto da caixa vazia a afastar-se com a primeira letra: rápido e sem ressalto. */
+    val PlaceholderSpring = CycloSprings.fromStiffness(1600f, 1f).float
 
     /** Volta de um ciclo dos gradientes animados da caixa a ouvir (texto e borda, da esquerda para a direita). */
     const val ListeningShimmerMs = 2200
@@ -128,17 +127,6 @@ object CycloMotion {
 
     /** Introduction 7: tempo de espera depois das animações, antes de ir para o Feed. */
     const val AllSetHoldMs = 1000L
-
-    /**
-     * Cyclo 3.2.4, o "Done" roxo do último passo do editor: entra quando a página aterra (falta
-     * menos do que [DoneLandReach] de ecrã), a subir [DoneRise] na mesma direção em que a página
-     * subiu, com a mola das entradas depois de uma transição (a cascata do Feed). Ao sair, vai com a
-     * página (sem mola própria). PROPOSTAS.
-     */
-    const val DoneLandReach = 0.01f
-    // A subida dos blocos do Feed ([FeedRevealRise]; declarado mais abaixo, por isso o valor aqui).
-    val DoneRise = 24.dp
-    val DoneRevealSpring = CycloSprings.Reveal.float
 
     /**
      * Entrada do Feed (ao abrir a app ou ao acabar o tutorial): cada bloco aparece com fade,
@@ -215,6 +203,9 @@ object CycloMotion {
     const val MoodBallHeldScale = 1.2f
     val MoodBallScaleSpring = CycloSprings.MoodHold.float
 
+    /** A caixa das horas (e dos minutos) cresce um nadinha enquanto se segura, com a mola da bola. */
+    const val PickerHeldScale = 1.05f
+
     /** Quanto o lançamento conta para escolher o ponto (segundos de movimento projetado). */
     const val MoodFlingProjectionS = 0.12f
 
@@ -222,8 +213,9 @@ object CycloMotion {
     const val MoodRubberBand = 0.3f
     const val MoodRubberBandMax = 0.06f
 
-    /** Menus (action-menu) a abrir e a fechar: de 90 % com desfoque a 100 % nítido. */
-    const val MenuStartScale = 0.9f
+    /** Menus (action-menu): de onde partem, a crescer do botão, com desfoque (a altura chega depois). */
+    const val MenuStartScale = 0.72f
+    const val MenuStartScaleY = 0.64f
 
     /** Menus (action-menu) a abrir: mola com um ressalto muito leve no zoom. PROPOSTA. */
     val MenuOpenSpring = CycloSprings.Enter.float

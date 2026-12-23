@@ -18,10 +18,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.Routine
-import com.gaebriu.cyclo.ui.components.CycloSecondaryButton
+import com.gaebriu.cyclo.ui.components.CycloPrimaryButton
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
@@ -67,7 +68,7 @@ fun Introduction5Page(
     Column(modifier = modifier.fillMaxWidth()) {
         IntroIconHeader(icon = CycloHeaderIcons.Widgets, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        Spacer(Modifier.height(CycloDimens.Spacing))
+        Spacer(Modifier.height(IconToTitle))
         // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage), até ao "Done".
         Column(modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin)) {
 
@@ -97,12 +98,16 @@ fun Introduction5Page(
                     },
             ) {
                 RoutineCard(routine = routine, preview = true) {
-                    RoundActionButton(iconPath = CycloAppIconPaths.RoutineEdit, description = addLabel, onClick = onAddWidget)
+                    RoundActionButton(iconPath = CycloAppIconPaths.Edit, description = addLabel, onClick = onAddWidget)
                     ActiveToggleButton(active = { 1f }, isActive = true, description = addLabel, onClick = onAddWidget)
                 }
             }
             Spacer(Modifier.height(CycloDimens.Spacing))
-            CycloSecondaryButton(text = addLabel, onClick = onAddWidget, centered = false, luminosity = false)
+            CycloPrimaryButton(
+                text = addLabel,
+                onClick = onAddWidget,
+                style = CycloType.CardValue.copy(textAlign = TextAlign.Center),
+            )
             Spacer(Modifier.height(CycloDimens.Spacing))
         }
     }

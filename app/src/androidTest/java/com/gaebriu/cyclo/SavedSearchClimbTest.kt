@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.ui.effects.ProvideVisualEffects
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
@@ -28,8 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Saved routines (Beta 2.2): a lupa com a página lá em baixo sobe a página até ao topo e só então
- * abre a caixa de pesquisa, já à vista (antes abria no sítio dela, fora do ecrã).
+ * Saved routines: a caixa de pesquisa anda com a lista, como uma rotina, e escrever com a lista lá em
+ * baixo leva-a de volta ao topo (a caixa e os resultados ficam à vista).
  */
 @RunWith(AndroidJUnit4::class)
 class SavedSearchClimbTest {
@@ -37,18 +38,16 @@ class SavedSearchClimbTest {
     val rule = createComposeRule()
 
     @Test
-    fun searchFromTheBottomClimbsToTheTopFirst() {
-        var searchOpen by mutableStateOf(false)
+    fun theSearchBoxScrollsAwayAndTypingClimbsToTheTop() {
+        var query by mutableStateOf("")
         val routines = (1L..12L).map { Routine(it, "Routine $it", 7, 0, RepeatOption.Everyday, 0, true, 0L) }
         rule.setContent {
             ProvideVisualEffects {
                 Box(Modifier.fillMaxSize().background(Color(0xFF010101)).testTag("root")) {
                     SavedRoutinesScreen(
                         routines = routines,
-                        searchOpen = searchOpen,
-                        query = "",
-                        onQueryChange = {},
-                        onSearchFinished = {},
+                        query = query,
+                        onQueryChange = { query = it },
                         onSearchEnter = {},
                         bottomReserve = 120.dp,
                         emptyReveal = StaggeredReveal(2, startRevealed = true),
@@ -60,24 +59,23 @@ class SavedSearchClimbTest {
                         onAddToClock = {},
                         onArchive = {},
                         onReorder = {},
-
                     )
                 }
             }
         }
+        val hint = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.saved_search_placeholder)
+        val start = rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top
         // Até ao fundo.
         repeat(4) {
             rule.onNodeWithTag("root").performTouchInput { swipeUp(durationMillis = 300) }
             rule.waitForIdle()
         }
         assertTrue(rule.onNodeWithText("Routine 1").getUnclippedBoundsInRoot().top < 0.dp)
-        searchOpen = true
+        assertTrue("a caixa anda com a lista", rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top < 0.dp)
+        query = "Routine"
         rule.mainClock.advanceTimeBy(2_500)
         rule.waitForIdle()
-        // A página voltou ao topo e a caixa está à vista, no topo do conteúdo.
-        val field = rule.onNodeWithText("What are you looking for?").getUnclippedBoundsInRoot()
         val first = rule.onNodeWithText("Routine 1").getUnclippedBoundsInRoot()
-        assertTrue("caixa em ${field.top}", field.top > 100.dp && field.top < 160.dp)
-        assertTrue("a primeira rotina por baixo da caixa", first.top > field.bottom)
+        assertTrue("a primeira rotina logo por baixo da caixa: ${first.top}", first.top > start && first.top < start + 120.dp)
     }
 }
