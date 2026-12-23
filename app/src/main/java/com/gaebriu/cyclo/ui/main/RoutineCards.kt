@@ -407,6 +407,9 @@ internal class RoutineCardMotion(
     private val scope: CoroutineScope,
 ) {
     val exits = CardExitState(graphicsContext)
+
+    /** As da pesquisa: desenham-se por trás da lista, para o cartão que sobe para o lugar as tapar. */
+    val filtered = CardExitState(graphicsContext)
     private val layers = HashMap<Long, GraphicsLayer>()
     private val cards = HashMap<Long, LayoutCoordinates>()
     var overlay: LayoutCoordinates? = null
@@ -447,12 +450,12 @@ internal class RoutineCardMotion(
             // A camada passa a ser da saída (um cartão que volte tem outra).
             val layer = layers.remove(id) ?: return@forEach
             val center = Offset(card.size.width / 2f, card.size.height / 2f)
-            val exit = exits.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density)
+            val exit = filtered.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density)
             scope.launch {
                 try {
                     exit.progress.animateTo(1f, CycloSprings.CardCollapse.float)
                 } finally {
-                    exits.finish(exit)
+                    filtered.finish(exit)
                     graphicsContext.releaseGraphicsLayer(layer)
                 }
             }
