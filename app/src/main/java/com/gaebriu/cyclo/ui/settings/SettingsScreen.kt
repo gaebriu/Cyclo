@@ -1,6 +1,8 @@
 ﻿package com.gaebriu.cyclo.ui.settings
 
 import com.gaebriu.cyclo.ui.components.CycloRoundButton
+import com.gaebriu.cyclo.ui.components.MorphGlyphs
+import com.gaebriu.cyclo.ui.components.MorphIcon
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.StringRes
@@ -673,52 +675,25 @@ fun SettingsScreen(
         val bandsTopExtra = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 24.dp).coerceAtLeast(0.dp)
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pages)) {
             MainEdgeFades(topExtra = bandsTopExtra)
-            // Cada botão faz o mesmo movimento da sua página (e escurece com o véu dela).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val s = slideNow()
-                        alpha = if (s >= 1f) 0f else 1f - CycloMotion.BackgroundOverlayAlpha * s.coerceIn(0f, 1f)
-                        if (effects.animationsEnabled) translationX = -MainParallax * s * size.width
+            // Um só botão, sempre no mesmo sítio: o X passa a seta com o deslize (o dedo, a mola e o voltar
+            // do sistema) e volta. Entre o About e as novidades continua a ser a seta.
+            val closes = page < 0
+            SettingsPageButton(
+                description = stringResource(if (closes) R.string.close else R.string.back),
+                onClick = {
+                    when {
+                        closes -> onClose()
+                        newsOpen -> showNews(false, 0f)
+                        else -> goTo(-1, 0f)
                     }
-                    .then(if (page < 0) Modifier else Modifier.clearAndSetSemantics { }),
+                },
+                chrome = chrome,
             ) {
-                SettingsPageButton(CycloAppIconPaths.CloseLarge, stringResource(R.string.close), onClose, chrome)
-            }
-            if (shownPage >= 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val s = slideNow()
-                            val n = newsNow()
-                            if (n >= 1f) {
-                                alpha = 0f
-                            } else if (effects.animationsEnabled) {
-                                translationX = (1f - s) * size.width - MainParallax * n * size.width
-                                alpha = 1f - CycloMotion.BackgroundOverlayAlpha * n.coerceIn(0f, 1f)
-                            } else {
-                                alpha = s
-                            }
-                        }
-                        .then(if (page == shownPage && !newsOpen) Modifier else Modifier.clearAndSetSemantics { }),
-                ) {
-                    SettingsPageButton(CycloAppIconPaths.ArrowBack, stringResource(R.string.back), { goTo(-1, 0f) }, chrome)
-                }
-            }
-            if (newsShown && shownPage == SettingsPage.About.ordinal) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val n = newsNow()
-                            if (effects.animationsEnabled) translationX = (1f - n) * size.width else alpha = n
-                        }
-                        .then(if (newsOpen) Modifier else Modifier.clearAndSetSemantics { }),
-                ) {
-                    SettingsPageButton(CycloAppIconPaths.ArrowBack, stringResource(R.string.back), { showNews(false, 0f) }, chrome)
-                }
+                MorphIcon(
+                    from = MorphGlyphs.CloseToBack,
+                    to = MorphGlyphs.Back,
+                    progress = { if (effects.animationsEnabled) slideNow() else if (page < 0) 0f else 1f },
+                )
             }
         }
         }
@@ -882,7 +857,9 @@ internal fun SettingsPageFrame(
         if (content0 != null) {
             CompositionLocalProvider(LocalBackdrop provides Backdrop.of(content0)) {
                 MainEdgeFades(topExtra = topExtra)
-                SettingsPageButton(buttonIcon, buttonDescription, onButton, chrome)
+                SettingsPageButton(buttonDescription, onButton, chrome) {
+                    CycloIcon(path = buttonIcon, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
+                }
             }
         }
 
@@ -901,17 +878,17 @@ internal fun SettingsPageFrame(
 /** close-b / back-b (8124:210, 8129:137): em baixo ao centro. Sai de cena enquanto o dedo arrasta na vertical. */
 @Composable
 private fun SettingsPageButton(
-    icon: String,
     description: String,
     onClick: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
+    icon: @Composable () -> Unit,
 ) {
     val bottomInset = maxOf(
         CycloDimens.MinBottomInset,
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
     Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomInset), contentAlignment = Alignment.BottomCenter) {
-        CycloRoundButton(iconPath = icon, contentDescription = description, onClick = onClick, modifier = Modifier.chromeHidden(chrome))
+        CycloRoundButton(contentDescription = description, onClick = onClick, modifier = Modifier.chromeHidden(chrome), icon = icon)
     }
 }
 

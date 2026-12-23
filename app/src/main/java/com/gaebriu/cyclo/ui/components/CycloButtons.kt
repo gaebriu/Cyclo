@@ -86,6 +86,19 @@ fun CycloRoundButton(
     modifier: Modifier = Modifier,
     accent: Boolean = false,
     enabled: Boolean = true,
+) = CycloRoundButton(contentDescription, onClick, modifier, accent, enabled) {
+    CycloIcon(path = iconPath, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
+}
+
+/** O mesmo botão com o ícone de quem o usa (os que se transformam: [MorphIcon]). */
+@Composable
+fun CycloRoundButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    enabled: Boolean = true,
+    icon: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
@@ -94,9 +107,7 @@ fun CycloRoundButton(
             .semantics { this.contentDescription = contentDescription }
             .then(if (accent) Modifier.accentCircle() else Modifier.cycloGlassPill(CycloDimens.RoundButtonSize / 2)),
         contentAlignment = Alignment.Center,
-    ) {
-        CycloIcon(path = iconPath, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
-    }
+    ) { icon() }
 }
 
 /** O círculo roxo: #4A3C99 liso e a sombra 0, 4, desfoque 39 (preto a 24 %). */
