@@ -46,13 +46,13 @@ import kotlin.math.min
 /**
  * Os dois widgets do ecrã principal (Figma, Componentes 4):
  *
- * - **Routine Widget** (244:48, 345 x 171, beta-3.2: a mesma altura do Wake Time): uma rotina, como o cartão das rotinas guardadas, com o
- *   nome, o sol e a hora de acordar, o calendário e a repetição, o edit-routine-b (abre o editor
+ * - **Routine Widget** (244:48, 345 x 172, a mesma altura do Wake Time): uma rotina, como o cartão das rotinas guardadas, com o
+ *   nome, o sol e a hora de acordar, a repetição, o edit-routine-b (abre o editor
  *   dela na app) e o activate/deactivate-routine-b (liga e desliga). Sem o delete. Desligada, leva
  *   o véu de 63 % do cartão. Fixa-se pelo "Add as a widget" das rotinas guardadas e do Introduction 5
  *   ([requestPin]); a rotina fica ligada ao id do widget quando o lançador confirma. Um widget sem
  *   rotina (posto pela lista do lançador, ou com a rotina apagada) mostra a próxima a acordar.
- * - **Wake Time Widget** (244:107, 345 x 171): o wake-time-container do Feed, com os mesmos dados
+ * - **Wake Time Widget** (244:107, 345 x 172): o wake-time-container do Feed, com os mesmos dados
  *   ([BedtimeEngine.feedWake] e [BedtimeEngine.feedBedtimes]) e os mesmos ícones; só a cor dos
  *   ícones muda (#FCFCFE). Fixa-se pelo "Add as a widget" do menu do Wake Time do Feed
  *   ([requestPinWakeTime]). Quando o tempo para adormecer muda, cada hora nova rola (ViewFlipper).
@@ -76,21 +76,21 @@ object BedtimeWidgets {
 
     // Medidas do Figma (Componentes 4), em unidades do Figma, a partir do canto do cartão.
     private const val Width = 345f
-    private const val RoutineHeight = 171f
-    private const val WakeHeight = 171f
+    private const val RoutineHeight = 172f
+    private const val WakeHeight = 172f
     private const val Inset = 15f
     private const val IconToText = 21f
     private const val EditX = 237f
     private const val ToggleX = 291f
-    private const val ButtonsY = 117f
+    private const val ButtonsY = 118f
 
     /** Zona de toque à volta de cada botão de 39 (48 dp com o widget ao tamanho do Figma). */
     private const val TouchOutset = 4.5f
 
     /** As linhas das horas do wake-time-container: o topo dos ícones e o das horas. */
-    private val RowIconTop = floatArrayOf(63f, 117f)
-    private val RowTextTop = floatArrayOf(84f, 138f)
-    private const val ItemGap = 15f
+    private val RowIconTop = floatArrayOf(66f, 118f)
+    private val RowTextTop = floatArrayOf(87f, 139f)
+    private const val ItemGap = 24f
 
     /**
      * Margem à volta de cada hora no seu bitmap, para a sombra do texto (desfoque 15, raio 7,5)
@@ -114,8 +114,10 @@ object BedtimeWidgets {
     /** Paleta de cores do Android: os dias que a rotina não tem, a onSurfaceVariant a 38 %. */
     private const val YouDayOff = 0x61FFFFFF
 
-    /** Paleta de cores do Android: o visto do botão desligado, a onSurfaceVariant a 38 %. */
-    private const val YouOffIconAlpha = 0.38f
+    /** O ícone de 15 dos botões de 39, ao centro. */
+    private const val ButtonIconInset = 12f
+
+    private fun toggleIcon(active: Boolean) = if (active) CycloAppIconPaths.Pause else CycloAppIconPaths.Play
 
     /** O tamanho da zona de toque de um botão (e das máscaras dele), em unidades do Figma. */
     private const val ButtonZone = WidgetCanvas.ButtonSize + TouchOutset * 2
@@ -306,13 +308,13 @@ object BedtimeWidgets {
         manager.updateAppWidget(appWidgetId, RemoteViews(sizes(manager, appWidgetId, RoutineHeight).associateWith { build(it) }))
     }
 
-    /** separator (244:148, 8010:133): 315 x 2 a 48 do topo, pontas redondas, #A3A2A7 a 15 % (sobre o #101011). */
+    /** separator (244:148, 8010:133): 315 x 2 a 49 do topo, pontas redondas, #A3A2A7 a 15 % (sobre o #101011). */
     private fun Canvas.separator(color: Int = 0x26A3A2A7) {
         drawLine(
             Inset,
-            48f,
+            49f,
             Width - Inset,
-            48f,
+            49f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 strokeWidth = 2f
@@ -331,39 +333,38 @@ object BedtimeWidgets {
             // Desligada: o conteúdo escurece como com o véu de 63 % do cartão (#101011 a 63 % por cima
             // dele), mas o fundo e os botões ficam como estão (beta-3.0, decisão do utilizador).
             val dim = if (!active && wake != null) saveLayerAlpha(0f, 0f, Width, RoutineHeight, OffContentAlpha) else -1
-            // routine-name (Bold 15), a hora (sol) e a repetição (calendário), Medium 15.
+            // routine-name (Bold 15), a hora (sol) e a repetição (autorenew), Medium 15.
             text(name, Inset, 15f, paint(bold = true), Width - Inset * 2)
-            // separator (8010:133, Cyclo 3.2.9): como o do Wake Time Widget; a hora e os dias descem 16.
             separator()
             if (wake == null || repeat == null) {
-                text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(bold = false), Width - Inset * 2)
+                text(context.getString(R.string.widget_no_routine), Inset, 64f, paint(bold = false), Width - Inset * 2)
                 return
             }
-            icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.Grey)
-            text(wake, Inset + IconToText, 63f, paint(bold = false), Width - Inset * 2 - IconToText)
-            icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.Grey)
-            text(repeat, Inset + IconToText, 93f, paint(bold = false), Width - Inset * 2 - IconToText)
+            icon(CycloAppIconPaths.Sunny, Inset, 66f, WidgetCanvas.Grey)
+            text(wake, Inset + IconToText, 64f, paint(bold = false), Width - Inset * 2 - IconToText)
+            icon(CycloAppIconPaths.Autorenew, Inset, 100f, WidgetCanvas.Grey)
+            text(repeat, Inset + IconToText, 98f, paint(bold = false), Width - Inset * 2 - IconToText)
             if (dim >= 0) restoreToCount(dim)
-            // edit-routine-b: #A3A2A7 a 15 % e a borda #313233 a 24 %, já misturados sobre o #101011.
-            circleButton(EditX, ButtonsY, fill = 0xFF262628.toInt(), border = 0x3D313233)
-            icon(CycloAppIconPaths.RoutineEdit, EditX, ButtonsY, WidgetCanvas.White)
-            // activate/deactivate-routine-b (Cyclo 3.2.5, 244:62): ligado #4A3C99 liso, sem borda; desligado
-            // (como o das rotinas guardadas, 78:571) #A3A2A7 a 24 %, borda de 2 #A3A2A7 a 9 % e o visto a 24 %.
+            // edit-routine-b: #A3A2A7 a 24 %, já misturado sobre o #101011.
+            circleButton(EditX, ButtonsY, fill = 0xFF333335.toInt(), border = null)
+            icon(CycloAppIconPaths.Edit, EditX + ButtonIconInset, ButtonsY + ButtonIconInset, WidgetCanvas.White)
+            // return/pause-routine-b, como o das rotinas guardadas: ligado #4A3C99 com a pausa; desligado
+            // #A3A2A7 a 24 %, borda de 2 a 9 % e o play.
             if (active) {
                 circleButton(ToggleX, ButtonsY, fill = 0xFF4A3C99.toInt(), border = null)
             } else {
                 circleButton(ToggleX, ButtonsY, fill = 0xFF333335.toInt(), border = 0x17A3A2A7, borderWidth = 2f)
             }
-            icon(CycloAppIconPaths.RoutineActive, ToggleX, ButtonsY, WidgetCanvas.White, alpha = if (active) 1f else 0.24f)
+            icon(toggleIcon(active), ToggleX + ButtonIconInset, ButtonsY + ButtonIconInset, WidgetCanvas.White)
         }
     }
 
     /**
      * O Routine Widget com a Paleta de cores do Android (Cyclo 3.2.8, widget_routine_you.xml): as
      * mesmas posições do [routineCard], cada papel de cor numa máscara. Cartão surfaceContainer; nome,
-     * hora e dias da rotina onSurface; sol e calendário primary; os outros dias onSurfaceVariant a 38 %;
-     * lápis secondaryContainer/onSecondaryContainer; visto primary/onPrimary (desligado:
-     * surfaceContainerHighest com o visto onSurfaceVariant a 38 %). Sem grão nem sombras (decisão do
+     * hora e dias da rotina onSurface; sol e repetição primary; os outros dias onSurfaceVariant a 38 %;
+     * lápis secondaryContainer/onSecondaryContainer; pausa primary/onPrimary (desligado:
+     * surfaceContainerHighest com o play onSurfaceVariant). Sem grão nem sombras (decisão do
      * utilizador). Desligada, o conteúdo fica a 37 % como no normal; os botões não.
      */
     private fun routineLayers(context: Context, canvas: WidgetCanvas, views: RemoteViews, routine: Routine?, name: String, wake: String?, active: Boolean) {
@@ -375,18 +376,18 @@ object BedtimeWidgets {
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
                 text(name, Inset, 15f, paint(bold = true, shadow = false), Width - Inset * 2)
                 if (routine == null || wake == null) {
-                    text(context.getString(R.string.widget_no_routine), Inset, 63f, paint(bold = false, shadow = false), Width - Inset * 2)
+                    text(context.getString(R.string.widget_no_routine), Inset, 64f, paint(bold = false, shadow = false), Width - Inset * 2)
                 } else {
-                    text(wake, Inset + IconToText, 63f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
-                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 93f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(wake, Inset + IconToText, 64f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
+                    text(repeatSummary(context, routine, off = 0), Inset + IconToText, 98f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
                 }
                 restoreToCount(layer)
             })
             views.setImageViewBitmap(R.id.widget_you_primary, mask(Width, RoutineHeight) {
                 if (!shown) return@mask
                 val layer = saveLayerAlpha(0f, 0f, Width, RoutineHeight, content)
-                icon(CycloAppIconPaths.Sunny, Inset, 64f, WidgetCanvas.White, shadow = false)
-                icon(CycloAppIconPaths.CalendarToday, Inset, 94f, WidgetCanvas.White, shadow = false)
+                icon(CycloAppIconPaths.Sunny, Inset, 66f, WidgetCanvas.White, shadow = false)
+                icon(CycloAppIconPaths.Autorenew, Inset, 100f, WidgetCanvas.White, shadow = false)
                 restoreToCount(layer)
             })
             // separator em outlineVariant, a mesma cor do Wake Time Widget (Cyclo 3.2.10; antes ia na camada onSurfaceVariant).
@@ -401,7 +402,7 @@ object BedtimeWidgets {
                     restoreToCount(layer)
                     return@mask
                 }
-                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 93f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
+                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 98f, paint(bold = false, shadow = false), Width - Inset * 2 - IconToText)
                 restoreToCount(layer)
             })
             if (!shown) return
@@ -415,14 +416,14 @@ object BedtimeWidgets {
                 drawCircle(r, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WidgetCanvas.White })
             }
             views.setImageViewBitmap(R.id.widget_edit_fill, button(circle))
-            views.setImageViewBitmap(R.id.widget_edit_icon, button { icon(CycloAppIconPaths.RoutineEdit, 0f, 0f, WidgetCanvas.White, shadow = false) })
+            views.setImageViewBitmap(R.id.widget_edit_icon, button { icon(CycloAppIconPaths.Edit, ButtonIconInset, ButtonIconInset, WidgetCanvas.White, shadow = false) })
             val (fill, glyph, hiddenFill, hiddenGlyph) = if (active) {
                 listOf(R.id.widget_toggle_on_fill, R.id.widget_toggle_on_icon, R.id.widget_toggle_off_fill, R.id.widget_toggle_off_icon)
             } else {
                 listOf(R.id.widget_toggle_off_fill, R.id.widget_toggle_off_icon, R.id.widget_toggle_on_fill, R.id.widget_toggle_on_icon)
             }
             views.setImageViewBitmap(fill, button(circle))
-            views.setImageViewBitmap(glyph, button { icon(CycloAppIconPaths.RoutineActive, 0f, 0f, WidgetCanvas.White, alpha = if (active) 1f else YouOffIconAlpha, shadow = false) })
+            views.setImageViewBitmap(glyph, button { icon(toggleIcon(active), ButtonIconInset, ButtonIconInset, WidgetCanvas.White, shadow = false) })
             views.setViewVisibility(fill, View.VISIBLE)
             views.setViewVisibility(glyph, View.VISIBLE)
             views.setViewVisibility(hiddenFill, View.GONE)
@@ -477,7 +478,7 @@ object BedtimeWidgets {
         fun build(size: SizeF): RemoteViews {
             val scale = fit(size, WakeHeight)
             val canvas = WidgetCanvas(context, scale * context.resources.displayMetrics.density)
-            val timePaint = canvas.paint(bold = true, size = timeSize(canvas, times), shadow = !you)
+            val timePaint = canvas.paint(bold = false, size = timeSize(canvas, times), shadow = !you)
             val slots = layoutSlots(canvas, bedtimes.map { CycloAppIconPaths.bedtime(it.cycles) }, flips.map { it.texts.values.toList() }, timePaint)
             val views = RemoteViews(context.packageName, if (you) R.layout.widget_wake_time_you else R.layout.widget_wake_time)
             sizeCard(views, scale, WakeHeight)
@@ -526,7 +527,7 @@ object BedtimeWidgets {
         with(canvas) {
             card(Width, WakeHeight)
             // wake-time-text: o sol e a hora de acordar (Medium 15, com a sombra do Feed).
-            icon(CycloAppIconPaths.Sunny, Inset, 16f, WidgetCanvas.Grey)
+            icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.Grey)
             text(
                 wakeText ?: context.getString(R.string.widget_no_bedtime),
                 Inset + IconToText,
@@ -538,9 +539,9 @@ object BedtimeWidgets {
             // separator (244:148): 2, pontas redondas, #A3A2A7 a 15 % (sobre o #101011 sólido).
             drawLine(
                 Inset,
-                48f,
+                49f,
                 Width - Inset,
-                48f,
+                49f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = 0x26A3A2A7
                     strokeWidth = 2f
@@ -573,7 +574,7 @@ object BedtimeWidgets {
                 )
             })
             views.setImageViewBitmap(R.id.widget_you_primary, mask(Width, WakeHeight) {
-                icon(CycloAppIconPaths.Sunny, Inset, 16f, WidgetCanvas.White, shadow = false)
+                icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.White, shadow = false)
                 if (wakeText == null) return@mask
                 slots.forEach { slot ->
                     icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White, shadow = false)
@@ -583,9 +584,9 @@ object BedtimeWidgets {
                 if (wakeText == null) return@mask
                 drawLine(
                     Inset,
-                    48f,
+                    49f,
                     Width - Inset,
-                    48f,
+                    49f,
                     Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = WidgetCanvas.White
                         strokeWidth = 2f
@@ -623,7 +624,7 @@ object BedtimeWidgets {
             R.string.widget_preview_bed_4,
             R.string.widget_preview_bed_5,
         ).map(context::getString)
-        val timePaint = canvas.paint(bold = true, size = timeSize(canvas, times), shadow = true)
+        val timePaint = canvas.paint(bold = false, size = timeSize(canvas, times), shadow = true)
         // Os ícones do Feed pela mesma ordem (6 ciclos primeiro).
         val slots = layoutSlots(canvas, (6 downTo 1).map { CycloAppIconPaths.bedtime(it) }, times.map { listOf(it) }, timePaint)
         val wake = canvas.bitmap(Width, WakeHeight) {
@@ -643,7 +644,7 @@ object BedtimeWidgets {
     private fun timeSize(canvas: WidgetCanvas, times: List<String>): Float {
         var size = WidgetCanvas.TextSize
         while (size > 9f) {
-            val paint = canvas.paint(bold = true, size = size)
+            val paint = canvas.paint(bold = false, size = size)
             val fits = listOf(times.take(2), times.drop(2)).all { row ->
                 row.sumOf { maxOf(15f, canvas.width(it, paint)).toDouble() } + ItemGap * (row.size - 1).coerceAtLeast(0) <= Width - Inset * 2
             }
@@ -655,7 +656,7 @@ object BedtimeWidgets {
 
     /**
      * Põe as horas como no Feed (BedtimeRow): duas na primeira fila e quatro na segunda, centradas,
-     * a 15 umas das outras, cada uma da largura do texto (pelo menos a do ícone). Num ViewFlipper a
+     * a 24 umas das outras, cada uma da largura do texto (pelo menos a do ícone). Num ViewFlipper a
      * meio de uma troca conta o texto mais largo dos dois.
      */
     private fun layoutSlots(canvas: WidgetCanvas, icons: List<String>, texts: List<List<String>>, paint: android.text.TextPaint): List<Slot> {
