@@ -1,19 +1,12 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
+import com.gaebriu.cyclo.ui.main.MainEdgeFades
+import com.gaebriu.cyclo.ui.components.CycloProgressBar
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.draw.drawWithContent
 import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.draw.drawWithCache
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -21,7 +14,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +51,6 @@ import com.gaebriu.cyclo.ui.keyboard.rememberIsKeyboardOpen
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -80,7 +71,6 @@ import com.gaebriu.cyclo.reminder.BedtimeReminder
 import com.gaebriu.cyclo.reminder.LogSleepReminder
 import com.gaebriu.cyclo.reminder.HydrationReminder
 import com.gaebriu.cyclo.ui.effects.LocalCoverDrag
-import com.gaebriu.cyclo.ui.components.CycloPrimaryButton
 import com.gaebriu.cyclo.ui.components.IconMotion
 import com.gaebriu.cyclo.ui.components.IconMotionStyle
 import com.gaebriu.cyclo.ui.components.MaxRoutineNameLength
@@ -92,9 +82,7 @@ import com.gaebriu.cyclo.ui.effects.VisualEffects
 import com.gaebriu.cyclo.ui.effects.backdropSource
 import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.graphics.Brush
 
 
 import com.gaebriu.cyclo.ui.effects.stackedPage
@@ -116,7 +104,7 @@ import kotlin.math.abs
 /** Para que serve o fluxo: o tutorial (Introduction 0 a 7) ou criar/editar uma rotina (2 a 5). */
 enum class IntroductionMode { Tutorial, Editor }
 
-/** Passos do tutorial com anel de progresso (Introduction 1 a 7). */
+/** O último passo do tutorial (Introduction 7). */
 private const val TutorialStepCount = 7
 
 /** Introduction 6 (Beta 2.3): os lembretes, só no tutorial. Passar dele guarda a rotina. */
@@ -153,43 +141,33 @@ private fun guideDelays(step: Int): List<Long> = when (step) {
 }
 
 /**
- * Fluxo dos ecrãs de introdução, usado de duas formas ([mode]). Beta-3.2: sem Next, por gestos.
+ * Fluxo dos ecrãs de introdução, usado de duas formas ([mode]).
  *
  * **Navegação (tutorial e editor).** As páginas estão EMPILHADAS ([stackedPage]), numa só posição
- * contínua ([position]): arrastar para cima faz a seguinte subir por cima da atual, que recua (zoom
- * out, véu e desfoque, como os ecrãs que sobem por cima do Feed); para baixo, o inverso. O dedo
+ * contínua ([position]): arrastar para cima faz a seguinte subir por cima da atual, que recua. O dedo
  * leva a página e, ao largar, a mola dos ecrãs ([CycloMotion.ScreenRiseSpring]) acaba o caminho a
- * partir da velocidade do dedo ([introSwipeDecision]: um lançamento ou passar de meia página); um
- * gesto incompleto volta. Nunca ficam duas páginas a meio. Uma página por gesto; agarrar a meio
- * continua de onde está. Para lá das pontas, resistência ([rubberBand]). Quem tem o gesto (scroll,
- * rodas, menus) está em [IntroSwipe]. TODAS as mudanças de passo passam por [navigate] (gesto,
- * toque no indicador, TalkBack, voltar do sistema, X): o nome por omissão e a gravação ficam lá.
+ * partir da velocidade do dedo ([introSwipeDecision]); um gesto incompleto volta. Uma página por
+ * gesto; agarrar a meio continua de onde está. Para lá das pontas, resistência ([rubberBand]). Quem
+ * tem o gesto (scroll, rodas, menus) está em [IntroSwipe]. TODAS as mudanças de passo passam por
+ * [navigate] (gesto, botões, TalkBack, voltar do sistema): o nome por omissão e a gravação ficam lá.
+ *
+ * **O que é fixo** (redesign 3.4): a barra de progresso em cima e os botões redondos em baixo
+ * ([IntroButtons]), por cima das páginas e das faixas das bordas.
  *
  * **Tutorial** (Introduction 0 a 7):
- * - O Introduction 0 tem o "swipe up to get started"; deslizar faz subir o grupo do Introduction 1
- *   em diante ([enter]), com o X e o anel de progresso, por cima do 0, que recua.
- * - O X volta SEMPRE ao Introduction 0 (o grupo desce) e guarda a página onde estava ([resumeStep]):
- *   deslizar de novo no 0 sobe direto para ela. Voltar do sistema anda uma página para trás (no 1,
- *   desce para o 0).
- * - Do 1 ao 6, o "swipe up to continue" em baixo: some ao começar a mudar e acende ao assentar.
- * - Cyclo 3.2.5: o Introduction 6 tem o done-b (6092:50), o mesmo "Done" do editor. Só ele passa
- *   para o 7 (subir no 6 só dá a resistência, e não há a demonstração do gesto): guarda a rotina, o
- *   tutorial e os lembretes numa só escrita ([onSave]) enquanto o 7 sobe; se falhar, o 7 volta a
- *   descer (o erro aparece com "Try again").
- * - No Introduction 7 ("You're all set!"), o X sai com um fade, o anel chega aos 100 % e só então
- *   sai; os gestos ficam bloqueados; no fim das animações chama [onFinished].
+ * - O 0 tem o "swipe up to get started"; deslizar faz subir o grupo do 1 em diante ([enter]).
+ * - O 1 tem o "swipe up to continue" e nenhum botão: volta-se ao 0 a deslizar para baixo ou com o
+ *   voltar do sistema. Do 2 ao 5 há back-b e next-b; no 6, back-b e done-b.
+ * - Passar do 6 (o "Done" ou o gesto) guarda a rotina, o tutorial e os lembretes numa só escrita
+ *   ([onSave]) enquanto o 7 sobe; se falhar, o 7 volta a descer (o erro aparece com "Try again").
+ * - No 7 ("You're all set!") não há barra nem botões, os gestos ficam bloqueados e no fim das
+ *   animações chama [onFinished].
  *
  * **Editor** (criar ou editar uma rotina, Introduction 2 a 5):
- * - O X fecha o editor em qualquer passo ([onClose]); o gesto para baixo volta um passo. No primeiro
- *   (a hora de acordar, Cyclo 3.1), não há passo antes: o gesto para baixo leva o editor inteiro a
- *   descer com o dedo e fecha-o, de volta a onde foi aberto (o Feed ou as rotinas guardadas), como o
- *   grupo do Introduction 1 desce para o 0 no tutorial ([LocalCoverDrag]).
- * - No passo 5, o botão roxo "Done" guarda a rotina (subir não faz nada).
- *
- * O "Done" (done-b, Cyclo 3.2.5: 315 x 48 a 39 dp dos lados, assente na barra de navegação) é parte
- * da página dele (doneStep: 5 no editor, 6 no tutorial) e desenha-se DENTRO dela: sobe, recua (por
- * baixo do 7 que sobe) e desce com ela, a seguir o dedo. Só a entrada é dele: começa quando a página
- * aterra (e, no tutorial, quando o grupo acabou de subir), a continuar a subida (Cyclo 3.2.4).
+ * - No primeiro passo, o back-b é um close-b ([onClose]) e o gesto para baixo leva o editor inteiro
+ *   a descer com o dedo ([LocalCoverDrag]).
+ * - Só o done-b guarda, nunca o gesto. Está no último passo e, a editar uma rotina guardada, em
+ *   qualquer passo com mudanças por guardar. Guarda e fecha; se falhar, o editor fica aberto.
  *
  * Em ambos:
  * - Com um menu aberto (repetição), voltar fecha o menu e as páginas não se mexem.
@@ -203,7 +181,7 @@ private fun guideDelays(step: Int): List<Long> = when (step) {
  *        chama onSaved quando a escrita correu bem, ou onFailed se falhou.
  * @param onFinished tutorial: fim do Introduction 7. Editor: a rotina foi guardada.
  * @param notifications a autorização de notificações (tutorial: os interruptores do Introduction 6).
- * @param onClose editor: o X.
+ * @param onClose editor: o close-b.
  */
 @Composable
 fun IntroductionFlow(
@@ -232,13 +210,10 @@ fun IntroductionFlow(
     // A página com o "Done" (done-b): a última do editor, o Introduction 6 no tutorial.
     val doneStep = if (isEditor) editorLastStep else NotificationsStep
     var step by rememberSaveable { mutableIntStateOf(if (isEditor) EditorFirstStep else 0) }
-    // Tutorial: a página a que o Introduction 0 volta a subir (o X guarda aqui onde estava).
-    var resumeStep by rememberSaveable { mutableIntStateOf(1) }
 
     // Beta 3.1: os ícones com holofote entram só ao AVANÇAR (pela direção do passo, não por a página
     // aparecer): voltar atrás, o gesto de voltar e recriar a atividade não repetem nada. No editor,
-    // abrir conta como avançar para o primeiro passo (o sol entra com o editor a subir). Voltar do
-    // Introduction 0 para a página guardada conta como avançar.
+    // abrir conta como avançar para o primeiro passo (o sol entra com o editor a subir).
     var previousStep by rememberSaveable { mutableIntStateOf(if (isEditor) EditorFirstStep - 1 else step) }
     val iconMotions = remember {
         mapOf(
@@ -301,6 +276,8 @@ fun IntroductionFlow(
     val bedtimeShown = bedtimeWanted && notifications?.isAllowed(BedtimeReminder.ChannelId) == true
     val logSleepShown = logSleepWanted && notifications?.isAllowed(LogSleepReminder.ChannelId) == true
     val hydrationShown = hydrationWanted && notifications?.isAllowed(HydrationReminder.ChannelId) == true
+    // Sempre os atuais: o gesto (lembrado uma vez) também guarda, e ficava com os da primeira composição.
+    val reminders by rememberUpdatedState(OnboardingReminders(bedtime = bedtimeShown, logSleep = logSleepShown, hydration = hydrationShown))
 
     /**
      * Um interruptor do Introduction 6. Desligar é logo. Ligar: já autorizado, liga; sem
@@ -327,10 +304,10 @@ fun IntroductionFlow(
         savedRoutineName = routineNameToSave(typed, savedRoutineName, defaultRoutineName, MaxRoutineNameLength)
     }
 
-    // save-routine-b (Cyclo 3.2.6): ao editar uma rotina já guardada, guarda as mudanças sem ir ao
-    // último passo e (3.2.8) fecha o editor. Compara a rotina que uma gravação escreveria AGORA com
-    // a que o editor abriu ([savedDraft]), não os toques: voltar a pôr o valor de antes esconde-o.
-    // Um estado derivado: só recompõe quando muda de lado.
+    // A editar uma rotina já guardada, o done-b aparece em qualquer passo com mudanças por guardar.
+    // Compara a rotina que uma gravação escreveria AGORA com a que o editor abriu ([savedDraft]), não
+    // os toques: voltar a pôr o valor de antes esconde-o. Um estado derivado: só recompõe quando
+    // muda de lado.
     val savedDraft = remember { initial }
     val unsaved by remember(defaultRoutineName) {
         derivedStateOf {
@@ -345,7 +322,7 @@ fun IntroductionFlow(
     // de página, a mola parava ~10 px antes e saltava no fim).
     val enter = remember { Animatable(if (step >= 1) 1f else 0f, visibilityThreshold = PageThreshold) }
     val position = remember {
-        Animatable((if (step == 0) resumeStep else step).coerceAtLeast(firstPage).toFloat(), visibilityThreshold = PageThreshold)
+        Animatable(step.coerceAtLeast(firstPage).toFloat(), visibilityThreshold = PageThreshold)
     }
     // Com o dedo, as páginas leem estes valores (como o swipe do Feed); ao largar passam para as molas.
     var dragging by remember { mutableStateOf(false) }
@@ -357,13 +334,10 @@ fun IntroductionFlow(
     val shownPosition: () -> Float = { if (dragging) dragPosition.floatValue else position.value }
     val shownEnter: () -> Float = { if (dragging) dragEnter.floatValue else enter.value }
 
-    // O anel (0 a 1) sai da posição das páginas: anda com elas, segue o dedo e o voltar do sistema.
-    fun progressAt(p: Float): Float = if (isEditor) {
-        (p - EditorFirstStep + 1f) / (editorLastStep - EditorFirstStep + 1).toFloat()
-    } else {
-        p / TutorialStepCount.toFloat()
-    }
-    val progress: () -> Float = { progressAt(shownPosition()) }
+    // A barra de progresso sai da posição das páginas: anda com elas, segue o dedo e o voltar do
+    // sistema. A primeira página já conta (1 de N) e a última com "Done" enche-a.
+    val firstCounted = firstPage - 1
+    val progress: () -> Float = { ((shownPosition() - firstCounted) / (doneStep - firstCounted)).coerceIn(0f, 1f) }
     val pageSpring = if (effects.animationsEnabled) CycloMotion.ScreenRiseSpring else CycloMotion.FadeSpring
 
     // A velocidade com que o gesto largou cada valor (páginas/s; 0 = nenhuma): a mola parte dela.
@@ -395,7 +369,7 @@ fun IntroductionFlow(
         scope.launch { position.animateTo(TutorialStepCount.toFloat(), pageSpring, initialVelocity = velocity) }
         onSave(
             RoutineDraft(savedRoutineName, wakeHour, wakeMinute, repeat.option, repeat.daysMask),
-            OnboardingReminders(bedtime = bedtimeShown, logSleep = logSleepShown, hydration = hydrationShown),
+            reminders,
             {
                 saving = false
                 step = TutorialStepCount
@@ -407,37 +381,16 @@ fun IntroductionFlow(
         )
     }
 
-    /** Editor: o "Done" do passo 5. */
+    /**
+     * Editor: o done-b. O editor fecha logo que a rotina fica guardada (também se só correr bem no
+     * "Try again"); se falhar, fica aberto com as mudanças.
+     */
     fun saveEditor() {
         if (saving) return
-        // Nome apagado no Introduction 5: volta ao que estava guardado.
-        commitRoutineName(savedRoutineName)
+        commitRoutineName(routineName)
         saving = true
         onSave(
             RoutineDraft(savedRoutineName, wakeHour, wakeMinute, repeat.option, repeat.daysMask),
-            null,
-            {
-                saving = false
-                // A rotina ficou guardada: a confirmação do Android, com o editor a descer.
-                CycloHaptics.confirm(view)
-                onFinished()
-            },
-            { saving = false },
-        )
-    }
-
-    /**
-     * save-routine-b: a mesma gravação do "Done" ([onSave]) e, como ele (Cyclo 3.2.8), o editor
-     * fecha logo que a rotina fica guardada (também se só correr bem no "Try again"). Se falhar,
-     * o editor fica aberto com as mudanças.
-     */
-    fun saveChanges() {
-        if (saving) return
-        commitRoutineName(routineName)
-        val draft = RoutineDraft(savedRoutineName, wakeHour, wakeMinute, repeat.option, repeat.daysMask)
-        saving = true
-        onSave(
-            draft,
             null,
             {
                 // saving fica ligado: o botão não volta a gravar enquanto o editor desce com ele.
@@ -448,14 +401,12 @@ fun IntroductionFlow(
         )
     }
 
-    // A página onde as páginas assentam (no Introduction 0, a guardada, escondida por baixo).
-    val restStep: () -> Int = { (if (!isEditor && step == 0) resumeStep else step).coerceAtLeast(firstPage) }
+    // A página onde as páginas assentam (no Introduction 0, a 1, escondida por baixo).
+    val restStep: () -> Int = { step.coerceAtLeast(firstPage) }
 
     val canForward: () -> Boolean = {
         if (isEditor) step < editorLastStep else step < TutorialStepCount
     }
-    // O dedo (e o "Next" do TalkBack) não passa da página do "Done": quem avança é o botão.
-    val swipeForward: () -> Boolean = { canForward() && step != doneStep }
     val canBack: () -> Boolean = {
         if (isEditor) step > EditorFirstStep else step in 1 until TutorialStepCount
     }
@@ -472,10 +423,10 @@ fun IntroductionFlow(
         if (direction > 0) {
             if (!canForward()) return
             when {
-                // Introduction 0: sobe para a página guardada.
+                // Introduction 0: sobe o grupo.
                 !isEditor && step == 0 -> {
                     releaseVelocity[1] = velocity
-                    step = resumeStep.coerceIn(1, NotificationsStep)
+                    step = 1
                     return
                 }
                 !isEditor && step == NotificationsStep -> {
@@ -492,24 +443,12 @@ fun IntroductionFlow(
             if (!canBack()) return
             if (!isEditor && step == 1) {
                 releaseVelocity[1] = velocity
-                resumeStep = 1
                 step = 0
                 return
             }
             releaseVelocity[0] = velocity
             step -= 1
         }
-    }
-
-    /** O X: no tutorial volta ao Introduction 0 e guarda a página; no editor fecha. */
-    fun close() {
-        if (isEditor) {
-            onClose()
-            return
-        }
-        if (saving || step == 0 || step == TutorialStepCount) return
-        resumeStep = step
-        step = 0
     }
 
     // A guia do gesto (beta-3.2). Qualquer toque ou letra conta como interação: o indicador pára de
@@ -600,12 +539,12 @@ fun IntroductionFlow(
                 val lo: Float
                 val hi: Float
                 if (enterMode) {
-                    // No 0, o valor é o grupo a subir: de 0 (escondido) a 1 (a página guardada).
+                    // No 0, o valor é o grupo a subir: de 0 (escondido) a 1 (assente).
                     lo = 0f
                     hi = 1f
                 } else {
                     lo = (if (canBack()) from - 1 else from).toFloat()
-                    hi = (if (swipeForward()) from + 1 else from).toFloat()
+                    hi = (if (canForward()) from + 1 else from).toFloat()
                 }
                 val base = if (enterMode) raw - dragPosition.floatValue + 1f else raw
                 // Editor no primeiro passo, a puxar para baixo: em vez da resistência, desce o editor.
@@ -635,7 +574,7 @@ fun IntroductionFlow(
                     dragPosition.floatValue = shown
                 }
                 val offset = if (enterMode) shown else shown - from
-                val past = abs(offset) > 0.5f && offset in -1f..1f && (if (offset > 0f) swipeForward() || enterMode else canBack())
+                val past = abs(offset) > 0.5f && offset in -1f..1f && (if (offset > 0f) canForward() || enterMode else canBack())
                 if (past != dragBeyond[0]) {
                     dragBeyond[0] = past
                     CycloHaptics.thresholdCrossed(view, past)
@@ -664,7 +603,7 @@ fun IntroductionFlow(
                     dragPosition.floatValue - from
                 }
                 var direction = introSwipeDecision(offset, pagesPerSecond)
-                if (direction > 0 && !(swipeForward() || enterMode)) direction = 0
+                if (direction > 0 && !(canForward() || enterMode)) direction = 0
                 if (direction < 0 && (enterMode || !canBack())) direction = 0
                 // Um lançamento curto não passou o limite: o tique de "vai mudar" chega aqui.
                 if (direction != 0 && !dragBeyond[0]) CycloHaptics.thresholdCrossed(view, true)
@@ -691,7 +630,7 @@ fun IntroductionFlow(
 
     // Gesto de voltar do Android: a página atual desce a seguir ao dedo (até [CycloMotion.PageBackReach])
     // e, ao largar, a mola acaba o caminho (ou volta atrás). No Introduction 1 do tutorial é o grupo
-    // que desce para o 0 (e a página fica guardada: 1).
+    // que desce para o 0.
     PredictiveBackHandler(enabled = canBack() && !saving && !repeat.isOverlayOpen) { backProgress ->
         val from = step
         val group = !isEditor && from == 1
@@ -730,58 +669,27 @@ fun IntroductionFlow(
     // Tudo pronto: a confirmação do Android quando o "You're all set!" assenta (uma vez).
     LaunchedEffect(introduction7Settled) { if (introduction7Settled) CycloHaptics.confirm(view) }
 
-    // Introduction 7: o X sai com um fade à medida que a página entra; o anel chega aos 100 % e só
-    // depois sai.
+    // Os botões: do 1 para o 2 aparecem todos, no 7 saem (com a barra); ao chegar à última página, o
+    // next-b dá lugar ao done-b. Fase 1 do redesign: só opacidade e lugar, os morphs vêm depois.
     val toSeven: () -> Float = { if (isEditor) 0f else (shownPosition() - NotificationsStep).coerceIn(0f, 1f) }
-    val closeEnabled = isEditor || step < TutorialStepCount
-    val ringAlpha by animateFloatAsState(
-        targetValue = if (introduction7Settled) 0f else 1f,
-        animationSpec = CycloMotion.FadeSpring,
-        label = "ringAlpha",
+    val toDone: () -> Float = { (shownPosition() - (doneStep - 1)).coerceIn(0f, 1f) }
+    val saveIn by animateFloatAsState(
+        targetValue = if (isEditor && unsaved) 1f else 0f,
+        animationSpec = if (effects.animationsEnabled) CycloSprings.Reveal.float else CycloMotion.FadeSpring,
+        label = "saveIn",
     )
+    // Com a folha dos dias aberta por cima, os botões somem-se e voltam quando ela fecha.
+    val withSheet by animateFloatAsState(if (repeat.isSheetOpen) 0f else 1f, CycloMotion.FadeSpring, label = "buttonsWithSheet")
+    val buttonsAlpha: () -> Float = {
+        val fromFirst = if (isEditor) 1f else smoothStep(shownPosition() - 1f, HintFadeReach, 1f)
+        fromFirst * (1f - toSeven()) * withSheet
+    }
+    val buttonsEnabled = !saving && !repeat.isOverlayOpen && (isEditor || step in EditorFirstStep..NotificationsStep)
 
-    // O "Done" (Cyclo 3.2.4, no tutorial desde a 3.2.5) é parte da página [doneStep]: move-se com
-    // ela (o dedo, a mola, o voltar do sistema, o recuo por baixo do 7), sem fade próprio; só a
-    // ENTRADA é dele: começa quando a página aterra (no tutorial, também com o grupo já em cima) e
-    // continua a subida dela. doneIn nunca volta a 0 a animar: volta a 0 quando a página sai de vista
-    // (com o 7 a voltar a descer depois de uma gravação falhada, o 6 nunca saiu: não entra outra vez).
-    val doneIn = remember { Animatable(if (step == doneStep) 1f else 0f) }
-    LaunchedEffect(effects.animationsEnabled) {
-        snapshotFlow {
-            step == doneStep && !dragging && abs(position.value - doneStep) < CycloMotion.DoneLandReach &&
-                (isEditor || abs(enter.value - 1f) < CycloMotion.DoneLandReach)
-        }.collectLatest { landed ->
-            // Com o dedo outra vez na página, a entrada pára onde está (a página manda).
-            if (landed) doneIn.animateTo(1f, if (effects.animationsEnabled) CycloMotion.DoneRevealSpring else CycloMotion.FadeSpring)
-        }
-    }
-    LaunchedEffect(Unit) {
-        snapshotFlow { doneStep in shownPages }.collect { if (!it) doneIn.snapTo(0f) }
-    }
-    val doneShown by remember { derivedStateOf { doneIn.value > 0f } }
-
-    // save-routine-b: à vista com mudanças por guardar, fora do último passo (lá está o "Done").
-    // Entra como o "Done" ([CycloMotion.DoneRevealSpring], opaco cedo), com um zoom in em vez da
-    // subida; sai com o inverso (fade e zoom out), numa mola mais rápida. A saída começa logo que a
-    // página se mexe para o último passo (como o close-b dos prompts: sai ao primeiro movimento) e
-    // corre na mola dela, seja qual for a velocidade do dedo: acaba antes de a página aterrar, e o
-    // "Done" só entra depois disso. Nunca se veem os dois. Estados derivados: só recompõe ao mudar.
-    val towardDone by remember { derivedStateOf { shownPosition() > editorLastStep - 1f + SaveLeaveReach } }
-    val saveWanted by remember { derivedStateOf { unsaved && step != editorLastStep && !towardDone } }
-    val saveIn = remember { Animatable(if (saveWanted) 1f else 0f) }
-    LaunchedEffect(saveWanted, effects.animationsEnabled) {
-        val spec = when {
-            !effects.animationsEnabled -> CycloMotion.FadeSpring
-            saveWanted -> CycloMotion.DoneRevealSpring
-            else -> CycloSprings.ContentOut.float
-        }
-        saveIn.animateTo(if (saveWanted) 1f else 0f, spec)
-    }
-    val saveShown: () -> Float = { saveIn.value }
-    // O indicador: só na primeira página (Introduction 1; no editor, a hora de acordar, beta-3.2.1).
+    // O indicador: só no Introduction 1 (no editor há sempre botões).
     // Apaga-se assim que a página começa a mudar e acende quando assenta.
     val hintAlpha: () -> Float = {
-        if (restStep() != firstPage) {
+        if (isEditor || restStep() != firstPage) {
             0f
         } else {
             // Sem a demonstração: o indicador fica à vista enquanto a página espreita.
@@ -796,8 +704,8 @@ fun IntroductionFlow(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
     val contentTop = introContentTop()
-    // O conteúdo das páginas acaba acima do indicador / do "Done" (66 dp e 15 dp de folga).
-    val contentBottom = bottomInset + CycloDimens.ButtonHeight + CycloDimens.Spacing
+    // O conteúdo das páginas acaba 15 dp acima dos botões.
+    val contentBottom = bottomInset + CycloDimens.RoundButtonSize + CycloDimens.Spacing
 
     // Em ecrãs de taxa adaptável, mexer só a translação de camadas vota 60 Hz: enquanto as páginas
     // se mexem pede-se a taxa alta (como o `cover` do CycloApp); paradas, nada.
@@ -857,246 +765,171 @@ fun IntroductionFlow(
                     // TalkBack: sem gestos, as páginas mudam pelas ações do contentor e pelo indicador.
                     .semantics {
                         customActions = buildList {
-                            if (swipeForward()) add(CustomAccessibilityAction(nextLabel) { navigate(1); true })
+                            if (canForward()) add(CustomAccessibilityAction(nextLabel) { navigate(1); true })
                             if (canBack()) add(CustomAccessibilityAction(backLabel) { navigate(-1); true })
                         }
                     },
             ) {
-                // O que fica por baixo dos menus da repetição (action-menu-when-to-show e
-                // action-menu-big-choose-days), que o desfocam: as páginas, o X com o anel roxo, o
-                // indicador e o "Done" roxo (a cor deles passa desfocada, como no Figma). Os menus
-                // ficam fora desta Box: não podem usar uma camada que os contenha. Tutorial e editor
-                // são este mesmo código: o desfoque é igual.
+                // Duas camadas de fundo: as páginas (desfocadas pelas faixas e pelos botões de vidro) e o
+                // que é fixo por cima delas. Os menus da repetição desfocam as duas. Nenhuma superfície
+                // usa a camada que a contém.
                 val pagesBackdrop = rememberBackdropLayer()
-                // Cyclo 3.2.9: o "Done" fica por cima da faixa de baixo (como no Figma), numa camada
-                // própria. A página dele guarda-lhe o lugar no fim do scroll ([doneHeight]) e diz onde
-                // esse lugar está ([doneY], px na página, já com o scroll e o esticão); a camada põe-no
-                // lá, com o movimento da página.
-                val doneY = remember { mutableFloatStateOf(Float.NaN) }
-                var doneHeight by remember { mutableIntStateOf(0) }
-                val doneNear by remember { derivedStateOf { abs(shownPosition() - doneStep) < 1f } }
-                val doneHeightDp = with(LocalDensity.current) { doneHeight.toDp() }
+                val chromeBackdrop = rememberBackdropLayer()
                 Box(modifier = Modifier.fillMaxSize().backdropSource(pagesBackdrop)) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        val page: @Composable (Int, @Composable () -> Unit) -> Unit = { index, content ->
-                            if (index in shownPages) {
-                                IntroPage(
-                                    index = index,
-                                    position = shownPosition,
-                                    lift = { if (step == index) peek.value else 0f },
-                                    hasNext = index < lastStep,
-                                    effects = effects,
-                                    active = step == index,
-                                    top = contentTop,
-                                    bottom = contentBottom,
-                                    bottomInset = bottomInset,
-                                    // O Introduction 7 é só o texto ao centro, sem scroll.
-                                    scrolls = index != 7,
-                                    content = content,
-                                    // O lugar do "Done", no fim do scroll da página dele.
-                                    doneHeight = if (index == doneStep) doneHeightDp else null,
-                                    onDoneY = { doneY.floatValue = it },
-                                )
-                            }
-                        }
-                        if (!isEditor) {
-                            page(1) { Introduction1Page(enter = { shownEnter() }, iconMotion = iconMotions[1]) }
-                        }
-                        page(2) {
-                            Introduction2Page(
-                                iconMotion = iconMotions[2],
-                                wakeHour = wakeHour,
-                                wakeMinute = wakeMinute,
-                                hintVisible = !timeChanged,
-                                onHourChange = {
-                                    if (it != wakeHour) {
-                                        wakeHour = it
-                                        timeChanged = true
-                                    }
-                                },
-                                onMinuteChange = {
-                                    if (it != wakeMinute) {
-                                        wakeMinute = it
-                                        timeChanged = true
-                                    }
-                                },
-                            )
-                        }
-                        page(3) {
-                            Introduction3Page(
-                                iconMotion = iconMotions[3],
-                                name = routineName,
-                                onNameChange = {
-                                    // A primeira letra escrita dá um toque à etiqueta.
-                                    if (routineName.isEmpty() && it.isNotEmpty()) nudgeIcon(3)
-                                    interacted()
-                                    routineName = it
-                                },
-                            )
-                        }
-                        page(4) {
-                            Introduction4Page(
-                                iconMotion = iconMotions[4],
-                                name = savedRoutineName,
-                                // O que se muda aqui passa também para a caixa do Introduction 3.
-                                onNameChange = {
-                                    savedRoutineName = it
-                                    routineName = it
-                                },
-                                repeat = repeat,
-                            )
-                        }
-                        if (editorLastStep >= 5) page(5) {
-                            Introduction5Page(
-                                iconMotion = iconMotions[5],
-                                name = savedRoutineName.ifBlank { defaultRoutineName },
-                                wakeHour = wakeHour,
-                                wakeMinute = wakeMinute,
-                                repeat = repeat,
-
-                                onAddWidget = onAddWidget,
-                            )
-                        }
-                        if (!isEditor) {
-                            page(6) {
-                                Introduction6Page(
-                                    iconMotion = iconMotions[6],
-                                    bedtimeOn = bedtimeShown,
-                                    onToggleBedtime = {
-                                        toggleReminder(BedtimeReminder.ChannelId, bedtimeShown) { bedtimeWanted = it }
-                                    },
-                                    logSleepOn = logSleepShown,
-                                    onToggleLogSleep = {
-                                        toggleReminder(LogSleepReminder.ChannelId, logSleepShown) { logSleepWanted = it }
-                                    },
-                                    hydrationOn = hydrationShown,
-                                    onToggleHydration = {
-                                        toggleReminder(HydrationReminder.ChannelId, hydrationShown) { hydrationWanted = it }
-                                    },
-                                    asks = notifications?.isPermissionGranted() != true,
-                                )
-                            }
-                            page(7) {
-                                Introduction7Page(
-                                    active = introduction7Settled,
-                                    onFinished = onFinished,
-                                )
-                            }
-                        }
-                    }
-
-                    // FIXO (Cyclo 3.2.9): as faixas das Introduction 1–7 (156 dp em cima, 63 dp em baixo,
-                    // na cor do fundo, de 0 a 100 %), por cima das páginas e debaixo do X e do anel.
-                    // Não andam com as páginas nem com o scroll. Só o gradiente: por baixo há quase sempre só o fundo liso, e as
-                    // faixas com desfoque levavam cada frame da passagem de ~20 ms para ~46 ms (emulador).
-                    IntroEdgeBands()
-
-                    // O "Done", por cima da faixa de baixo, onde a página dele lhe guarda o lugar. Só
-                    // existe com essa página à vista (por cima das páginas, apanha os toques).
-                    if (doneNear) {
-                        val doneHasNext = doneStep < lastStep
-                        val pageHeight = remember { floatArrayOf(0f) }
-                        // Onde está, em px desde o topo do ecrã: o lugar na página, mais o movimento
-                        // dela (sobe a entrar; a recuar fica, e a seguinte tapa-o de baixo para cima).
-                        val doneTop = {
-                            val local = shownPosition() - doneStep
-                            val h = pageHeight[0]
-                            var t = doneY.floatValue - (if (step == doneStep) peek.value else 0f) * h
-                            if (effects.animationsEnabled && (local <= 0f || !doneHasNext)) t -= local * h
-                            t
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .onSizeChanged { pageHeight[0] = it.height.toFloat() }
-                                .then(if (step == doneStep) Modifier else Modifier.clearAndSetSemantics { }),
-                        ) {
-                            DoneButton(
-                                enabled = step == doneStep && !saving && doneShown,
-                                onClick = { if (isEditor) saveEditor() else navigate(1) },
-                                reveal = { doneIn.value },
-                                sheetOpen = repeat.isSheetOpen,
+                    val page: @Composable (Int, @Composable () -> Unit) -> Unit = { index, content ->
+                        if (index in shownPages) {
+                            IntroPage(
+                                index = index,
+                                position = shownPosition,
+                                lift = { if (step == index) peek.value else 0f },
+                                hasNext = index < lastStep,
                                 effects = effects,
-                                modifier = Modifier
-                                    .onSizeChanged { doneHeight = it.height }
-                                    .graphicsLayer {
-                                        if (doneY.floatValue.isNaN()) {
-                                            alpha = 0f
-                                            return@graphicsLayer
-                                        }
-                                        translationY = doneTop()
-                                        val local = shownPosition() - doneStep
-                                        alpha = when {
-                                            effects.animationsEnabled -> 1f
-                                            local <= 0f -> 1f + local
-                                            doneHasNext -> 1f - local
-                                            else -> 1f
-                                        }
-                                    }
-                                    .drawWithContent {
-                                        val local = shownPosition() - doneStep
-                                        if (effects.animationsEnabled && doneHasNext && local > 0f) {
-                                            // A aresta de cima da página que entra, no sítio do Done.
-                                            clipRect(bottom = pageHeight[0] * (1f - local) - doneTop()) { this@drawWithContent.drawContent() }
-                                        } else {
-                                            drawContent()
-                                        }
-                                    },
+                                active = step == index,
+                                top = contentTop,
+                                bottom = contentBottom,
+                                // O Introduction 7 é só o texto ao centro, sem scroll.
+                                scrolls = index != 7,
+                                content = content,
                             )
                         }
                     }
-
-                    // FIXO: o X e o anel de progresso.
-                    IntroTopBar(
-                        progress = progress,
-                        progressDescription = stringResource(
-                            R.string.introduction_progress,
-                            if (isEditor) step - EditorFirstStep + 1 else step.coerceAtLeast(1),
-                            if (isEditor) editorLastStep - EditorFirstStep + 1 else TutorialStepCount,
-                        ),
-                        onClose = ::close,
-                        closeAlpha = { 1f - toSeven() },
-                        closeEnabled = closeEnabled,
-                        ringAlpha = { ringAlpha },
-                        modifier = Modifier
-                            .padding(horizontal = CycloDimens.ScreenMargin)
-                            .zIndex(1f),
-                    )
-
-                    // FIXO: o save-routine-b, à direita do X (só a editar uma rotina guardada).
-                    if (isEditor && initial != null) {
-                        SaveRoutineButton(
-                            shown = saveShown,
-                            enabled = saveWanted && !saving,
-                            onClick = ::saveChanges,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .zIndex(1f),
+                    if (!isEditor) {
+                        page(1) { Introduction1Page(enter = { shownEnter() }, iconMotion = iconMotions[1]) }
+                    }
+                    page(2) {
+                        Introduction2Page(
+                            iconMotion = iconMotions[2],
+                            wakeHour = wakeHour,
+                            wakeMinute = wakeMinute,
+                            hintVisible = !timeChanged,
+                            onHourChange = {
+                                if (it != wakeHour) {
+                                    wakeHour = it
+                                    timeChanged = true
+                                }
+                            },
+                            onMinuteChange = {
+                                if (it != wakeMinute) {
+                                    wakeMinute = it
+                                    timeChanged = true
+                                }
+                            },
                         )
                     }
-
-                    // FIXO: o indicador (no editor, só na primeira página).
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .zIndex(1f),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        // Só a página do passo já tem a ação "Next" do TalkBack: o indicador fica só a ler-se.
-                        SwipeHint(
-                            text = stringResource(R.string.introduction_swipe_continue),
-                            alpha = hintAlpha,
-                            idle = { guideIdle },
-                            modifier = Modifier
-                                .padding(bottom = bottomInset + HintBottomGap)
-                                .then(if (restStep() != firstPage) Modifier.clearAndSetSemantics { } else Modifier),
+                    page(3) {
+                        Introduction3Page(
+                            iconMotion = iconMotions[3],
+                            name = routineName,
+                            onNameChange = {
+                                // A primeira letra escrita dá um toque à etiqueta.
+                                if (routineName.isEmpty() && it.isNotEmpty()) nudgeIcon(3)
+                                interacted()
+                                routineName = it
+                            },
                         )
+                    }
+                    page(4) {
+                        Introduction4Page(
+                            iconMotion = iconMotions[4],
+                            name = savedRoutineName,
+                            // O que se muda aqui passa também para a caixa do Introduction 3.
+                            onNameChange = {
+                                savedRoutineName = it
+                                routineName = it
+                            },
+                            repeat = repeat,
+                        )
+                    }
+                    if (editorLastStep >= 5) page(5) {
+                        Introduction5Page(
+                            iconMotion = iconMotions[5],
+                            name = savedRoutineName.ifBlank { defaultRoutineName },
+                            wakeHour = wakeHour,
+                            wakeMinute = wakeMinute,
+                            repeat = repeat,
+
+                            onAddWidget = onAddWidget,
+                        )
+                    }
+                    if (!isEditor) {
+                        page(6) {
+                            Introduction6Page(
+                                iconMotion = iconMotions[6],
+                                bedtimeOn = bedtimeShown,
+                                onToggleBedtime = {
+                                    toggleReminder(BedtimeReminder.ChannelId, bedtimeShown) { bedtimeWanted = it }
+                                },
+                                logSleepOn = logSleepShown,
+                                onToggleLogSleep = {
+                                    toggleReminder(LogSleepReminder.ChannelId, logSleepShown) { logSleepWanted = it }
+                                },
+                                hydrationOn = hydrationShown,
+                                onToggleHydration = {
+                                    toggleReminder(HydrationReminder.ChannelId, hydrationShown) { hydrationWanted = it }
+                                },
+                                asks = notifications?.isPermissionGranted() != true,
+                            )
+                        }
+                        page(7) {
+                            Introduction7Page(
+                                active = introduction7Settled,
+                                onFinished = onFinished,
+                            )
+                        }
                     }
                 }
 
-                // Menus por cima de tudo (as páginas com o "Done", o X e o indicador).
+                CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pagesBackdrop)) {
+                    Box(modifier = Modifier.fillMaxSize().backdropSource(chromeBackdrop)) {
+                        // As faixas das bordas: 63 dp em cima; em baixo 94 no Introduction 1 e 120 com botões.
+                        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                        MainEdgeFades(
+                            topExtra = (statusTop - 24.dp).coerceAtLeast(0.dp),
+                            bottomHeight = (if (!isEditor && step <= 1) IntroHintBand else IntroButtonsBand) + bottomInset - CycloDimens.MinBottomInset,
+                        )
+                        CycloProgressBar(
+                            progress = progress,
+                            description = stringResource(
+                                R.string.introduction_progress,
+                                (restStep() - firstCounted).coerceAtMost(doneStep - firstCounted),
+                                doneStep - firstCounted,
+                            ),
+                            modifier = Modifier
+                                .padding(top = introHeaderTop())
+                                .padding(horizontal = CycloDimens.ScreenMargin)
+                                .graphicsLayer { alpha = 1f - toSeven() },
+                        )
+                        IntroButtons(
+                            next = { 1f - toDone() },
+                            done = { maxOf(toDone(), saveIn) },
+                            alpha = buttonsAlpha,
+                            closes = isEditor && step == EditorFirstStep,
+                            nextEnabled = buttonsEnabled && step < doneStep,
+                            doneEnabled = buttonsEnabled && (step == doneStep || (isEditor && unsaved)),
+                            backEnabled = buttonsEnabled,
+                            onBack = { if (isEditor && step == EditorFirstStep) onClose() else navigate(-1) },
+                            onNext = { navigate(1) },
+                            onDone = { if (isEditor) saveEditor() else navigate(1) },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
+                        )
+                        // Só a página do passo já tem a ação "Next" do TalkBack: o indicador fica só a ler-se.
+                        if (!isEditor) {
+                            SwipeHint(
+                                text = stringResource(R.string.introduction_swipe_continue),
+                                alpha = hintAlpha,
+                                idle = { guideIdle },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = bottomInset + HintBottomGap)
+                                    .then(if (restStep() != firstPage) Modifier.clearAndSetSemantics { } else Modifier),
+                            )
+                        }
+                    }
+                }
+
+                // Menus por cima de tudo (as páginas, a barra e os botões).
                 Box(Modifier.fillMaxSize().zIndex(2f)) {
-                    CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pagesBackdrop)) {
+                    CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pagesBackdrop, chromeBackdrop)) {
                         RepeatOverlays(selection = repeat, bottomMargin = bottomInset)
                     }
                 }
@@ -1105,49 +938,9 @@ fun IntroductionFlow(
     }
 }
 
-/** O save-routine-b começa a sair quando a página anda isto (de página) para o último passo. */
-private const val SaveLeaveReach = 0.02f
-
-/** A entrada do "Done": a fração de [CycloMotion.DoneRevealSpring] em que já está opaco. */
-private const val DoneOpaqueAt = 0.6f
-
-/** done-b (Cyclo 3.2.9, 8041:149): 345 dp num ecrã de 393 (24 dp de cada lado), como no Introduction 6. */
-private val DoneMargin = CycloDimens.ScreenMargin
-
-
-/**
- * O done-b (Cyclo 3.2.5, Introduction 6 6092:50; também o "Done" do editor): o botão roxo, assente
- * na barra de navegação. [reveal] (0 a 1) é a entrada dele: sobe [CycloMotion.DoneRise] e fica opaco
- * cedo (quem se lê é a subida, não um fade); sem animações, só o fade.
- */
-@Composable
-private fun DoneButton(
-    enabled: Boolean,
-    onClick: () -> Unit,
-    reveal: () -> Float,
-    effects: VisualEffects,
-    sheetOpen: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    // Cyclo 3.2.9: com a folha dos dias aberta por cima, o "Done" some-se (como o que está por baixo
-    // da caixa do nome com o teclado) e volta quando ela fecha.
-    val shown by animateFloatAsState(if (sheetOpen) 0f else 1f, CycloMotion.FadeSpring, label = "doneWithSheet")
-    CycloPrimaryButton(
-        text = stringResource(R.string.editor_done),
-        enabled = enabled,
-        onClick = onClick,
-        modifier = modifier
-            .padding(horizontal = DoneMargin)
-            .graphicsLayer {
-                val p = reveal()
-                alpha = (if (effects.animationsEnabled) smoothStep(p, 0f, DoneOpaqueAt) else p) * shown
-                if (effects.animationsEnabled) translationY = (1f - p) * CycloMotion.DoneRise.toPx()
-            },
-    )
-}
-
-/** Do indicador à barra de navegação: 24 dp do texto (18 dp) num alvo de 48 dp, centrado. */
-private val HintBottomGap = CycloDimens.ScreenMargin - (CycloDimens.TouchTarget - 18.dp) / 2
+/** A faixa de baixo com o indicador (Introduction 0 e 1) e com os botões (as outras). */
+internal val IntroHintBand = 94.dp
+private val IntroButtonsBand = 120.dp
 
 /**
  * O Introduction 0 por baixo do grupo: enquanto o grupo sobe, recua com zoom out, desfoque e um
@@ -1205,12 +998,9 @@ private fun IntroductionZero(
 }
 
 /**
- * Uma página do fluxo, empilhada ([stackedPage]) e opaca (tapa a que recua). Cyclo 3.2.9: a página
- * inteira tem um só scroll, do ecrã todo (passa por baixo das faixas fixas): o conteúdo começa
- * abaixo do X e do anel ([top]) e, sem "Done", acaba acima do indicador ([bottom]); com
- * [doneHeight], guarda o lugar do "Done" no fim do mesmo scroll (encostado ao fundo quando o
- * conteúdo é curto) e diz onde ele está ([onDoneY], px na página): o botão em si fica numa camada
- * por cima da faixa de baixo. Só a do passo atual chega ao TalkBack.
+ * Uma página do fluxo, empilhada ([stackedPage]) e opaca (tapa a que recua), com um só scroll do
+ * ecrã todo (passa por baixo das faixas fixas): o conteúdo começa abaixo da barra de progresso
+ * ([top]) e acaba acima dos botões ([bottom]). Só a do passo atual chega ao TalkBack.
  */
 @Composable
 private fun IntroPage(
@@ -1222,20 +1012,10 @@ private fun IntroPage(
     active: Boolean,
     top: Dp,
     bottom: Dp,
-    bottomInset: Dp,
     scrolls: Boolean,
     content: @Composable () -> Unit,
-    doneHeight: Dp? = null,
-    onDoneY: (Float) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
-    // A página e o lugar do "Done" (para dizer onde ele está, sem a transformação da página).
-    val spots = remember { arrayOfNulls<LayoutCoordinates>(2) }
-    val report = {
-        val page = spots[0]
-        val slot = spots[1]
-        if (page != null && slot != null && page.isAttached && slot.isAttached) onDoneY(page.localPositionOf(slot, Offset.Zero).y)
-    }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -1250,7 +1030,6 @@ private fun IntroPage(
         } else Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (doneHeight != null) Modifier.onGloballyPositioned { spots[0] = it; report() } else Modifier)
                 .cycloVerticalScroll(rememberScrollState())
                 // Tocar fora das caixas fecha o teclado.
                 .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
@@ -1258,46 +1037,10 @@ private fun IntroPage(
                 // A altura da própria página (a da janela dava uns píxeis de scroll a mais, e uma página
                 // que cabia ganhava um scroll "falso" que roubava o gesto às páginas).
                 .heightIn(min = maxHeight)
-                .padding(top = top, bottom = if (doneHeight != null) bottomInset else bottom),
+                .padding(top = top, bottom = bottom),
         ) {
             content()
-            if (doneHeight != null) {
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.height(CycloDimens.Spacing))
-                Spacer(Modifier.fillMaxWidth().height(doneHeight).onGloballyPositioned { spots[1] = it; report() })
-            }
         }
     }
 }
-
-private val IntroTopBand = 156.dp
-private val IntroBottomBand = 63.dp
-
-/** As faixas das Introduction (só o gradiente na cor do fundo, 0 na borda de dentro e 100 % na do ecrã). */
-@Composable
-private fun BoxScope.IntroEdgeBands() {
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topHeight = IntroTopBand + (statusTop - 24.dp).coerceAtLeast(0.dp)
-    Box(
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .height(topHeight)
-            .drawWithCache {
-                val brush = Brush.verticalGradient(listOf(CycloColors.Background, CycloColors.Background.copy(alpha = 0f)))
-                onDrawBehind { drawRect(brush) }
-            },
-    )
-    Box(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(IntroBottomBand)
-            .drawWithCache {
-                val brush = Brush.verticalGradient(listOf(CycloColors.Background.copy(alpha = 0f), CycloColors.Background))
-                onDrawBehind { drawRect(brush) }
-            },
-    )
-}
-
 

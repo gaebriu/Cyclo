@@ -3,9 +3,7 @@
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -13,7 +11,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
@@ -23,7 +20,6 @@ import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.backdropSampler
 import com.gaebriu.cyclo.ui.effects.cycloLightSheen
 import com.gaebriu.cyclo.ui.effects.drawBackdrop
-import com.gaebriu.cyclo.ui.effects.drawBlurredPath
 import com.gaebriu.cyclo.ui.effects.drawInnerShadow
 import com.gaebriu.cyclo.ui.effects.rememberBackdropSampler
 import com.gaebriu.cyclo.ui.theme.CycloColors
@@ -40,13 +36,12 @@ import com.gaebriu.cyclo.ui.theme.FigmaBlur
 internal fun roundRectPath(width: Float, height: Float, radius: Float) = smoothRoundRectPath(width, height, radius)
 
 /**
- * Barra de navegação e mini-menu (navigation-bar, mini-menu-group): #101011 em Luminosity sobre o
- * desfoque de fundo [figmaBlur] (39 na barra, 63 no mini-menu) e sombra 0, 4, desfoque 39 (preto a
- * 24 %). Beta-3.2 (Figma): sem borda; em vez da sombra interior 0, -6, desfoque 15, duas finas em
- * Luminosity, #A3A2A7 a 15 % deslocadas 1 e -1 com desfoque 2 (um fio de luz em cima e em baixo).
+ * Barra de navegação e botões redondos de 72 dp (navigation-bar, close-b, back-b): #101011 em
+ * Luminosity sobre o desfoque de fundo 39, sombra 0, 4, desfoque 39 (preto a 24 %) e o fio de luz
+ * em cima e em baixo.
  */
 @Composable
-fun Modifier.cycloGlassPill(cornerRadius: Dp, figmaBlur: Float = FigmaBlur.NavigationBar): Modifier {
+fun Modifier.cycloGlassPill(cornerRadius: Dp): Modifier {
     val effects = LocalVisualEffects.current
     val backdrop = LocalBackdrop.current
     val sampler = rememberBackdropSampler()
@@ -62,7 +57,7 @@ fun Modifier.cycloGlassPill(cornerRadius: Dp, figmaBlur: Float = FigmaBlur.Navig
 
             // Sombra exterior, só fora da forma.
             dropShadow.drawDropShadow(this, shape, 39.dp.toPx(), Color.Black.copy(alpha = 0.24f), Offset(0f, 4.dp.toPx()))
-            if (effects.textures) drawBackdrop(sampler, backdrop, shape, figmaBlur)
+            if (effects.textures) drawBackdrop(sampler, backdrop, shape, FigmaBlur.NavigationBar)
             drawGlassFill(shape, blend)
             // A pílula (raio ≥ meia altura) desenha os fios em fatias quando muda de largura (o
             // mini-menu no deslize das páginas; ver ShadowCache).
@@ -73,7 +68,7 @@ fun Modifier.cycloGlassPill(cornerRadius: Dp, figmaBlur: Float = FigmaBlur.Navig
 
 /**
  * O fio de luz do vidro (Cyclo 3.2.5): sombras interiores #A3A2A7 a 9 %, 0,2 e 0,-2, desfoque 2
- * (antes 15 %, 0,±1). Barra de navegação, mini-menu, close-b e back-b.
+ * (antes 15 %, 0,±1). Barra de navegação, close-b e back-b.
  */
 internal fun drawGlassRim(scope: DrawScope, shape: Path, top: ShadowCache, bottom: ShadowCache, blend: BlendMode, pill: Boolean = false) = with(scope) {
     top.drawInnerShadow(this, shape, 2.dp.toPx(), GlassRimColor, Offset(0f, 2.dp.toPx()), blend, pill)
@@ -84,12 +79,12 @@ internal fun drawGlassRim(scope: DrawScope, shape: Path, top: ShadowCache, botto
 internal val GlassRimColor = CycloColors.TextSecondary.copy(alpha = 0.09f)
 
 /**
- * O fundo de vidro (Cyclo 3.2.5): #101011 em [blend] (Luminosity) e, por cima, uma segunda camada
- * #101011 a 39 % em Normal. Todas as superfícies #101011 do Figma passaram a ter as duas.
+ * O fundo de vidro: #101011 em [blend] (Luminosity). Com [veil], uma segunda camada #101011 a 39 %
+ * em Normal por cima: no redesign 3.4 só as linhas das definições e o menu dos cartões do Feed a têm.
  */
-fun DrawScope.drawGlassFill(shape: Path, blend: BlendMode) {
+fun DrawScope.drawGlassFill(shape: Path, blend: BlendMode, veil: Boolean = false) {
     drawPath(shape, CycloColors.GlassFill, blendMode = blend)
-    drawPath(shape, GlassFillTop)
+    if (veil) drawPath(shape, GlassFillTop)
 }
 
 /** A camada de cima do vidro: #101011 a 39 %. */
@@ -102,6 +97,7 @@ val GlassFillTop = CycloColors.GlassFill.copy(alpha = 0.39f)
  * @param shadowColor cor da sombra exterior (0, 4, desfoque [shadowBlur]); null = sem sombra.
  * @param rimTop / [rimBottom] beta-3.2 (wake-time-container, Cyclo 3): sombras interiores 0,2 e 0,-2,
  *        desfoque 2, com estas cores (as do céu, a 15 %); null = sem elas.
+ * @param veil a segunda camada #101011 a 39 % (ver [drawGlassFill]).
  */
 @Composable
 fun Modifier.cycloCard(
@@ -110,6 +106,7 @@ fun Modifier.cycloCard(
     cornerRadius: Dp = 15.dp,
     rimTop: Color? = null,
     rimBottom: Color? = null,
+    veil: Boolean = false,
 ): Modifier {
     val effects = LocalVisualEffects.current
     val backdrop = LocalBackdrop.current
@@ -128,7 +125,7 @@ fun Modifier.cycloCard(
                 shadow.drawDropShadow(this, shape, shadowBlur.toPx(), shadowColor, Offset(0f, 4.dp.toPx()))
             }
             if (effects.textures) drawBackdrop(sampler, backdrop, shape)
-            drawGlassFill(shape, blend)
+            drawGlassFill(shape, blend, veil)
             if (rimTop != null) innerTop.drawInnerShadow(this, shape, 2.dp.toPx(), rimTop, Offset(0f, 2.dp.toPx()))
             if (rimBottom != null) innerBottom.drawInnerShadow(this, shape, 2.dp.toPx(), rimBottom, Offset(0f, -2.dp.toPx()))
         }

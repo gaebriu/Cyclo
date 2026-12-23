@@ -1,13 +1,12 @@
 ﻿package com.gaebriu.cyclo.ui.settings
 
+import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.main.PromptCard
 import com.gaebriu.cyclo.ui.main.PromptChrome
-import com.gaebriu.cyclo.ui.theme.CycloType
 
 /** O que o new-update-group mostra (vem de [com.gaebriu.cyclo.update.CycloUpdates]). */
 class UpdateUi(
@@ -36,6 +35,7 @@ internal fun UpdateGroup(
     modifier: Modifier = Modifier,
 ) {
     PromptCard(
+        icon = CycloAppIconPaths.BedtimePrompt,
         title = stringResource(R.string.update_title),
         text = stringResource(R.string.update_subtitle),
         buttonText = stringResource(if (update.hasApk) R.string.update_download else R.string.update_view_release),
@@ -43,9 +43,6 @@ internal fun UpdateGroup(
         closeDescription = stringResource(R.string.update_dismiss),
         onClose = onDismiss,
         chrome = chrome,
-        textStyle = CycloType.SectionLabel,
-        textToButton = 24.dp,
-        minHeight = 147.dp,
         textIsLive = true,
         modifier = modifier,
     )

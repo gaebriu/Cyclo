@@ -53,8 +53,10 @@ import kotlin.math.sign
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-val PickerWidth: Dp = 79.dp
-val PickerHeight: Dp = 47.dp
+/** As caixas do Figma: 78 dp a das horas, 80 as dos minutos e do AM/PM. */
+val HourPickerWidth: Dp = 78.dp
+val PickerWidth: Dp = 80.dp
+val PickerHeight: Dp = 48.dp
 
 /** Intervalo mínimo entre dois hápticos, para uma deslizada rápida não virar uma vibração contínua. */
 private const val MinTickIntervalMs = 35L

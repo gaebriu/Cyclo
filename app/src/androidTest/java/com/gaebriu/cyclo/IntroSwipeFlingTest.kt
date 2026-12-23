@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaebriu.cyclo.ui.screens.IntroductionFlow
 import com.gaebriu.cyclo.ui.screens.IntroductionMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,20 +34,22 @@ class IntroSwipeFlingTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private fun title(id: Int) = context.getString(id)
 
-    private fun setEditor() {
+    private fun setFlow(mode: IntroductionMode, onSaved: () -> Unit = {}) {
         // O relógio à mão: o indicador oscila para sempre e nunca deixaria o Compose ficar parado.
         rule.mainClock.autoAdvance = false
         rule.setContent {
             Box(Modifier.fillMaxSize().testTag("flow")) {
                 IntroductionFlow(
-                    onSave = { _, _, onSaved, _ -> onSaved() },
+                    onSave = { _, _, saved, _ -> onSaved(); saved() },
                     onFinished = {},
-                    mode = IntroductionMode.Editor,
+                    mode = mode,
                 )
             }
         }
         rule.mainClock.advanceTimeBy(1_500)
     }
+
+    private fun setEditor() = setFlow(IntroductionMode.Editor)
 
     private fun shows(id: Int): Boolean =
         rule.onAllNodesWithText(title(id)).fetchSemanticsNodes().isNotEmpty()
@@ -66,6 +69,18 @@ class IntroSwipeFlingTest {
         assertTrue(shows(R.string.introduction_2_title))
         flick(fromY = 0.93f)
         assertTrue("Introduction 3 depois do lançamento no indicador", shows(R.string.introduction_3_title))
+    }
+
+    /** No tutorial, a última página com "Done" também passa com o gesto, e guarda uma só vez. */
+    @Test
+    fun flicksCrossTheWholeTutorialAndSave() {
+        var saves = 0
+        setFlow(IntroductionMode.Tutorial) { saves++ }
+        repeat(6) { flick(fromY = 0.88f) }
+        assertTrue("Introduction 6", shows(R.string.introduction_6_title))
+        assertEquals(0, saves)
+        flick(fromY = 0.88f)
+        assertEquals(1, saves)
     }
 
     @Test

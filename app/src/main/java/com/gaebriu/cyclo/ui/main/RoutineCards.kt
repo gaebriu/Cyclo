@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.ui.draw.drawBehind
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,12 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -46,7 +45,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -64,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -95,9 +92,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalTime
 
-// Medidas do Figma (routine 1, 2, 3 das Saved routines e os cartões das Archived routines, 3.2.9).
-private val CardHeight = 178.dp
-/** routine widget - preview (Introduction 5, 3.2.9): 345 x 171 dp, raio 15 (24 até à 3.2.9). */
+// Medidas do Figma (redesign 3.4): 186 dp nas rotinas guardadas, 184 nas arquivadas e 171 na
+// pré-visualização do widget (Introduction 5).
+private val CardHeight = 186.dp
+private val ArchivedCardHeight = 184.dp
 private val PreviewHeight = 171.dp
 internal val RoutineCardPadding = 15.dp
 internal val ActionButtonSize = 39.dp
@@ -106,22 +104,24 @@ internal val ActionButtonSize = 39.dp
 internal val ActionButtonGap = 15.dp
 private val SeparatorGap = 14.dp
 
-/** Das linhas da informação aos botões: os botões ficam a 124 dp do topo, a informação acaba a 111. */
-private val InfoToButtons = 13.dp
+/** Das linhas da informação aos botões (2 dp menos nas arquivadas; nada na pré-visualização). */
+private val InfoToButtons = 15.dp
 
 /** Dias da semana desligados: #FCFCFE a 24 % (Cyclo 3.2.10, 8010:86; antes #A3A2A7 a 39 %). */
 private val DayOff = CycloColors.TextPrimary.copy(alpha = 0.24f)
 
-/** "fx upper-shadow" das rotinas desligadas: #101011 a 63 % em Luminosity, por cima do texto. */
+/** "fx upper-shadow" das rotinas desligadas: #101011 a 63 %, por cima do texto. */
 private val DeactivatedVeil = CycloColors.GlassFill.copy(alpha = 0.63f)
 
 /**
- * Cartão de uma rotina (Cyclo 3.2.9, 345 x 178 dp, raio 15): o nome em cima (com o more-b à direita,
- * quando há [onMore]), um separador a 48 dp, o sol e a hora, o calendário e a repetição, e os
+ * Cartão de uma rotina (345 dp de largura, raio 15): o nome em cima (com o more-b à direita, quando
+ * há [onMore]), um separador a 49 dp, o sol e a hora, as setas e a repetição, e os
  * botões ([buttons]) encostados em baixo à direita.
  *
  * Desligada, o véu (63 %) tapa a informação e o separador; o nome, o more-b e os botões ficam por
  * cima dele (Figma: só o "content" fica por baixo do fx upper-shadow).
+ *
+ * @param archived o cartão das rotinas arquivadas (184 dp, com a sombra 0, 4, desfoque 24).
  */
 @Composable
 internal fun RoutineCard(
@@ -130,6 +130,7 @@ internal fun RoutineCard(
     onMore: (() -> Unit)? = null,
     onMoreBounds: (Rect) -> Unit = {},
     preview: Boolean = false,
+    archived: Boolean = false,
     buttons: @Composable RowScope.(active: () -> Float) -> Unit,
 ) {
     val effects = LocalVisualEffects.current
@@ -148,27 +149,23 @@ internal fun RoutineCard(
             .fillMaxWidth()
             .then(
                 if (preview) Modifier.drawWithCache {
-                    // Pré-visualização do widget (Figma 13:132): #101011 liso e contorno tracejado de
-                    // 2 dp por dentro, #A3A2A7 a 15 %, traços de 6 dp; raio 15 (Cyclo 3.2.10, 8010:169; antes 24).
+                    // Pré-visualização do widget (Figma 8131:206): #101011 e um contorno tracejado (6 de traço, 6 de espaço) de 2 dp por dentro, #A3A2A7 a 15 %.
                     val stroke = 2.dp.toPx()
                     val fill = smoothRoundRectPath(size.width, size.height, 15.dp.toPx())
                     val inset = stroke / 2f
                     val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 15.dp.toPx() - inset)
                     edge.translate(Offset(inset, inset))
-                    val dash = 6.dp.toPx()
-                    val style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
                     onDrawBehind {
                         drawPath(fill, CycloColors.GlassFill)
-                        drawPath(edge, CycloColors.TextSecondary.copy(alpha = 0.15f), style = style)
+                        drawPath(edge, CycloColors.TextSecondary.copy(alpha = 0.15f), style = Stroke(stroke, pathEffect = dash))
                     }
                 }
-
-                // A sombra dos cartões (0, 4, desfoque 39, preto a 24 %) só nas rotinas ligadas.
-                else Modifier.cycloCard(shadowColor = if (active > 0f) Color.Black.copy(alpha = 0.24f * active) else null),
+                else Modifier.cycloCard(shadowColor = if (archived) CycloColors.GlassFill.copy(alpha = 0.24f) else null, shadowBlur = 24.dp),
             ),
         content = {
             // 0: o nome e o more-b (por cima do véu).
-            Row(modifier = Modifier.heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.heightIn(min = 19.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
                     text = routine.name,
                     style = CycloType.CardTitle,
@@ -183,7 +180,7 @@ internal fun RoutineCard(
                 )
                 if (onMore != null) {
                     Spacer(Modifier.width(9.dp))
-                    // O ícone fica no sítio do Figma (315, 16); a zona de toque sai para fora dele.
+                    // O ícone fica no sítio do Figma (315, 17); a zona de toque sai para fora dele.
                     Box(modifier = Modifier.size(15.dp)) {
                         MoreButton(
                             description = stringResource(R.string.routine_more, routine.name),
@@ -199,11 +196,9 @@ internal fun RoutineCard(
                 Spacer(Modifier.height(SeparatorGap))
                 Separator()
                 Spacer(Modifier.height(SeparatorGap))
-                // O sol e o calendário a #A3A2A7 (Cyclo 3.2.10, 76:504); na pré-visualização do Introduction 5 continuam #FCFCFE (8008:87).
-                val iconTint = if (preview) CycloColors.TextPrimary else CycloColors.TextSecondary
-                InfoRow(CycloAppIconPaths.Sunny, iconTint) { BasicText(text = time, style = CycloType.CardValue) }
-                Spacer(Modifier.height(12.dp))
-                InfoRow(CycloAppIconPaths.CalendarToday, iconTint) {
+                InfoRow(CycloAppIconPaths.Sunny) { BasicText(text = time, style = CycloType.CardValue) }
+                Spacer(Modifier.height(15.dp))
+                InfoRow(CycloAppIconPaths.Autorenew) {
                     BasicText(
                         text = repeatText.first,
                         style = CycloType.CardValue,
@@ -221,7 +216,6 @@ internal fun RoutineCard(
                     smoothRoundRectPath(size.width, size.height, 15.dp.toPx()),
                     color = DeactivatedVeil,
                     alpha = off,
-                    blendMode = effects.luminosity,
                 )
             }
             // 3: os botões.
@@ -236,11 +230,8 @@ internal fun RoutineCard(
         val row = measurables[3].measure(inner)
         // Com letra grande, o cartão cresce em vez de cortar o texto.
         val height = maxOf(
-            (if (preview) PreviewHeight else CardHeight).roundToPx(),
-
-            // Na pré-visualização do widget os botões ficam a 6 dp dos dias (Figma: dias a 93, botões a 117).
-            pad + header.height + info.height + (if (preview) 6.dp else InfoToButtons).roundToPx() + row.height + pad,
-
+            (if (preview) PreviewHeight else if (archived) ArchivedCardHeight else CardHeight).roundToPx(),
+            pad + header.height + info.height + (if (preview) 0.dp else if (archived) InfoToButtons - 2.dp else InfoToButtons).roundToPx() + row.height + pad,
         ).coerceIn(constraints.minHeight, constraints.maxHeight)
         val veil = measurables[2].measure(Constraints.fixed(width, height))
         // A ordem de colocação é a ordem do desenho: informação, véu, nome, botões.
@@ -254,9 +245,9 @@ internal fun RoutineCard(
 }
 
 @Composable
-private fun InfoRow(iconPath: String, tint: Color, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 18.dp)) {
-        CycloIcon(path = iconPath, size = 15.dp, tint = tint)
+private fun InfoRow(iconPath: String, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 19.dp)) {
+        CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextSecondary)
         Spacer(Modifier.width(6.dp))
         content()
     }
@@ -264,7 +255,7 @@ private fun InfoRow(iconPath: String, tint: Color, content: @Composable () -> Un
 
 /**
  * Linha da repetição: "Only once", ou os dias "S M T W T F S" com os da rotina a branco e os outros
- * a #A3A2A7 a 39 %.
+ * a #FCFCFE a 24 %.
  */
 @Composable
 private fun repeatSummary(routine: Routine): Pair<AnnotatedString, String> {
@@ -288,50 +279,30 @@ private fun repeatSummary(routine: Routine): Pair<AnnotatedString, String> {
 }
 
 /**
- * Botão redondo de 39 dp (delete-, edit-routine-b): #A3A2A7 a 15 % em Luminosity e borda de 2 dp em
- * gradiente #313233 (24 %, 9 %, 24 %). Com [accent] (restore-archived-routine-b, 3.2.9), #4A3C99
- * liso sem borda, com o ícone "add" de 15 dp ao centro. A zona de toque tem 48 dp (sobra para fora
- * do círculo).
+ * Botão redondo de 39 dp (delete-, edit-routine-b): #A3A2A7 a 24 % em Luminosity, com o ícone de 15.
+ * Com [accent] (restore-archived-routine-b), #4A3C99. A zona de toque tem 48 dp (sobra para fora do
+ * círculo).
  */
 @Composable
 internal fun RoundActionButton(iconPath: String, description: String, onClick: () -> Unit, accent: Boolean = false) {
     val effects = LocalVisualEffects.current
     ActionButtonFrame(description = description, onClick = onClick, role = Role.Button) {
-        Canvas(modifier = Modifier.size(ActionButtonSize)) {
-            val radius = size.width / 2f
-            if (accent) {
-                drawCircle(CycloColors.Accent, radius)
-                return@Canvas
-            }
-            val blend = effects.luminosity
-            val circle = Path().apply { addOval(Rect(Offset(radius, radius), radius)) }
-            drawPath(circle, CycloColors.TextSecondary.copy(alpha = 0.15f), blendMode = blend)
-            val edge = CycloColors.GlassBorder
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    0f to edge.copy(alpha = 0.24f),
-                    0.5f to edge.copy(alpha = 0.09f),
-                    1f to edge.copy(alpha = 0.24f),
-                ),
-                radius = radius - 1.dp.toPx(),
-                style = Stroke(2.dp.toPx()),
-                blendMode = blend,
-            )
-        }
-        if (accent) {
-            Box(modifier = Modifier.size(ActionButtonSize), contentAlignment = Alignment.Center) {
-                CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
-            }
-        } else {
-            CycloIcon(path = iconPath, size = ActionButtonSize, tint = CycloColors.TextPrimary)
+        Box(
+            modifier = Modifier.size(ActionButtonSize).drawBehind {
+                if (accent) drawCircle(CycloColors.Accent)
+                else drawCircle(CycloColors.TextSecondary.copy(alpha = 0.24f), blendMode = effects.luminosity)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
         }
     }
 }
 
 
 /**
- * activate/deactivate-routine-b: ligado, círculo #4A3C99 liso com o visto branco; desligado,
- * #A3A2A7 a 24 % com a borda de 2 dp #A3A2A7 a 9 % e o visto a 24 %. Muda com uma mola.
+ * return/pause-routine-b: ligada, círculo #4A3C99 com a pausa; desligada, #A3A2A7 a 24 % com o
+ * contorno de 2 dp #A3A2A7 a 9 % e o "play". Muda com uma mola.
  */
 @Composable
 internal fun ActiveToggleButton(active: () -> Float, isActive: Boolean, description: String, onClick: () -> Unit) {
@@ -364,12 +335,10 @@ internal fun ActiveToggleButton(active: () -> Float, isActive: Boolean, descript
                 )
             }
         }
-        CycloIcon(
-            path = CycloAppIconPaths.RoutineActive,
-            size = ActionButtonSize,
-            tint = CycloColors.TextPrimary,
-            alpha = { lerp(0.24f, 1f, active()) },
-        )
+        Box(modifier = Modifier.size(ActionButtonSize), contentAlignment = Alignment.Center) {
+            CycloIcon(path = CycloAppIconPaths.Play, size = 15.dp, tint = CycloColors.TextPrimary, alpha = { 1f - active().coerceIn(0f, 1f) })
+            CycloIcon(path = CycloAppIconPaths.Pause, size = 15.dp, tint = CycloColors.TextPrimary, alpha = { active().coerceIn(0f, 1f) })
+        }
     }
 }
 
@@ -412,7 +381,7 @@ internal fun Density.buttonCenter(size: IntSize, index: Int, count: Int): Offset
 
 /** O centro do more-b (315, 16 do Figma, a partir da direita do cartão). */
 internal fun Density.moreButtonCenter(size: IntSize): Offset =
-    Offset(size.width - (RoutineCardPadding + 7.5.dp).toPx(), (RoutineCardPadding + 9.dp).toPx())
+    Offset(size.width - (RoutineCardPadding + 7.5.dp).toPx(), (RoutineCardPadding + 9.5.dp).toPx())
 
 /** Apagar/arquivar: a fração da saída em que a lista começa a fechar o espaço do cartão (a meio). */
 private const val LeaveCollapseAt = 0.5f

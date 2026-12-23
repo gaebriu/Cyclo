@@ -1,7 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -30,7 +29,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.util.lerp
@@ -49,7 +47,8 @@ import kotlin.math.roundToInt
 /**
  * Menu que aparece ancorado a um campo: parte do canto de cima à esquerda do [anchor] com zoom
  * e fade (mola), e sai do mesmo modo. Tocar fora fecha-o ([onDismiss]). Se não couber por baixo,
- * sobe o suficiente para ficar [bottomMargin] acima do fundo do ecrã.
+ * sobe o suficiente para ficar [bottomMargin] acima do fundo do ecrã; ancorado a um botão ainda mais
+ * abaixo (o "+" da barra), cresce a partir do canto de baixo.
  *
  * Tem de estar num sítio que ocupe o ecrã todo. As coordenadas do [anchor] são as da janela; o
  * menu desconta onde o próprio host está (ex.: por baixo de uma barra de estado mais alta).
@@ -81,6 +80,8 @@ fun AnchoredMenuHost(
     }
     // Onde o host está na janela, para passar o [anchor] para as coordenadas dele.
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
+    // De que altura do menu ele cresce: 0 = o topo, 1 = o fundo (a âncora fica por baixo dele).
+    val pivotY = remember { mutableFloatStateOf(0f) }
     // Já saiu por completo: não existe.
     if (!visible && progress.value <= 0f && progressY.value <= 0f) return
 
@@ -107,7 +108,7 @@ fun AnchoredMenuHost(
                         // fade e o desfoque não.
                         val raw = progress.value
                         val p = raw.coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, 0f)
+                        transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, pivotY.floatValue)
                         alpha = p
                         if (effects.animationsEnabled) {
                             scaleX = lerp(CycloMotion.MenuStartScale, 1f, raw.coerceAtLeast(0f))
@@ -129,10 +130,9 @@ fun AnchoredMenuHost(
                 val rect = anchor().translate(-hostOrigin)
                 val lowest = constraints.maxHeight - bottomMargin.roundToPx() - placeable.height
                 val x = if (alignEnd) rect.right.roundToInt() - placeable.width else rect.left.roundToInt()
-                placeable.place(
-                    x = x.coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0)),
-                    y = rect.top.roundToInt().coerceAtMost(lowest).coerceAtLeast(0),
-                )
+                val y = rect.top.roundToInt().coerceAtMost(lowest).coerceAtLeast(0)
+                pivotY.floatValue = ((rect.top - y) / placeable.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                placeable.place(x = x.coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0)), y = y)
             }
         }
     }

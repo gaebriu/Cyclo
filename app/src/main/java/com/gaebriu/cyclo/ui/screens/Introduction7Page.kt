@@ -20,12 +20,11 @@ import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloType
 import kotlinx.coroutines.delay
 
-// Medida do Figma (Cyclo-2 9:232), a partir do topo da área das páginas (135 dp do topo do frame
-// de 852 dp): o texto começa a 265 dp (376 dp do topo do "content").
-private val TextTop = 265.dp
+// Medida do Figma (9:232): o texto a 404 dp do topo do frame, 287 abaixo do topo do conteúdo (117).
+private val TextTop = 287.dp
 
 /**
- * Introduction 7 (até à Beta 2.2, o 6): "You’re all set!" (o X já saiu; o anel sai ao chegar aos 100 %).
+ * Introduction 7 (até à Beta 2.2, o 6): "You’re all set!" (sem barra nem botões).
  *
  * Beta 2.1: a argola de fundo (fx circle-with-blur) saiu do design; fica só o texto.
  *
@@ -57,8 +56,7 @@ fun Introduction7Page(
     Box(modifier = modifier.fillMaxSize()) {
         LetterRevealText(
             state = reveal,
-            // Google Sans Medium 15, #A3A2A7, centrado (sem sombra, como no Figma).
-            style = CycloType.Body,
+            style = CycloType.Button,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = TextTop)

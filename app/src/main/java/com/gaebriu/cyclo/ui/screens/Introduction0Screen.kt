@@ -1,5 +1,7 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
+import java.time.LocalTime
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -32,6 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
+import com.gaebriu.cyclo.ui.effects.ProgressiveBlurEdge
+import com.gaebriu.cyclo.ui.main.greetingAt
 import com.gaebriu.cyclo.ui.components.LetterRevealState
 import com.gaebriu.cyclo.ui.components.LetterRevealText
 import com.gaebriu.cyclo.ui.components.rememberLetterReveal
@@ -61,8 +65,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 // Medidas do frame do Figma (393 x 852).
-private val GreetingTop = 229.dp
-private val TopShadeHeight = 130.dp
+private val GreetingTop = 242.dp
 
 // "fx gradient with blur" (Cyclo-2 23:8, Beta 2.0), grupo a 63 %:
 // - a luz: elipse de 432 x 267 dp com o topo no topo do ecrã (centro a 133,5 dp), gradiente vertical
@@ -88,11 +91,12 @@ private val GlowFadeFeather = 180.dp
 private typealias Progress = Animatable<Float, AnimationVector1D>
 
 /**
- * Introduction 0.
+ * Introduction 0: a saudação da altura do dia (a mesma do Feed) e o "swipe up to get started".
  *
+ * @param onRevealed a saudação acabou de aparecer.
  * @param onGetStarted tocar no "swipe up to get started" (Cyclo 3, beta-3.2: era o botão Get
  *        started; deslizar liga-se por fora, em [IntroductionFlow]).
- * @param showButtons false na abertura depois de uma atualização: só o "Hello!" e o brilho, sem o
+ * @param showButtons false na abertura depois de uma atualização: só a saudação e o brilho, sem o
  *                    indicador (a app passa sozinha para o Feed).
  * @param recede de 0 a 1: quanto este ecrã já recuou por baixo do Introduction 1. O brilho roxo
  *               desaparece com um fade de cima para baixo (e reaparece de baixo para cima ao
@@ -105,9 +109,11 @@ fun Introduction0Screen(
     recede: () -> Float = { 0f },
     showButtons: Boolean = true,
     hintIdle: () -> Boolean = { true },
+    onRevealed: () -> Unit = {},
 ) {
     val effects = LocalVisualEffects.current
-    val greeting = stringResource(R.string.introduction_0_greeting)
+    // A saudação da hora a que o ecrã abre: mudar de hora a meio não recomeça a entrada das letras.
+    val greeting = stringResource(rememberSaveable { greetingAt(LocalTime.now().hour) })
 
     val glow = remember { Animatable(0f) }
     // O relógio da cena (s desde que o ecrã abre): o brilho E as letras do "Hello!" leem-no ao
@@ -128,7 +134,10 @@ fun Introduction0Screen(
             }
             // O "Hello" dura HelloDurationMs: cada letra começa com um pequeno intervalo e
             // a última acaba exatamente ao fim desse tempo.
-            launch { reveal.play() }
+            launch {
+                reveal.play()
+                onRevealed()
+            }
             launch {
                 delay(CycloMotion.ButtonsDelayMs.toLong())
                 buttons.animateTo(1f, tween(CycloMotion.ButtonsDurationMs, easing = CycloMotion.Decelerate))
@@ -154,15 +163,13 @@ fun Introduction0Screen(
 
         TopGlow(glow = glow, clock = sceneClock, recede = recede, effects = effects)
 
-        // "fx top dark gradient": preto a 15 % em cima, transparente em baixo.
-        Box(
-            modifier = Modifier
-                .offset(y = (-1).dp)
-                .fillMaxWidth()
-                .height(TopShadeHeight)
-                .background(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Transparent)),
-                ),
+        // A faixa de baixo (8125:90): 94 dp, por trás do indicador.
+        ProgressiveBlurEdge(
+            top = false,
+            height = IntroHintBand,
+            figmaBlur = FigmaBlur.EdgeProgressive,
+            shade = CycloColors.Background,
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
 
         AnimatedGreeting(
@@ -409,8 +416,7 @@ private fun IntroHint(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // 24 dp do texto (18 dp) à barra, num alvo de toque de 48 dp centrado nele.
-            .padding(bottom = bottom + CycloDimens.ScreenMargin - (CycloDimens.TouchTarget - 18.dp) / 2)
+            .padding(bottom = bottom + HintBottomGap)
             .graphicsLayer {
                 // Sem animações: só fade, sem subir.
                 translationY = if (effects.animationsEnabled) (1f - buttons.value) * HintRise.toPx() else 0f

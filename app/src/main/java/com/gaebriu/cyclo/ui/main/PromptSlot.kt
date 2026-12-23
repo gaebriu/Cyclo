@@ -1,5 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
+import com.gaebriu.cyclo.ui.components.CycloIcon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -43,8 +47,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,7 +57,6 @@ import com.gaebriu.cyclo.ui.components.CycloPrimaryButton
 import com.gaebriu.cyclo.ui.components.cycloCard
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
-import com.gaebriu.cyclo.ui.icons.CycloIconPaths
 import com.gaebriu.cyclo.ui.screens.introSwipeDecision
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
@@ -71,21 +72,21 @@ import kotlin.math.sign
 
 // Medidas do Figma (Componentes (Prompts) 2006:449 e (Prompts 2) 6063:84).
 private val PromptPadding = 15.dp
-private val TitleToText = 9.dp
+private val TitleToText = 15.dp
 
 /** O título e o texto param antes do close-b (39 dp e 15 dp de folga). */
 private val TextEnd = 39.dp + 15.dp
 
 /**
  * card-indicator (sleep-evaluation-prompt (w/side swipe), 6062:69): dois pontos de 6 dp, 4 dp entre
- * eles, 15 dp acima da base do cartão; o do cartão à vista #A3A2A7, o outro a 15 %. O cartão cresce
- * [IndicatorSpace] (os 6 dp mais os 15 dp até ao botão): 156 + 21 = os 177 do Figma.
+ * eles, 15 dp acima da base do cartão; o do cartão à vista #FCFCFE, o outro a 24 %. O cartão cresce
+ * [IndicatorSpace] (os 6 dp mais os 15 dp até ao botão): 166 + 21 = os 187 do Figma.
  */
 private val IndicatorDot = 6.dp
 private val IndicatorGap = 4.dp
 private val IndicatorBottom = 15.dp
 private val IndicatorSpace = IndicatorDot + 15.dp
-private const val IndicatorOffAlpha = 0.15f
+private const val IndicatorOffAlpha = 0.24f
 
 /** Entre dois cartões do mesmo lugar, lado a lado (o vizinho fica fora do ecrã, para lá da margem). */
 private val CardGap = 24.dp
@@ -114,9 +115,6 @@ internal class PromptChrome(
 /** Um cartão sozinho, sem troca (fora de um [PromptSlot]). */
 private val StillChrome = PromptChrome(closeAlpha = { 1f }, closeEnabled = true, extraBottom = { 0f })
 
-/** O texto dos prompts (Google Sans Medium 15, #A3A2A7), alinhado à esquerda. */
-internal val PromptTextStyle: TextStyle = CycloType.Body.copy(textAlign = TextAlign.Start)
-
 /**
  * Um prompt (sleep-evaluation-prompt 2006:416, never-miss-bedtime 6062:70, keep-the-water-flowing
  * 6063:111, keep-your-progress-safe 6063:141, new-update-group 6031:80): 345 dp de largura, o vidro
@@ -128,6 +126,7 @@ internal val PromptTextStyle: TextStyle = CycloType.Body.copy(textAlign = TextAl
  */
 @Composable
 internal fun PromptCard(
+    icon: String,
     title: String,
     text: String,
     buttonText: String,
@@ -136,45 +135,38 @@ internal fun PromptCard(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     chrome: PromptChrome = StillChrome,
-    textStyle: TextStyle = PromptTextStyle,
-    textToButton: Dp = 15.dp,
-    minHeight: Dp = 156.dp,
     textIsLive: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight)
-            .cycloCard()
+            .cycloCard(shadowColor = CycloColors.GlassFill.copy(alpha = 0.24f), shadowBlur = 24.dp)
             .padding(PromptPadding),
     ) {
         Column {
-            BasicText(
-                text = title,
-                style = CycloType.CardTitle,
-                modifier = Modifier
-                    .padding(end = TextEnd)
-                    .semantics { heading() },
-            )
+            Row(modifier = Modifier.padding(end = TextEnd)) {
+                CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary, modifier = Modifier.padding(top = 2.dp), luminosity = false)
+                Spacer(Modifier.width(6.dp))
+                BasicText(text = title, style = CycloType.CardTitle, modifier = Modifier.semantics { heading() })
+            }
             Spacer(Modifier.height(TitleToText))
             BasicText(
                 text = text,
-                style = textStyle,
+                style = CycloType.SectionLabel,
                 modifier = Modifier
                     .padding(end = TextEnd)
                     .then(if (textIsLive) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
             )
-            Spacer(Modifier.height(textToButton))
+            Spacer(Modifier.height(15.dp))
             CycloPrimaryButton(text = buttonText, onClick = onButton)
             // O lugar do card-indicator (só com dois prompts no mesmo sítio); abre e fecha na medida.
             Box(Modifier.layout { _, constraints -> layout(constraints.minWidth, chrome.extraBottom().roundToInt()) {} })
         }
         CycloCircleButton(
-            iconPath = CycloIconPaths.Close,
+            iconPath = CycloAppIconPaths.CloseSmall,
             contentDescription = closeDescription,
             onClick = onClose,
             enabled = chrome.closeEnabled,
-            inCard = true,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = (CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2, y = -(CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2)
@@ -407,7 +399,7 @@ private fun PromptCarousel(
                     val start = position.floatValue
                     val origin = claimed.position.x
                     val tracker = VelocityTracker()
-                    tracker.addPosition(claimed.uptimeMillis, claimed.position)
+                    tracker.addPointerInputChange(claimed)
                     var beyond = false
                     var completed = true
                     while (true) {
@@ -419,7 +411,7 @@ private fun PromptCarousel(
                         }
                         change.consume()
                         if (!change.pressed) break
-                        tracker.addPosition(change.uptimeMillis, change.position)
+                        tracker.addPointerInputChange(change)
                         val raw = start - (change.position.x - origin) / pitch
                         // Para lá do primeiro e do último cartão, resistência do iOS.
                         val low = -index.toFloat()
@@ -461,7 +453,7 @@ private fun PromptCarousel(
                     val on = (1f - abs(i - at)).coerceIn(0f, 1f)
                     val x = (size.width - width) / 2f + i * (dot + gap) + dot / 2f
                     drawCircle(
-                        color = CycloColors.TextSecondary,
+                        color = CycloColors.TextPrimary,
                         radius = dot / 2f,
                         center = Offset(x, y),
                         alpha = lerp(IndicatorOffAlpha, 1f, on) * presence,

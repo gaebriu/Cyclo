@@ -1,9 +1,13 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
+import kotlin.math.roundToInt
+import com.gaebriu.cyclo.ui.components.CycloRoundButton
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
@@ -39,163 +43,102 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaebriu.cyclo.R
-import com.gaebriu.cyclo.ui.components.CycloCircleButton
 import com.gaebriu.cyclo.ui.components.CycloIcon
-import com.gaebriu.cyclo.ui.components.CycloProgressRing
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
-import com.gaebriu.cyclo.ui.icons.CycloIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
-import com.gaebriu.cyclo.ui.theme.CycloMotion
-import com.gaebriu.cyclo.ui.theme.smoothStep
-import com.gaebriu.cyclo.ui.components.cycloPressable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
 
-/** Do X ao anel de progresso (Cyclo 3: close-b a 48, progress-bar a 102). */
-private val CloseToRing = 15.dp
-
-/** Do anel ao topo do ícone com holofote (o icon-header a 150). */
-private val RingToContent = 9.dp
-
-/** O topo do X: 24 dp abaixo da barra de estado (48 no Figma, que tem 24 dp de barra). */
+/** O topo da barra de progresso: 39 dp abaixo da barra de estado (63 no Figma, que tem 24 dp de barra). */
 @Composable
-private fun closeTop(): Dp {
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    return maxOf(CycloDimens.TopBarTop, statusTop + 24.dp)
-}
+fun introHeaderTop(): Dp =
+    maxOf(CycloDimens.HeaderTop, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 39.dp)
 
-/** Onde começa o conteúdo das páginas (o topo do icon-header): por baixo do X e do anel. */
+/** Onde começa o conteúdo das páginas (o topo do icon-header): 117 no Figma. */
 @Composable
-fun introContentTop(): Dp = closeTop() + CycloDimens.CircleButtonSize + CloseToRing + CycloDimens.CircleButtonSize + RingToContent
+fun introContentTop(): Dp = introHeaderTop() + 54.dp
+
+/** Do ícone com holofote ao título das páginas. */
+internal val IconToTitle = 24.dp
+
+/** Do fundo do indicador à barra de navegação: 27 dp até ao texto (19 dp) num alvo de 48, centrado. */
+internal val HintBottomGap = 27.dp - (CycloDimens.TouchTarget - 19.dp) / 2
+
+/** Entre dois botões redondos. */
+private val ButtonGap = 24.dp
 
 /**
- * Parte de cima fixa das Introduction (Cyclo 3, beta-3.2): o X (close-b) e, 15 dp por baixo, o anel
- * de progresso (progress-bar, 39 dp). Não se mexem quando as páginas sobem: só o anel enche.
+ * Os botões redondos das Introduction e do editor (back-b, next-b e done-b), sempre ao centro.
  *
- * @param closeAlpha opacidade do X (o Introduction 7 fá-lo sair com um fade).
- * @param closeEnabled falso: o X não responde nem aparece ao TalkBack.
- * @param ringAlpha opacidade do anel (sai depois de chegar aos 100 %, no Introduction 7).
- */
-@Composable
-fun IntroTopBar(
-    progress: () -> Float,
-    progressDescription: String,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    closeAlpha: () -> Float = { 1f },
-    closeEnabled: Boolean = true,
-    ringAlpha: () -> Float = { 1f },
-) {
-    // O círculo tem 39 dp mas a zona de toque 48 dp: compensamos os 4,5 dp de cada lado.
-    val outset = (CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2
-
-    Column(modifier = modifier) {
-        Spacer(Modifier.height(closeTop() - outset))
-        CycloCircleButton(
-            iconPath = CycloIconPaths.Close,
-            contentDescription = stringResource(R.string.close),
-            onClick = onClose,
-            enabled = closeEnabled,
-            modifier = Modifier
-                .offset(x = -outset)
-                // ModulateAlpha: a sombra de 39 do close-b sai do botão; uma camada fora do ecrã cortava-a.
-                .graphicsLayer {
-                    alpha = closeAlpha()
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-                .then(if (closeEnabled) Modifier else Modifier.clearAndSetSemantics { }),
-        )
-        Spacer(Modifier.height(CloseToRing - outset))
-        CycloProgressRing(
-            progress = progress,
-            description = progressDescription,
-            modifier = Modifier.graphicsLayer {
-                alpha = ringAlpha()
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            },
-        )
-    }
-}
-
-/**
- * O zoom in da entrada do save-routine-b (no lugar da subida do "Done"): o tamanho de que parte, o
- * mesmo da troca de ícone dos botões redondos. A saída volta a ele (zoom out).
- */
-private const val SaveStartScale = 0.85f
-
-/** A fração da entrada em que o save-routine-b já está opaco (como o "Done": lê-se o crescer, não um fade). */
-private const val SaveOpaqueAt = 0.6f
-
-/** O check do save-routine-b (6101:138) está numa grelha de 15 a 12 dp do canto do círculo de 39. */
-private const val SaveIconInset = 12f
-
-/**
- * save-routine-b (Cyclo 3.2.6, "Save routine mid progress example" 6101:136): círculo de 39 dp
- * #4A3C99 liso, sem sombra nem contorno, com o check (#FCFCFE) ao centro; à direita, à altura do X
- * (24 dp da margem). Zona de toque de 48 dp e o toque dos botões redondos.
+ * [next] e [done] (0 a 1) dizem quanto existe de cada um e leem-se só ao colocar: com os dois, o
+ * done-b fica à direita do next-b; na última página, no lugar dele.
  *
- * @param shown 0 (escondido) a 1 (à vista), lido só na camada: cresce de [SaveStartScale] e fica
- *        opaco cedo; sem animações, só o fade.
- * @param enabled falso enquanto está escondido (ou a guardar): não responde nem aparece ao TalkBack.
+ * @param closes o primeiro botão é um close-b (o primeiro passo do editor).
  */
 @Composable
-fun SaveRoutineButton(
-    shown: () -> Float,
-    enabled: Boolean,
-    onClick: () -> Unit,
+fun IntroButtons(
+    next: () -> Float,
+    done: () -> Float,
+    alpha: () -> Float,
+    closes: Boolean,
+    backEnabled: Boolean,
+    nextEnabled: Boolean,
+    doneEnabled: Boolean,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val effects = LocalVisualEffects.current
-    val outset = (CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2
-    val description = stringResource(R.string.editor_save_changes)
-    val icon = remember { PathParser().parsePathString(CycloIconPaths.Check).toPath() }
-    Box(
-        modifier = modifier
-            .padding(top = closeTop() - outset, end = CycloDimens.ScreenMargin - outset)
-            .graphicsLayer {
-                val p = shown()
-                if (effects.animationsEnabled) {
-                    alpha = smoothStep(p, 0f, SaveOpaqueAt)
-                    val s = lerp(SaveStartScale, 1f, p)
-                    scaleX = s
-                    scaleY = s
-                } else {
-                    alpha = p.coerceIn(0f, 1f)
-                }
-                // Sem camada fora do ecrã (o mesmo que o X).
+    fun reachable(enabled: Boolean) = if (enabled) Modifier else Modifier.clearAndSetSemantics { }
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            CycloRoundButton(
+                iconPath = if (closes) CycloAppIconPaths.CloseLarge else CycloAppIconPaths.ArrowDownward,
+                contentDescription = stringResource(if (closes) R.string.close else R.string.back),
+                onClick = onBack,
+                enabled = backEnabled,
+                modifier = reachable(backEnabled),
+            )
+            CycloRoundButton(
+                iconPath = CycloAppIconPaths.ArrowUpward,
+                contentDescription = stringResource(R.string.next),
+                onClick = onNext,
+                accent = true,
+                enabled = nextEnabled,
+                modifier = reachable(nextEnabled),
+            )
+            CycloRoundButton(
+                iconPath = CycloAppIconPaths.CheckLarge,
+                contentDescription = stringResource(R.string.editor_done),
+                onClick = onDone,
+                accent = true,
+                enabled = doneEnabled,
+                modifier = reachable(doneEnabled),
+            )
+        },
+    ) { measurables, constraints ->
+        val (back, forward, check) = measurables.map { it.measure(Constraints()) }
+        layout(constraints.maxWidth, back.height) {
+            val n = next().coerceIn(0f, 1f)
+            val d = done().coerceIn(0f, 1f)
+            val step = back.width + ButtonGap.toPx()
+            val start = (constraints.maxWidth - back.width - step * (n + d)) / 2f
+            fun Placeable.put(x: Float, amount: Float) = placeWithLayer(x.roundToInt(), 0) {
+                this.alpha = amount * alpha().coerceIn(0f, 1f)
+                // ModulateAlpha: a sombra sai do botão; uma camada fora do ecrã cortava-a.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            .size(CycloDimens.TouchTarget)
-            .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale)
-            .then(if (enabled) Modifier.semantics { contentDescription = description } else Modifier.clearAndSetSemantics { }),
-        contentAlignment = Alignment.Center,
-    ) {
-        Spacer(
-            Modifier.size(CycloDimens.CircleButtonSize).drawWithCache {
-                onDrawBehind {
-                    drawCircle(CycloColors.Accent)
-                    // O vetor vem em unidades do Figma (1 unidade = 1 dp).
-                    val pxPerDp = density
-                    withTransform({
-                        translate(SaveIconInset * pxPerDp, SaveIconInset * pxPerDp)
-                        scale(pxPerDp, pxPerDp, Offset.Zero)
-                    }) {
-                        drawPath(icon, CycloColors.TextPrimary)
-                    }
-                }
-            },
-        )
+            back.put(start, 1f)
+            // Um botão que não se vê não se coloca: tapava o toque do outro (ficam no mesmo sítio).
+            if (n > 0.01f) forward.put(start + step, n)
+            if (d > 0.01f) check.put(start + step * (n + d), d)
+        }
     }
 }
 
@@ -288,12 +231,13 @@ fun SwipeHint(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val arrow = Modifier.graphicsLayer {
+        // As setas ficam 2 dp abaixo do centro do texto (y 4 numa linha de 19).
+        val arrow = Modifier.offset(y = 2.dp).graphicsLayer {
             val lift = hintLift(phase.floatValue + HintArrowLead) * amplitude.value
             translationY = -lift * HintArrowRise.toPx()
             this.alpha = 0.63f + 0.37f * lift
         }
-        CycloIcon(path = CycloAppIconPaths.ArrowUpwardAlt, size = 15.dp, tint = CycloColors.TextPrimary, modifier = arrow)
+        CycloIcon(path = CycloAppIconPaths.ArrowUpwardAlt, size = 15.dp, tint = CycloColors.Accent, modifier = arrow)
         // Com letra grande o texto parte em linhas, centradas, e as setas ficam sempre dos dois lados.
         BasicText(
             text = text,
@@ -302,6 +246,6 @@ fun SwipeHint(
                 .weight(1f, fill = false)
                 .graphicsLayer { translationY = -hintLift(phase.floatValue) * amplitude.value * HintTextRise.toPx() },
         )
-        CycloIcon(path = CycloAppIconPaths.ArrowUpwardAlt, size = 15.dp, tint = CycloColors.TextPrimary, modifier = arrow)
+        CycloIcon(path = CycloAppIconPaths.ArrowUpwardAlt, size = 15.dp, tint = CycloColors.Accent, modifier = arrow)
     }
 }

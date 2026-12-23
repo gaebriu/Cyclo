@@ -59,7 +59,7 @@ fun Introduction4Page(
     ) {
         IntroIconHeader(icon = CycloHeaderIcons.Calendar, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        Spacer(Modifier.height(CycloDimens.Spacing))
+        Spacer(Modifier.height(IconToTitle))
         // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage).
         Column {
 

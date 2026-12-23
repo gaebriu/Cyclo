@@ -165,12 +165,6 @@ fun mergeNightLogs(night: DailyLog, later: DailyLog): DailyLog {
     )
 }
 
-/** Opacidade de um bloco do Restfulness: Really well a 100 %, Very poor a 9 %, os outros pelo meio. */
-fun SleepQuality.blockAlpha(): Float = 1f - ordinal * (1f - MinBlockAlpha) / (SleepQuality.entries.size - 1)
-
-/** A opacidade mínima dos blocos (o "0 cafés" e o "Very poor"). */
-const val MinBlockAlpha = 0.09f
-
 /** A média (arredondada ao nível mais perto) de uma lista de níveis; null sem nenhum. */
 fun averageQuality(values: List<SleepQuality>): SleepQuality? =
     if (values.isEmpty()) null else SleepQuality.entries[values.map { it.ordinal }.average().roundToInt().coerceIn(0, 4)]
@@ -197,8 +191,6 @@ data class TrackingSummary(
     val caffeineWeekAverage: Int?,
     /** Os dias do mês atual: os cafés de cada um (null = por registar ou ainda por vir). */
     val caffeineMonth: List<TrackedDay<Int>>,
-    /** O máximo do mês (100 % de opacidade); 0 sem cafés. */
-    val caffeineMonthMax: Int,
     /** A média diária do mês, arredondada (o ícone "average"); null sem dados. */
     val caffeineMonthAverage: Int?,
 
@@ -226,9 +218,6 @@ data class TrackingSummary(
     /** Os mL de cada um dos últimos 7 dias (para o TalkBack); null como em [waterWeek]. */
     val waterWeekMl: List<Int?> = emptyList(),
 ) {
-    /** Opacidade de um bloco da cafeína no mês: 0 cafés a 9 %, o máximo do mês a 100 %. */
-    fun caffeineBlockAlpha(count: Int): Float =
-        if (caffeineMonthMax <= 0) MinBlockAlpha else MinBlockAlpha + (1f - MinBlockAlpha) * (count.toFloat() / caffeineMonthMax).coerceIn(0f, 1f)
 }
 
 /**
@@ -264,7 +253,6 @@ fun trackingSummary(history: List<DailyLog>, current: DailyLog?, today: LocalDat
         caffeineWeekMax = weekCounts.maxOrNull() ?: 0,
         caffeineWeekAverage = weekCounts.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
         caffeineMonth = caffeineMonth,
-        caffeineMonthMax = monthCounts.maxOrNull() ?: 0,
         caffeineMonthAverage = monthCounts.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
         moodMonth = moodMonth,
         moodMonthAverage = moodMonth.mapNotNull { it.value }.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
