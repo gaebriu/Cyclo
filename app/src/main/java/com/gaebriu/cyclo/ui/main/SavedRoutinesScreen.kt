@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import com.gaebriu.cyclo.ui.components.ReorderableColumn
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,9 +67,6 @@ import com.gaebriu.cyclo.ui.components.CycloActionMenu
 
 
 // Medidas do Figma (Saved routines, frame de 393 x 852).
-/** Da search-box ao primeiro cartão: 54 dp da caixa e 15 de espaço (63 → 132). */
-private val SearchBoxSpace = CycloDimens.InputHeight + CycloDimens.Spacing
-
 /** A search-box só existe com duas rotinas ou mais (com uma não há o que procurar). */
 private const val SearchMinRoutines = 2
 
@@ -84,9 +83,9 @@ private const val SearchMinRoutines = 2
  * - O more-b (Cyclo 3.2.9) abre o action-menu-from-more-b-in-routine: "Add widget", "Add to clock
  *   app" e "Archive".
  *
- * A search-box fica FIXA no topo, com a lista a passar por baixo do vidro dela. Com texto, só ficam as
- * rotinas que respondem à pesquisa ([RoutineSearch]: nome, dias, hora, estado...), e a lista sobe ao
- * topo ao começar a escrever. [onSearchEnter] avisa do Enter e diz se há resultados.
+ * A search-box é o primeiro elemento da lista e anda com o scroll, como uma rotina. Com texto, só
+ * ficam as rotinas que respondem à pesquisa ([RoutineSearch]: nome, dias, hora, estado...), e a lista
+ * sobe ao topo ao começar a escrever. [onSearchEnter] avisa do Enter e diz se há resultados.
  *
  * Sem rotinas nenhumas, mostra o estado vazio do Figma (Saved routines (no routines), 255:40), que
  * entra de baixo para cima com a cascata do Feed na primeira vez que se vê nesta sessão ([emptyReveal]).
@@ -173,8 +172,26 @@ fun SavedRoutinesScreen(
                 .backdropSource(content)
                 .cycloVerticalScroll(scroll)
                 // O espaço entre cartões vai dentro de cada um (encolhe com ele ao sair): tira-se o do último.
-                .padding(top = CycloDimens.HeaderTop + SearchBoxSpace * search, bottom = (bottomReserve - CycloDimens.Spacing).coerceAtLeast(0.dp)),
+                .padding(top = CycloDimens.HeaderTop, bottom = (bottomReserve - CycloDimens.Spacing).coerceAtLeast(0.dp)),
         ) {
+            if (search > 0f) {
+                SearchBox(
+                    query = query,
+                    onQueryChange = onSearch,
+                    onEnter = { onSearchEnter(visible.isNotEmpty()) },
+                    enabled = hasSearch,
+                    modifier = Modifier
+                        // Fora de vista, uma tecla de um teclado físico não a abre.
+                        .focusProperties { canFocus = inView }
+                        // A aparecer ou a sair, os cartões acompanham o espaço dela.
+                        .layout { measurable, constraints ->
+                            val box = measurable.measure(constraints)
+                            layout(box.width, (box.height * search).roundToInt().coerceAtLeast(0)) { box.place(0, 0) }
+                        }
+                        .graphicsLayer { alpha = search.coerceIn(0f, 1f) }
+                        .padding(bottom = CycloDimens.Spacing),
+                )
+            }
             ReorderableColumn(
                 items = visible,
                 key = { it.id },
@@ -237,21 +254,6 @@ fun SavedRoutinesScreen(
         RoutineCardExits(motion, Modifier.fillMaxSize())
         if (routines.isEmpty()) {
             SavedEmptyState(reveal = emptyReveal, onShown = onEmptyShown, inView = inView)
-        }
-        if (search > 0f) {
-            CompositionLocalProvider(LocalBackdrop provides menuBackdrop) {
-                SearchBox(
-                    query = query,
-                    onQueryChange = onSearch,
-                    onEnter = { onSearchEnter(visible.isNotEmpty()) },
-                    enabled = hasSearch,
-                    modifier = Modifier
-                        // Fora de vista, uma tecla de um teclado físico não a abre.
-                        .focusProperties { canFocus = inView }
-                        .padding(top = CycloDimens.HeaderTop)
-                        .graphicsLayer { alpha = search.coerceIn(0f, 1f) },
-                )
-            }
         }
 
         // action-menu-from-more-b-in-routine (8010:162): ancorado ao more-b, alinhado pela direita do cartão.
