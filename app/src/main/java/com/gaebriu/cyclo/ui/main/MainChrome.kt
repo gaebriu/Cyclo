@@ -242,15 +242,18 @@ fun MainBottomBar(
     val density = LocalDensity.current
     val available = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - CycloDimens.ScreenMargin * 2
     val fit = (available / BottomBarWidth).coerceIn(0.5f, 1f)
-    CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
-        Row(
-            modifier = modifier.width(BottomBarWidth),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings)
-            navigation()
-            CycloRoundButton(iconPath = CycloAppIconPaths.AddLarge, contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier)
+    // O [modifier] fica na densidade normal: a margem de baixo não encolhe.
+    Box(modifier = modifier) {
+        CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
+            Row(
+                modifier = Modifier.width(BottomBarWidth),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings)
+                navigation()
+                CycloRoundButton(iconPath = CycloAppIconPaths.AddLarge, contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier)
+            }
         }
     }
 }

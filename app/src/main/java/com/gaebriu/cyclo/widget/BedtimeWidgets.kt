@@ -114,6 +114,9 @@ object BedtimeWidgets {
     /** Paleta de cores do Android: os dias que a rotina não tem, a onSurfaceVariant a 38 %. */
     private const val YouDayOff = 0x61FFFFFF
 
+    /** Paleta de cores do Android: o play do botão desligado, a onSurfaceVariant a 38 %. */
+    private const val YouOffIconAlpha = 0.38f
+
     /** O ícone de 15 dos botões de 39, ao centro. */
     private const val ButtonIconInset = 12f
 
@@ -364,7 +367,7 @@ object BedtimeWidgets {
      * mesmas posições do [routineCard], cada papel de cor numa máscara. Cartão surfaceContainer; nome,
      * hora e dias da rotina onSurface; sol e repetição primary; os outros dias onSurfaceVariant a 38 %;
      * lápis secondaryContainer/onSecondaryContainer; pausa primary/onPrimary (desligado:
-     * surfaceContainerHighest com o play onSurfaceVariant). Sem grão nem sombras (decisão do
+     * surfaceContainerHighest com o play onSurfaceVariant a 38 %). Sem grão nem sombras (decisão do
      * utilizador). Desligada, o conteúdo fica a 37 % como no normal; os botões não.
      */
     private fun routineLayers(context: Context, canvas: WidgetCanvas, views: RemoteViews, routine: Routine?, name: String, wake: String?, active: Boolean) {
@@ -423,7 +426,7 @@ object BedtimeWidgets {
                 listOf(R.id.widget_toggle_off_fill, R.id.widget_toggle_off_icon, R.id.widget_toggle_on_fill, R.id.widget_toggle_on_icon)
             }
             views.setImageViewBitmap(fill, button(circle))
-            views.setImageViewBitmap(glyph, button { icon(toggleIcon(active), ButtonIconInset, ButtonIconInset, WidgetCanvas.White, shadow = false) })
+            views.setImageViewBitmap(glyph, button { icon(toggleIcon(active), ButtonIconInset, ButtonIconInset, WidgetCanvas.White, alpha = if (active) 1f else YouOffIconAlpha, shadow = false) })
             views.setViewVisibility(fill, View.VISIBLE)
             views.setViewVisibility(glyph, View.VISIBLE)
             views.setViewVisibility(hiddenFill, View.GONE)
