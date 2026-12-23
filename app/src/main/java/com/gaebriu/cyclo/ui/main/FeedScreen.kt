@@ -1,24 +1,13 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
 import com.gaebriu.cyclo.ui.theme.CycloSprings
-import com.gaebriu.cyclo.ui.theme.rubberBand
-import kotlin.math.exp
-import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.Job
 import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
-import androidx.compose.animation.core.Animatable
+import com.gaebriu.cyclo.ui.components.WeightMorphText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.gaebriu.cyclo.ui.components.RollingNumber
 import com.gaebriu.cyclo.ui.components.RollingText
 import com.gaebriu.cyclo.data.BedtimeEngine
@@ -35,7 +24,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,24 +42,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -82,18 +64,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
-import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.Bedtime
 import com.gaebriu.cyclo.data.DailyLog
@@ -105,7 +81,6 @@ import com.gaebriu.cyclo.ui.components.CycloMeter
 import com.gaebriu.cyclo.data.bedtimesFor
 import com.gaebriu.cyclo.data.CycloViewModel
 import com.gaebriu.cyclo.data.Hydration
-import com.gaebriu.cyclo.data.TrackingSection
 import com.gaebriu.cyclo.data.cycloDay
 import com.gaebriu.cyclo.data.resolveDayLogs
 import com.gaebriu.cyclo.data.showsSleepPrompt
@@ -121,7 +96,6 @@ import com.gaebriu.cyclo.ui.components.CycloIcon
 import com.gaebriu.cyclo.ui.components.cycloCard
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.components.drawCardControl
-import com.gaebriu.cyclo.ui.components.drawCycloBall
 import com.gaebriu.cyclo.ui.components.drawInsideBorder
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
@@ -134,16 +108,13 @@ import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloType
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
 // Medidas do Figma (Feed, frame de 393 x 852).
-/** O conteúdo começa a 126 dp do topo ("Good afternoon"; Cyclo-2 24:10, Beta 2.2: era 130). */
-val FeedContentTop = 126.dp
-private val GreetingToDate = 9.dp
-private val SectionGap = 39.dp
+private val GreetingToDate = 15.dp
+private val SectionGap = 24.dp
 private val LabelToCard = 15.dp
 private val CardPadding = 15.dp
 
@@ -151,21 +122,20 @@ private val CardPadding = 15.dp
 private const val WakeCardShadowAlpha = 0.24f
 
 /** As sombras interiores do mesmo cartão (beta-3.2): as duas cores do céu a 15 %. */
-private const val WakeCardRimAlpha = 0.15f
+private const val WakeCardRimAlpha = 0.09f
 
 /** Quanto as horas para dormir esperam, depois do último toque na cafeína, fatores ou emoções. */
 private const val BedtimeSettleMs = 1200L
 
 /** Índices dos blocos da entrada em cascata do Feed (ver [StaggeredReveal]). */
 object FeedRevealItems {
-    const val MiniMenu = 0
-    const val Greeting = 1
-    const val Date = 2
+    const val Greeting = 0
+    const val Date = 1
     /** O log-sleep-card (sleep-evaluation-prompt). */
-    const val Prompt = 3
-    const val Wake = 4
+    const val Prompt = 2
+    const val Wake = 3
     /** O primeiro dos blocos reordenáveis ([FeedSection]); os outros seguem-no. */
-    const val FirstSection = 5
+    const val FirstSection = 4
     const val NavigationBar = FirstSection + 4
     const val Count = NavigationBar + 1
 }
@@ -322,7 +292,7 @@ fun FeedScreen(
                 .backdropSource(content)
                 .cycloVerticalScroll(scroll)
                 .padding(horizontal = CycloDimens.ScreenMargin)
-                .padding(top = FeedContentTop, bottom = bottomReserve),
+                .padding(top = CycloDimens.HeaderTop, bottom = bottomReserve),
         ) {
             Greeting(greeting = greeting, now = now, reveal = reveal)
 
@@ -358,14 +328,14 @@ fun FeedScreen(
                         chart = summary.let { sum ->
                             {
                                 val grow = rememberChartGrowth(reveal, FeedRevealItems.Wake)
-                                UnifiedChart(restfulnessDescription(sum)) { RestfulnessChart(sum, grow, active, ChartGeometry.Unified) }
+                                UnifiedChart(restfulnessDescription(sum)) { RestfulnessChart(sum, grow, active) }
                             }
                         },
                     )
                 }
             } else {
-                // Sem rotina: o Restfulness não tem o wake-time-container onde entrar, e fica num
-                // cartão próprio, no mesmo lugar.
+                // Sem rotina: o Restfulness não tem o wake-time-group onde entrar e fica num cartão
+                // próprio, com o título por cima, como os outros blocos.
                 Spacer(Modifier.height(SectionGap))
                 Column(
                     modifier = Modifier
@@ -374,7 +344,11 @@ fun FeedScreen(
                         .padding(CardShadowBleed),
                 ) {
                     val grow = rememberChartGrowth(reveal, FeedRevealItems.Wake)
-                    TrackingSectionCard(TrackingSection.Restfulness, summary, grow, active)
+                    SectionLabel(stringResource(R.string.tracking_restfulness))
+                    Spacer(Modifier.height(LabelToCard))
+                    Box(modifier = Modifier.fillMaxWidth().cycloCard(veil = true).padding(CardPadding)) {
+                        UnifiedChart(restfulnessDescription(summary)) { RestfulnessChart(summary, grow, active) }
+                    }
                 }
             }
 
@@ -415,7 +389,7 @@ fun FeedScreen(
                                     chart = summary.let { sum ->
                                         {
                                             val grow = rememberChartGrowth(reveal, revealIndex)
-                                            UnifiedChart(caffeineDescription(sum)) { CaffeineChart(sum, grow, active, ChartGeometry.Unified) }
+                                            UnifiedChart(caffeineDescription(sum)) { CaffeineChart(sum, grow, active) }
                                         }
                                     },
                                 )
@@ -431,7 +405,7 @@ fun FeedScreen(
                                     chart = summary.let { sum ->
                                         {
                                             val grow = rememberChartGrowth(reveal, revealIndex)
-                                            UnifiedChart(waterDescription(sum)) { WaterChart(sum, grow, active, ChartGeometry.Unified) }
+                                            UnifiedChart(waterDescription(sum)) { WaterChart(sum, grow, active) }
                                         }
                                     },
                                 )
@@ -451,7 +425,7 @@ fun FeedScreen(
                                     chart = summary.let { sum ->
                                         {
                                             val grow = rememberChartGrowth(reveal, revealIndex)
-                                            UnifiedChart(moodDescription(sum)) { MoodChart(sum, grow, ChartGeometry.Unified) }
+                                            UnifiedChart(moodDescription(sum)) { MoodChart(sum, grow) }
                                         }
                                     },
                                 )
@@ -525,6 +499,11 @@ private fun FeedPromptCard(
         else -> return
     }
     PromptCard(
+        icon = when (prompt) {
+            CycloPrompt.SleepEvaluation -> CycloAppIconPaths.ThumbsUpDown
+            CycloPrompt.NeverMissBedtime -> CycloAppIconPaths.Snooze
+            else -> CycloAppIconPaths.WaterDrop
+        },
         title = stringResource(title),
         text = stringResource(text),
         buttonText = stringResource(button),
@@ -632,6 +611,7 @@ private fun WakeTimeCard(
                 shadowBlur = 24.dp,
                 rimTop = rim.copy(alpha = WakeCardRimAlpha),
                 rimBottom = shadow.copy(alpha = WakeCardRimAlpha),
+                veil = true,
             )
             .padding(CardPadding),
     ) {
@@ -672,8 +652,8 @@ private const val CheckFromScale = 0.6f
 /** Do conteúdo de um cartão a um separador (2 dp, centrado 15 dp abaixo do conteúdo; Figma 31:19). */
 private val SeparatorGap = 14.dp
 
-/** Do separador ao gráfico do Unified view (o topo do gráfico 16 dp abaixo do centro do separador). */
-private val SeparatorToChart = 15.dp
+/** Do separador ao gráfico por baixo dele. */
+private val SeparatorToChart = 14.dp
 
 /** O separador e um gráfico do Unified view por baixo do conteúdo de um cartão. */
 @Composable
@@ -730,11 +710,11 @@ private fun BedtimeRow(bedtimes: List<Bedtime>) {
     // segunda fila (inteiras) em vez de se partirem.
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(15.dp),
     ) {
         val formatter = LocalTimeFormat.current.formatter
-        val style = CycloType.CardTitle.withFeedShadow()
+        val style = CycloType.CardValue.withFeedShadow()
         bedtimes.forEach { bedtime ->
             key(bedtime.cycles) {
                 val time = bedtime.time.format(formatter)
@@ -777,11 +757,8 @@ private fun CaffeineCard(
     modifier: Modifier = Modifier,
     chart: (@Composable () -> Unit)? = null,
 ) {
-    val (face, faceTint) = caffeineFace(count)
     MeterCard(
         icon = CycloAppIconPaths.LocalCafe,
-        face = face,
-        faceTint = faceTint,
         faceLevel = caffeineLevel(count),
         lessDescription = stringResource(R.string.feed_caffeine_less),
         moreDescription = stringResource(R.string.feed_caffeine_more),
@@ -791,7 +768,7 @@ private fun CaffeineCard(
         modifier = modifier,
         chart = chart,
     ) {
-        RollingNumber(value = count, style = CycloType.CardTitle)
+        RollingNumber(value = count, style = CycloType.CardValue)
     }
 }
 
@@ -809,7 +786,6 @@ private fun WaterCard(
     chart: (@Composable () -> Unit)? = null,
 ) {
     val level = Hydration.level(ml, age)
-    val (face, faceTint) = moodFace(level)
     val amount = stringResource(R.string.feed_water_amount, ml)
     val state = stringResource(
         if (Hydration.isAbove(ml, age)) R.string.feed_water_state_above else R.string.feed_water_state,
@@ -818,8 +794,6 @@ private fun WaterCard(
     )
     MeterCard(
         icon = CycloAppIconPaths.HumidityHigh,
-        face = face,
-        faceTint = faceTint,
         faceLevel = level,
         lessDescription = stringResource(R.string.feed_water_less),
         moreDescription = stringResource(R.string.feed_water_more),
@@ -834,8 +808,8 @@ private fun WaterCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.clearAndSetSemantics { contentDescription = state },
         ) {
-            RollingNumber(value = ml, style = CycloType.CardTitle)
-            BasicText(text = " " + stringResource(R.string.feed_water_unit), style = CycloType.CardTitle)
+            RollingNumber(value = ml, style = CycloType.CardValue)
+            BasicText(text = " " + stringResource(R.string.feed_water_unit), style = CycloType.CardValue)
         }
     }
 }
@@ -848,8 +822,6 @@ private fun WaterCard(
 @Composable
 private fun MeterCard(
     icon: String,
-    face: String,
-    faceTint: Color,
     faceLevel: Int,
     lessDescription: String,
     moreDescription: String,
@@ -867,9 +839,8 @@ private fun MeterCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // A chávena e a gota a #A3A2A7 (Cyclo 3.2.10, 6020:66 e 6020:158; antes #FCFCFE).
                     CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary)
-                    Spacer(Modifier.width(9.dp))
-                    // Beta-3.2: a cara muda com um movimento (ergue-se a melhorar, descai a piorar).
-                    AnimatedFace(path = face, tint = faceTint, level = faceLevel)
+                    Spacer(Modifier.width(6.dp))
+                    AnimatedFace(level = faceLevel)
                 }
             },
             controls = {
@@ -886,7 +857,7 @@ private fun MeterCard(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 63.dp)
-                .cycloCard()
+                .cycloCard(veil = true)
                 // 15 + 33 + 15 = os 63 do Figma numa linha; em duas (letra grande), a mesma margem.
                 .padding(CardPadding),
             contentAlignment = Alignment.CenterStart,
@@ -895,7 +866,7 @@ private fun MeterCard(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .cycloCard()
+                .cycloCard(veil = true)
                 .padding(CardPadding),
         ) {
             row(Modifier.heightIn(min = 33.dp))
@@ -974,7 +945,7 @@ private fun SleepFactorsCard(selected: Set<SleepFactor>, onToggle: (SleepFactor)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .cycloCard()
+            .cycloCard(veil = true)
             .padding(CardPadding),
         verticalArrangement = Arrangement.spacedBy(15.dp),
     ) {
@@ -995,10 +966,9 @@ private fun SleepFactorsCard(selected: Set<SleepFactor>, onToggle: (SleepFactor)
 }
 
 /**
- * Uma opção (intense-exercise...): 48 dp, raio 15, #A3A2A7 a 15 % em Luminosity. Escolhida, ganha
- * a borda (2 dp, gradiente vertical #A3A2A7 a 15 %, 0 % de 25 a 75 %, 15 %; Cyclo 3.2.5), o brilho
- * de cima (0, -6, desfoque 9), a sombra interior (0, 6, desfoque 9; antes 15) e o visto; a mudança
- * faz-se com uma mola.
+ * Uma opção (intense-exercise...): 49 dp, raio 15, #A3A2A7 a 15 % em Luminosity, texto Medium.
+ * Escolhida, o texto engrossa até Bold ([WeightMorphText]) e ganha a borda (2 dp, gradiente vertical #A3A2A7 a 15 %, 0 % de
+ * 25 a 75 %, 15 %), a sombra interior (0, 6, desfoque 9) e o visto; a mudança faz-se com uma mola.
  */
 @Composable
 private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () -> Unit) {
@@ -1020,15 +990,12 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
         },
         label = "sleepFactorCheck",
     )
-    // Cyclo 3.2.1: o brilho e a sombra interior desfocam-se uma vez por tamanho (ver ShadowCache).
-    // Antes desfocavam-se no CPU a cada desenho, e a opção redesenha-se a cada fotograma do scroll,
-    // do deslize das páginas e da entrada (o cartão lê o que tem por trás).
-    val glow = remember { ShadowCache() }
+    // Desfoca-se uma vez por tamanho (ver ShadowCache): a opção redesenha-se a cada fotograma do scroll.
     val inner = remember { ShadowCache() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = CycloDimens.RowHeight)
             .cycloPressable(
                 onClick = {
                     CycloHaptics.toggle(view, !isSelected)
@@ -1043,10 +1010,6 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
                 val shape = smoothRoundRectPath(size.width, size.height, radius)
                 onDrawBehind {
                     val blend = effects.luminosity
-                    if (on > 0f) {
-                        // Brilho de cima, só fora da forma.
-                        glow.drawDropShadow(this, shape, 9.dp.toPx(), CycloColors.TextSecondary.copy(alpha = 0.15f * on), Offset(0f, -6.dp.toPx()))
-                    }
                     drawPath(shape, CycloColors.TextSecondary.copy(alpha = 0.15f), blendMode = blend)
                     if (on > 0f) {
                         inner.drawInnerShadow(this, shape, 9.dp.toPx(), Color.Black.copy(alpha = 0.15f * on), Offset(0f, 6.dp.toPx()))
@@ -1062,7 +1025,13 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
             .padding(horizontal = CardPadding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(text = label, style = CycloType.CardTitle, modifier = Modifier.padding(end = 24.dp))
+        WeightMorphText(
+            text = label,
+            bold = isSelected,
+            weight = { on },
+            style = CycloType.CardValue,
+            modifier = Modifier.padding(vertical = 6.dp).padding(end = 24.dp),
+        )
         CycloIcon(
             path = CycloAppIconPaths.SmallCheck,
             size = 15.dp,
@@ -1079,9 +1048,8 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
 }
 
 /**
- * feeling-tonight-group: as caras dos dois extremos e o medidor de emoções (gradiente a 39 %), com
- * a bola sobre cinco pontos. Arrastar ou tocar muda a posição (com um tique em cada ponto); a bola
- * assenta no ponto mais perto com uma mola.
+ * feeling-tonight-group: o medidor de emoções, com a bola sobre cinco pontos, e a cara do nível
+ * sempre por cima dela (anda com a bola e muda quando ela passa de ponto).
  */
 @Composable
 private fun FeelingCard(
@@ -1090,19 +1058,14 @@ private fun FeelingCard(
     modifier: Modifier = Modifier,
     chart: (@Composable () -> Unit)? = null,
 ) {
+    var level by remember(mood) { mutableIntStateOf((mood * 4f).roundToInt()) }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .cycloCard()
+            .cycloCard(veil = true)
             .padding(CardPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Cyclo 3.2.9 (Figma 8054:66): o pior à esquerda (sentiment_dissatisfied) e o melhor à direita (mood).
-            CycloIcon(path = CycloAppIconPaths.SentimentDissatisfied, size = 15.dp, tint = CycloColors.MoodMint, luminosity = false)
-            Spacer(Modifier.weight(1f))
-            CycloIcon(path = CycloAppIconPaths.Mood, size = 15.dp, tint = CycloColors.MoodViolet, luminosity = false)
-        }
-        Spacer(Modifier.height(12.dp))
         CycloMeter(
             value = mood,
             levels = listOf(
@@ -1114,6 +1077,8 @@ private fun FeelingCard(
             ),
             description = stringResource(R.string.feed_feeling_meter),
             onValueChange = onMoodChange,
+            onStepChange = { level = it },
+            above = { position -> AnimatedFace(level = level, size = 16.dp, position = position) },
         )
         // Unified view: o Mood por baixo do medidor.
         if (chart != null) ChartBelow(chart)

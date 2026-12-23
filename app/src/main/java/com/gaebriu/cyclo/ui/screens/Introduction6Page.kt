@@ -22,13 +22,11 @@ import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
  * Introduction 6 (Beta 2.3, Cyclo-2 2039:150): "Almost there, want to receive reminders?", só no
- * tutorial (só o conteúdo; o X, o anel de progresso e o indicador do gesto são fixos e vivem em
+ * tutorial (só o conteúdo; a barra de progresso e os botões são fixos e vivem em
  * [IntroductionFlow]).
  *
- * As medidas são as do Introduction 5 (o mesmo holofote, título, subtítulo e o grupo a 454 dp do
- * topo do frame); no lugar do nome e do botão do widget, as linhas "Bedtime", "Log sleep" e
- * "Hydration" (Cyclo 3.1, 6031:65) com o interruptor (as mesmas das definições, [SwitchRow]), a 15 dp
- * umas das outras.
+ * As linhas "Bedtime", "Rate your sleep" e "Hydration" com o interruptor (as mesmas das definições,
+ * [SwitchRow]), a 15 dp umas das outras.
  *
  * Todos começam DESLIGADOS (no Figma estão ligados só como exemplo). Ligar abre o pedido de
  * autorização nativo do Android, quando falta; recusar não mostra nada e o interruptor fica
@@ -52,7 +50,7 @@ fun Introduction6Page(
     Column(modifier = modifier.fillMaxWidth()) {
         IntroIconHeader(icon = CycloHeaderIcons.Notifications, motion = iconMotion, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-        Spacer(Modifier.height(CycloDimens.Spacing))
+        Spacer(Modifier.height(IconToTitle))
         // Cyclo 3.2.9: o scroll é o da página inteira (IntroPage), até ao "Done".
         Column(modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin)) {
 
@@ -66,7 +64,7 @@ fun Introduction6Page(
             // Cyclo 3.2.9: o subtítulo saiu do Figma; o grupo fica 63 dp abaixo do título.
             Spacer(Modifier.height(63.dp))
 
-            // group (2039:164): bedtime, log-sleep e hydration, 345 x 48 dp, 15 dp entre eles.
+            // group (2039:164): bedtime, log-sleep e hydration, 345 x 49 dp, 15 dp entre eles.
             SwitchRow(
                 label = stringResource(R.string.settings_bedtime_reminder),
                 on = bedtimeOn,

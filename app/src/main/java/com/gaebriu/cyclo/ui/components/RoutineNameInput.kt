@@ -137,6 +137,7 @@ fun RoutineNameInput(
                 keyboard?.hide()
             },
             focusRequester = state.focusRequester,
+            volume = { state.dictation.volume },
             placeholder = placeholder ?: stringResource(R.string.introduction_3_placeholder),
             search = search,
         )

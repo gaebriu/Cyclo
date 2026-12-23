@@ -35,8 +35,8 @@ import kotlin.math.roundToInt
  * widget, para caberem sempre no desenho do Figma.
  */
 internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
-    private val medium: Typeface = context.resources.getFont(R.font.inter_medium)
-    private val semiBold: Typeface = context.resources.getFont(R.font.inter_semibold)
+    private val medium: Typeface = context.resources.getFont(R.font.google_sans_medium)
+    private val bold: Typeface = context.resources.getFont(R.font.google_sans_bold)
 
     /** Um bitmap de [width] x [height] unidades, com o canvas já em unidades do Figma. */
     fun bitmap(width: Float, height: Float, draw: Canvas.() -> Unit): Bitmap {
@@ -63,12 +63,12 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
     fun px(units: Float): Int = max(1, ceil(units * pxPerUnit).toInt())
 
     /**
-     * Inter Medium ou SemiBold, 15 (os textos dos widgets no Figma), #FCFCFE. Todos os textos têm a
+     * Google Sans Medium ou Bold, 15 (os textos dos widgets no Figma), #FCFCFE. Todos os textos têm a
      * sombra 0, 0, 15, preto a 24 % (Componentes 4, beta-3.0).
      */
-    fun paint(semiBold: Boolean, size: Float = TextSize, color: Int = White, shadow: Boolean = true) =
+    fun paint(bold: Boolean, size: Float = TextSize, color: Int = White, shadow: Boolean = true) =
         TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = if (semiBold) this@WidgetCanvas.semiBold else medium
+            typeface = if (bold) this@WidgetCanvas.bold else medium
             textSize = size
             this.color = color
             // text-shadow 0, 0, 15, preto a 24 % (as horas do wake-time-container).
@@ -166,8 +166,8 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
 
         const val TextSize = 15f
 
-        /** A altura de uma linha de Inter 15 com line-height "normal" no Figma. */
-        const val LineHeight = 18f
+        /** A altura de uma linha de Google Sans 15 com line-height "normal" no Figma. */
+        const val LineHeight = 19f
         const val ShadowBlur = 15f
         const val ShadowColor = 0x3D000000
         const val ButtonSize = 39f

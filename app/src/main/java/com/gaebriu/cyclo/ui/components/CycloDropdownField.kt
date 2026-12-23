@@ -31,7 +31,7 @@ import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
- * Campo que mostra a opção escolhida e abre o menu (when-to-show-b): 345 x 48 dp, raio 15,
+ * Campo que mostra a opção escolhida e abre o menu (when-to-show-b): 345 x 49 dp, raio 15,
  * texto a 15 dp da esquerda e seta de 24 dp a 15 dp da direita.
  *
  * @param description o que o campo faz, para o TalkBack (a opção escolhida vai como estado).
@@ -61,7 +61,7 @@ fun CycloDropdownField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = CycloDimens.RowHeight)
             // A posição mede-se ANTES do zoom do toque, para o menu não "tremer" ao carregar.
             .onGloballyPositioned { coordinates[0] = it }
             .cycloPressable(
@@ -86,7 +86,7 @@ fun CycloDropdownField(
             overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                // Numa linha fica com os 48 dp do Figma; com o texto em duas linhas (ecrã estreito ou letra
+                // Numa linha fica com os 49 dp do Figma; com o texto em duas linhas (ecrã estreito ou letra
                 // grande) o campo cresce, em vez de o texto sair dele.
                 // À direita: a seta (24 dp a 15 dp da borda) e pelo menos 8 dp entre o texto e ela. No
                 // Figma o texto abraça o conteúdo e a seta fica encostada à direita (campo de 215 dp num
