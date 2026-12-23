@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,50 +51,13 @@ fun Modifier.cycloPressable(
     haptic: Boolean = true,
     pressedScale: Float = CycloMotion.ButtonPressScale,
     role: Role? = Role.Button,
+    press: PressState = rememberPressState(),
 ): Modifier {
     val view = LocalView.current
-    val effects = LocalVisualEffects.current
-    val interactionSource = remember { MutableInteractionSource() }
-    // 0 = em repouso, 1 = carregado; abaixo de 0 = o ressalto ao largar (passa da forma original).
-    val pressX = remember { Animatable(0f) }
-    val pressY = remember { Animatable(0f) }
-    // Onde o dedo tocou (fração do tamanho), guardado até ao fim do ressalto.
-    var origin by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
-    // O tamanho do botão (do último desenho), sem ser estado: escrevê-lo não volta a desenhar nada.
-    val lastSize = remember { SizeHolder() }
-
-    LaunchedEffect(interactionSource, effects.animationsEnabled, enabled) {
-        if (!effects.animationsEnabled || !enabled) {
-            pressX.snapTo(0f)
-            pressY.snapTo(0f)
-            return@LaunchedEffect
-        }
-        interactionSource.interactions.collect { interaction ->
-            when (interaction) {
-                is PressInteraction.Press -> {
-                    val size = lastSize.value
-                    if (size.width > 0f && size.height > 0f) {
-                        val fx = (interaction.pressPosition.x / size.width).coerceIn(0f, 1f)
-                        val fy = (interaction.pressPosition.y / size.height).coerceIn(0f, 1f)
-                        origin = Offset(0.5f + (fx - 0.5f) * OriginPull, 0.5f + (fy - 0.5f) * OriginPull)
-                    }
-                    launch { pressX.animateTo(1f, CycloSprings.GelPressX.float) }
-                    launch { pressY.animateTo(1f, CycloSprings.GelPressY.float) }
-                }
-                is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    // Se ainda não comprimiu (toque rápido), um impulso leva-o a comprimir antes de voltar.
-                    val impulseX = (1f - pressX.value).coerceAtLeast(0f) * QuickTapImpulse
-                    val impulseY = (1f - pressY.value).coerceAtLeast(0f) * QuickTapImpulse
-                    launch { pressX.animateTo(0f, CycloSprings.GelReleaseX.float, initialVelocity = impulseX) }
-                    launch { pressY.animateTo(0f, CycloSprings.GelReleaseY.float, initialVelocity = impulseY) }
-                }
-            }
-        }
-    }
 
     return this
         .clickable(
-            interactionSource = interactionSource,
+            interactionSource = press.interactions,
             indication = null,
             enabled = enabled,
             role = role,
@@ -102,9 +67,9 @@ fun Modifier.cycloPressable(
             },
         )
         .graphicsLayer {
-            lastSize.value = size
-            val px = pressX.value
-            val py = pressY.value
+            press.size = size
+            val px = press.x.value
+            val py = press.y.value
             if (px == 0f && py == 0f) return@graphicsLayer
             if (size.width <= 0f || size.height <= 0f) return@graphicsLayer
             // Quanto encolhe cada eixo (em píxeis), com o máximo em dp.
@@ -113,7 +78,7 @@ fun Modifier.cycloPressable(
             val shrinkY = (amount * size.height * HeightBias).coerceAtMost(MaxShrinkY.toPx())
             scaleX = 1f - px * shrinkX / size.width
             scaleY = 1f - py * shrinkY / size.height
-            transformOrigin = TransformOrigin(origin.x, origin.y)
+            transformOrigin = TransformOrigin(press.origin.x, press.origin.y)
         }
 }
 
@@ -132,7 +97,59 @@ private const val OriginPull = 0.35f
 /** Velocidade (fração por segundo) que um toque rápido dá ao gel, para comprimir antes de voltar. */
 private const val QuickTapImpulse = 9f
 
-/** Guarda o tamanho medido no desenho, fora do sistema de estado. */
-private class SizeHolder {
-    var value = androidx.compose.ui.geometry.Size.Zero
+/**
+ * O gel de um botão. Normalmente cada um tem o seu; um botão que passa de um ecrã para outro (a roda
+ * dentada que se transforma no X) partilha-o, para o ressalto não recomeçar a meio.
+ */
+@Stable
+class PressState internal constructor() {
+    internal val interactions = MutableInteractionSource()
+
+    // 0 = em repouso, 1 = carregado; abaixo de 0 = o ressalto ao largar (passa da forma original).
+    internal val x = Animatable(0f)
+    internal val y = Animatable(0f)
+
+    /** Onde o dedo tocou (fração do tamanho), guardado até ao fim do ressalto. */
+    internal var origin by mutableStateOf(Offset(0.5f, 0.5f))
+
+    /** O tamanho do botão no último desenho, sem ser estado: escrevê-lo não volta a desenhar nada. */
+    internal var size = Size.Zero
+
+    /** Quanto está carregado, para o ícone responder com o botão. */
+    val amount: Float get() = x.value
+}
+
+@Composable
+fun rememberPressState(): PressState {
+    val effects = LocalVisualEffects.current
+    val state = remember { PressState() }
+    LaunchedEffect(state, effects.animationsEnabled) {
+        if (!effects.animationsEnabled) {
+            state.x.snapTo(0f)
+            state.y.snapTo(0f)
+            return@LaunchedEffect
+        }
+        state.interactions.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    val size = state.size
+                    if (size.width > 0f && size.height > 0f) {
+                        val fx = (interaction.pressPosition.x / size.width).coerceIn(0f, 1f)
+                        val fy = (interaction.pressPosition.y / size.height).coerceIn(0f, 1f)
+                        state.origin = Offset(0.5f + (fx - 0.5f) * OriginPull, 0.5f + (fy - 0.5f) * OriginPull)
+                    }
+                    launch { state.x.animateTo(1f, CycloSprings.GelPressX.float) }
+                    launch { state.y.animateTo(1f, CycloSprings.GelPressY.float) }
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    // Se ainda não comprimiu (toque rápido), um impulso leva-o a comprimir antes de voltar.
+                    val impulseX = (1f - state.x.value).coerceAtLeast(0f) * QuickTapImpulse
+                    val impulseY = (1f - state.y.value).coerceAtLeast(0f) * QuickTapImpulse
+                    launch { state.x.animateTo(0f, CycloSprings.GelReleaseX.float, initialVelocity = impulseX) }
+                    launch { state.y.animateTo(0f, CycloSprings.GelReleaseY.float, initialVelocity = impulseY) }
+                }
+            }
+        }
+    }
+    return state
 }

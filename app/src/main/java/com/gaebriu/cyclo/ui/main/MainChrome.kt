@@ -54,7 +54,12 @@ import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.FigmaBlur
 import com.gaebriu.cyclo.ui.theme.figmaBlurPx
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.unit.Constraints
+import com.gaebriu.cyclo.ui.components.rememberPressState
+import com.gaebriu.cyclo.ui.theme.smoothStep
 import androidx.compose.ui.graphics.nativePaint
 
 // Medidas do Figma (frame de 393 x 852).
@@ -63,7 +68,7 @@ import androidx.compose.ui.graphics.nativePaint
  * a de três botões, com a Tracking, saiu na Cyclo 3.1).
  */
 val NavigationBarHeight = 72.dp
-private val NavigationBarWidth = 177.dp
+internal val NavigationBarWidth = 177.dp
 private val NavigationBarRadius = 39.dp
 
 /** Pílula do botão escolhido (feed-icon-background): 72 x 54 dp, a 9 dp das pontas. */
@@ -75,11 +80,18 @@ private val IndicatorInset = 9.dp
 private val IndicatorPitch = 87.dp
 
 /** A fila de baixo: a roda dentada, a barra e o "+", com 12 dp entre eles. */
-private val BottomBarWidth = 345.dp
+internal val BottomBarWidth = 345.dp
+
+/** Quanto a fila encolhe num ecrã mais estreito do que o do Figma. */
+@Composable
+internal fun bottomBarFit(): Float {
+    val available = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - CycloDimens.ScreenMargin * 2
+    return (available / BottomBarWidth).coerceIn(0.5f, 1f)
+}
 
 /** As faixas das bordas do ecrã (redesign 3.4), iguais em todos os ecrãs, de 0 a 100 % de #010101. */
 private val TopFadeHeight = 63.dp
-private val BottomFadeHeight = 120.dp
+internal val BottomFadeHeight = 120.dp
 
 // Brilho do topo ("fx background blur"): elipse de 432 x 267 dp com o topo no topo do ecrã e
 // 63 % de grupo. O gradiente vertical vai da cor de cima (até meio da elipse) à da base.
@@ -251,8 +263,8 @@ fun MainBottomBar(
     navigation: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val available = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - CycloDimens.ScreenMargin * 2
-    val fit = (available / BottomBarWidth).coerceIn(0.5f, 1f)
+    val fit = bottomBarFit()
+    val chrome = LocalCoverChrome.current
     // O [modifier] fica na densidade normal: a margem de baixo não encolhe.
     Box(modifier = modifier) {
         CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
@@ -261,9 +273,9 @@ fun MainBottomBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings)
+                CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings, press = chrome?.leading ?: rememberPressState())
                 navigation()
-                CycloRoundButton(iconPath = CycloAppIconPaths.AddLarge, contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier)
+                CycloRoundButton(iconPath = CycloAppIconPaths.AddLarge, contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = chrome?.trailing ?: rememberPressState())
             }
         }
     }
@@ -276,6 +288,7 @@ fun MainBottomBar(
  *
  * @param pagePosition de 0 (Feed) a 1 (rotinas guardadas), a posição contínua das páginas.
  * @param descriptions o nome de cada separador (TalkBack), pela ordem de [MainTab].
+ * @param fold de 0 (a barra) a 1 (um círculo, com os ícones recolhidos ao centro).
  */
 @Composable
 fun MainNavigationBar(
@@ -284,19 +297,26 @@ fun MainNavigationBar(
     onSelect: (MainTab) -> Unit,
     descriptions: List<String>,
     modifier: Modifier = Modifier,
+    fold: () -> Float = { 0f },
 ) {
     val effects = LocalVisualEffects.current
     val stretch: () -> Float = { pageStretch(pagePosition()) }
     val iconAmount: (Int) -> Float = { index -> (1f - kotlin.math.abs(pagePosition() - index)).coerceIn(0f, 1f) }
     Box(
         modifier = modifier
-            .size(NavigationBarWidth, NavigationBarHeight)
+            .layout { measurable, _ ->
+                val width = lerp(NavigationBarWidth.toPx(), NavigationBarHeight.toPx(), fold()).roundToInt()
+                val bar = measurable.measure(Constraints.fixed(width, NavigationBarHeight.roundToPx()))
+                layout(bar.width, bar.height) { bar.place(0, 0) }
+            }
             .cycloGlassPill(NavigationBarRadius)
             .drawBehind {
                 // icon-background: #A3A2A7 a 39 % em Luminosity, com a opacidade 39 % do nó.
                 val blend = effects.luminosity
                 val p = pagePosition().coerceIn(0f, (MainTab.entries.size - 1).toFloat())
-                val x = IndicatorInset.toPx() + IndicatorPitch.toPx() * p
+                val f = fold()
+                // Recolhida, a pílula vai para o centro com os ícones.
+                val x = lerp((size.width - NavigationBarWidth.toPx()) / 2f + IndicatorInset.toPx() + IndicatorPitch.toPx() * p, (size.width - IndicatorWidth.toPx()) / 2f, f)
                 // A meio caminho entre dois separadores, a pílula estica-se na largura e afina na
                 // altura (uma gota a passar de um lado para o outro); nos separadores tem a forma do
                 // Figma. Segue a mesma posição contínua (dedo, toque, voltar), separador a separador.
@@ -307,7 +327,7 @@ fun MainNavigationBar(
                 val top = IndicatorInset.toPx() + (IndicatorHeight.toPx() - height) / 2f
                 drawRoundRect(
                     color = CycloColors.TextSecondary,
-                    alpha = 0.39f * 0.39f,
+                    alpha = 0.39f * 0.39f * foldedAlpha(f),
                     topLeft = Offset(left, top),
                     size = Size(width, height),
                     cornerRadius = CornerRadius(NavigationBarRadius.toPx()),
@@ -315,7 +335,8 @@ fun MainNavigationBar(
                 )
             },
     ) {
-        Row(modifier = Modifier.padding(start = IndicatorInset, top = IndicatorInset)) {
+        // Sempre com a largura toda e centrada: a barra encolhe à volta dela.
+        Row(modifier = Modifier.requiredWidth(NavigationBarWidth).padding(start = IndicatorInset, top = IndicatorInset)) {
             MainTab.entries.forEach { tab ->
                 if (tab.ordinal > 0) Spacer(Modifier.width(IndicatorPitch - IndicatorWidth))
                 NavigationItem(
@@ -328,6 +349,14 @@ fun MainNavigationBar(
                     amount = { iconAmount(tab.ordinal) },
                     isSelected = selected == tab,
                     onClick = { onSelect(tab) },
+                    modifier = Modifier.graphicsLayer {
+                        val f = fold()
+                        translationX = IndicatorPitch.toPx() * (0.5f - tab.ordinal) * f
+                        scaleX = 1f - 0.4f * f
+                        scaleY = scaleX
+                        alpha = foldedAlpha(f)
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
                 )
             }
         }
@@ -341,9 +370,10 @@ private fun NavigationItem(
     amount: () -> Float,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(IndicatorWidth, IndicatorHeight)
             .cycloPressable(onClick = onClick, pressedScale = CycloMotion.IconButtonPressScale, role = Role.Tab)
             .semantics {
@@ -357,6 +387,9 @@ private fun NavigationItem(
         CycloIcon(path = iconPath, size = 24.dp, tint = CycloColors.TextPrimary, alpha = amount)
     }
 }
+
+/** A opacidade do que está dentro da barra enquanto ela se recolhe. */
+private fun foldedAlpha(fold: Float) = 1f - smoothStep(fold, 0.1f, 0.7f)
 
 /** Espaço a reservar por baixo do conteúdo para a barra de navegação não o tapar no fim do scroll. */
 fun navigationBarReserve(bottomInset: Dp): Dp = bottomInset + NavigationBarHeight + CycloDimens.ScreenMargin

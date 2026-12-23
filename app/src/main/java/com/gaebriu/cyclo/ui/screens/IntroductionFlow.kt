@@ -73,6 +73,12 @@ import com.gaebriu.cyclo.reminder.BedtimeReminder
 import com.gaebriu.cyclo.reminder.LogSleepReminder
 import com.gaebriu.cyclo.reminder.HydrationReminder
 import com.gaebriu.cyclo.ui.effects.LocalCoverDrag
+import com.gaebriu.cyclo.ui.main.LocalCoverChrome
+import com.gaebriu.cyclo.ui.main.PublishTopChrome
+import com.gaebriu.cyclo.ui.main.TopChromeState
+import com.gaebriu.cyclo.ui.main.coverChromeHidden
+import com.gaebriu.cyclo.ui.components.MorphGlyphs
+import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.components.IconMotion
 import com.gaebriu.cyclo.ui.components.IconMotionStyle
 import com.gaebriu.cyclo.ui.components.MaxRoutineNameLength
@@ -615,6 +621,31 @@ fun IntroductionFlow(
     val withSheet by animateFloatAsState(if (repeat.isSheetOpen) 0f else 1f, CycloMotion.FadeSpring, label = "buttonsWithSheet")
     val buttonsEnabled = !saving && !repeat.isOverlayOpen && (isEditor || step in EditorFirstStep..NotificationsStep)
 
+    // O editor abre a partir da fila de baixo do ecrã principal e fecha para lá (CoverChrome).
+    val coverChrome = if (isEditor) LocalCoverChrome.current else null
+    val latestOnClose by rememberUpdatedState(onClose)
+    fun lead() = if (isEditor && step == EditorFirstStep) latestOnClose() else navigate(-1)
+    fun advance() = if (isEditor && step == doneStep) saveEditor() else navigate(1)
+    if (isEditor) {
+        PublishTopChrome(
+            remember {
+                TopChromeState(
+                    close = MorphGlyphs.CloseToDown,
+                    back = MorphGlyphs.Down,
+                    toBack = toBack,
+                    onLeading = { if (canNavigate() || step == EditorFirstStep) lead() },
+                    editor = TopChromeState.Editor(
+                        toDone = toDone,
+                        extraDone = { saveIn * (1f - toDone()) },
+                        progress = progress,
+                        onTrailing = { if (canNavigate()) advance() },
+                    ),
+                )
+            },
+        )
+    }
+    val fixed = if (isEditor) Modifier.coverChromeHidden() else Modifier
+
     // O indicador entra ao fim do "Hello!", com fade e uma subida curta.
     val hintIn = remember { Animatable(if (step == 0) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -781,6 +812,7 @@ fun IntroductionFlow(
                 // indicador e 120 com botões.
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 MainEdgeFades(
+                    modifier = fixed,
                     topExtra = (statusTop - 24.dp).coerceAtLeast(0.dp),
                     topAmount = { if (isEditor) 1f else pages.value.coerceIn(0f, 1f) },
                     bottomHeight = { lerp(IntroHintBand, IntroButtonsBand, buttonsOpen()) + bottomInset - CycloDimens.MinBottomInset },
@@ -793,7 +825,7 @@ fun IntroductionFlow(
                         (step - firstCounted).coerceIn(1, countedPages),
                         countedPages,
                     ),
-                    modifier = Modifier
+                    modifier = fixed
                         .padding(top = introHeaderTop())
                         .padding(horizontal = CycloDimens.ScreenMargin)
                         .then(if (isEditor || step in 1..NotificationsStep) Modifier else Modifier.clearAndSetSemantics { }),
@@ -810,10 +842,12 @@ fun IntroductionFlow(
                     finishes = step == doneStep,
                     enabled = buttonsEnabled,
                     extraEnabled = buttonsEnabled && isEditor && unsaved && step != doneStep,
-                    onBack = { if (isEditor && step == EditorFirstStep) onClose() else navigate(-1) },
+                    onBack = { lead() },
+                    leadingPress = coverChrome?.leading ?: rememberPressState(),
+                    trailingPress = coverChrome?.trailing ?: rememberPressState(),
                     onNext = { navigate(1) },
                     onDone = { if (isEditor) saveEditor() else navigate(1) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
+                    modifier = fixed.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                 )
                 if (!isEditor) {
                     val start = stringResource(R.string.introduction_swipe_get_started)

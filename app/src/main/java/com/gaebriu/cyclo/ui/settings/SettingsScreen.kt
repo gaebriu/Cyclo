@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
@@ -135,6 +136,12 @@ import com.gaebriu.cyclo.ui.main.PromptCard
 import com.gaebriu.cyclo.ui.main.PromptSlot
 import com.gaebriu.cyclo.ui.screens.IntroSwipe
 import com.gaebriu.cyclo.ui.screens.introSwipeDecision
+import com.gaebriu.cyclo.ui.screens.PagePosition
+import com.gaebriu.cyclo.ui.main.LocalCoverChrome
+import com.gaebriu.cyclo.ui.main.PublishTopChrome
+import com.gaebriu.cyclo.ui.main.TopChromeState
+import com.gaebriu.cyclo.ui.main.coverChromeHidden
+import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
@@ -190,7 +197,6 @@ private val NavTextStart = 54.dp
  * A página principal, por baixo da subpágina que entra: recua para a esquerda este tanto da largura
  * (como no iOS) e escurece com o véu dos ecrãs que recuam.
  */
-private const val MainParallax = 0.3f
 
 /** O swipe para a direita só começa quando o movimento é pelo menos isto mais horizontal do que vertical. */
 private const val HorizontalDominance = 1.2f
@@ -306,18 +312,22 @@ fun SettingsScreen(
     // posição contínua das duas. Limiar fino, como as páginas (sem paragens antes do fim).
     var page by rememberSaveable { mutableIntStateOf(-1) }
     var shownPage by remember { mutableIntStateOf(page) }
-    val slide = remember { Animatable(if (page >= 0) 1f else 0f, visibilityThreshold = CycloMotion.PageThreshold) }
-    var dragging by remember { mutableStateOf(false) }
-    val dragSlide = remember { mutableFloatStateOf(0f) }
+    val slide = remember { PagePosition(if (page >= 0) 1f else 0f, scope) }
     // Cyclo 3.2.9: Settings - News (8003:114), um nível abaixo do About, com a sua própria posição
     // ([newsSlide]: 0 = About, 1 = News); o dedo e o voltar do Android mexem nela primeiro.
     var newsOpen by rememberSaveable { mutableStateOf(false) }
     var newsShown by remember { mutableStateOf(newsOpen) }
-    val newsSlide = remember { Animatable(if (newsOpen) 1f else 0f, visibilityThreshold = CycloMotion.PageThreshold) }
-    var dragNews by remember { mutableStateOf(false) }
-    val slideNow: () -> Float = { if (dragging && !dragNews) dragSlide.floatValue else slide.value }
-    val newsNow: () -> Float = { if (dragging && dragNews) dragSlide.floatValue else newsSlide.value }
-    val moving by remember { derivedStateOf { dragging || slide.isRunning || newsSlide.isRunning } }
+    val newsSlide = remember { PagePosition(if (newsOpen) 1f else 0f, scope) }
+    val slideNow: () -> Float = { slide.value }
+    val newsNow: () -> Float = { newsSlide.value }
+    val moving by remember { derivedStateOf { slide.dragging || slide.running || newsSlide.dragging || newsSlide.running } }
+    // As páginas que já saíram deixam de existir quando a mola assenta.
+    LaunchedEffect(Unit) {
+        snapshotFlow { slide.value <= 0f && page < 0 && !slide.dragging }.collect { if (it) shownPage = -1 }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { newsSlide.value <= 0f && !newsOpen && !newsSlide.dragging }.collect { if (it) newsShown = false }
+    }
     val pageSpring = if (effects.animationsEnabled) CycloSprings.Page.precise else CycloMotion.FadeSpring
     // O scroll de cada página (vive aqui: a faixa fixa de baixo lê-o). O da subpágina e o do News
     // voltam ao topo sempre que a página volta a entrar.
@@ -333,23 +343,30 @@ fun SettingsScreen(
         menu = SettingsMenu.None
         ageEditing = false
         focusManager.clearFocus()
-        scope.launch {
-            slide.animateTo(if (target >= 0) 1f else 0f, pageSpring, initialVelocity = velocity)
-            if (page < 0) shownPage = -1
-        }
+        slide.springTo(if (target >= 0) 1f else 0f, pageSpring, velocity)
     }
 
     /** Abre ([open]) ou fecha o Settings - News, a partir de onde está. */
     fun showNews(open: Boolean, velocity: Float = newsSlide.velocity) {
         newsOpen = open
         if (open) newsShown = true
-        scope.launch {
-            newsSlide.animateTo(if (open) 1f else 0f, pageSpring, initialVelocity = velocity)
-            if (!newsOpen) newsShown = false
-        }
+        newsSlide.springTo(if (open) 1f else 0f, pageSpring, velocity)
     }
 
     val overlayOpen = menu != SettingsMenu.None || githubOpen || ageEditing
+
+    // O botão de baixo: fecha as definições ou volta à página anterior.
+    val latestOnClose by rememberUpdatedState(onClose)
+    val onButton = remember {
+        {
+            when {
+                page < 0 -> latestOnClose()
+                newsOpen -> showNews(false)
+                else -> goTo(-1)
+            }
+        }
+    }
+    PublishTopChrome(remember { TopChromeState(MorphGlyphs.CloseToBack, MorphGlyphs.Back, toBack = slideNow, onLeading = onButton) })
 
     // Arrastar para baixo: o ecrã desce com o dedo (ver [LocalCoverDrag]). O scroll das páginas anda
     // primeiro; o ecrã só segue o que sobra no topo (o mesmo gesto das Introduction, [IntroSwipe]).
@@ -357,7 +374,8 @@ fun SettingsScreen(
     val dismissSwipe = remember(coverDrag) {
         IntroSwipe(object : IntroSwipe.Target {
             override fun begin(): Boolean =
-                coverDrag != null && !latestOverlayOpen && !dragging && coverDrag.start()
+                // Quando o dedo leva a página, o botão fica à vista e transforma-se com ela.
+                (coverDrag != null && !latestOverlayOpen && !slide.dragging && !newsSlide.dragging && coverDrag.start()).also { if (it) chrome.show() }
 
             override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
 
@@ -372,14 +390,15 @@ fun SettingsScreen(
         val news = newsOpen
         val target = if (news) newsSlide else slide
         try {
+            target.grab()
             progress.collect { event ->
                 gesture.add(event.progress)
-                target.snapTo(1f - event.progress * CycloMotion.PageBackReach)
+                target.moveTo(1f - event.progress * CycloMotion.PageBackReach)
             }
             val velocity = -gesture.progressPerSecond * CycloMotion.PageBackReach
             if (news) showNews(false, velocity) else goTo(-1, velocity)
         } catch (e: CancellationException) {
-            scope.launch { target.animateTo(1f, pageSpring, initialVelocity = -gesture.progressPerSecond * CycloMotion.PageBackReach) }
+            target.springTo(1f, pageSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
         }
     }
 
@@ -394,7 +413,9 @@ fun SettingsScreen(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val width = size.width.toFloat()
-            if (latestPage < 0 || latestOverlayOpen || width <= 0f) return@awaitEachGesture
+            // Também a meio de fechar: a subpágina agarra-se e volta para trás.
+            val between = slide.running || newsSlide.running
+            if ((latestPage < 0 && !between) || latestOverlayOpen || width <= 0f) return@awaitEachGesture
             val left = gestureInsets.getLeft(this@pointerInput, layoutDirection)
             val right = gestureInsets.getRight(this@pointerInput, layoutDirection)
             if (down.position.x < left || down.position.x > width - right) return@awaitEachGesture
@@ -405,27 +426,26 @@ fun SettingsScreen(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                 if (!change.pressed) return@awaitEachGesture
                 val total = change.position - down.position
-                if (total.x > slop && total.x > abs(total.y) * HorizontalDominance) {
+                val across = if (between) abs(total.x) else total.x
+                if (across > slop && across > abs(total.y) * HorizontalDominance) {
                     change.consume()
                     claimed = change
-                } else if (abs(total.y) > slop || total.x < -slop) {
+                } else if (abs(total.y) > slop || abs(total.x) > slop) {
                     return@awaitEachGesture
                 } else {
                     val final = awaitPointerEvent(PointerEventPass.Final)
                     if (final.changes.any { it.isConsumed }) return@awaitEachGesture
                 }
             }
-            val news = latestNewsOpen
+            val news = latestNewsOpen || newsSlide.running
             val target = if (news) newsSlide else slide
+            val shownIndex = shownPage
             val from = target.value
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(claimed)
-            scope.launch { target.stop() }
-            dragSlide.floatValue = from
-            dragNews = news
-            dragging = true
+            target.grab()
             fun follow(x: Float) {
-                dragSlide.floatValue = (from - (x - down.position.x) / width).coerceIn(0f, 1f)
+                target.moveTo((from - (x - down.position.x) / width).coerceIn(0f, 1f))
             }
             follow(claimed.position.x)
             var completed = true
@@ -443,17 +463,8 @@ fun SettingsScreen(
             }
             // Velocidade em páginas por segundo, positiva para fechar (o dedo para a direita).
             val velocity = if (completed) tracker.calculateVelocity().x / width else 0f
-            val shown = dragSlide.floatValue
-            val close = completed && introSwipeDecision(1f - shown, velocity) > 0
-            scope.launch {
-                target.snapTo(shown)
-                dragging = false
-                when {
-                    !close -> target.animateTo(1f, pageSpring, initialVelocity = -velocity)
-                    news -> showNews(false, -velocity)
-                    else -> goTo(-1, -velocity)
-                }
-            }
+            val close = introSwipeDecision(1f - target.value, velocity) > 0
+            if (news) showNews(!close, -velocity) else goTo(if (close) -1 else shownIndex, -velocity)
         }
     }
 
@@ -488,7 +499,7 @@ fun SettingsScreen(
         val pages = rememberBackdropLayer()
         Box(modifier = Modifier.fillMaxSize().backdropSource(screen)) {
         Box(modifier = Modifier.fillMaxSize().backdropSource(pages)) {
-            // A página principal: recua para a esquerda e escurece enquanto a subpágina entra.
+            // As páginas estão lado a lado: a subpágina empurra a principal, e o News empurra o About.
             SettingsPageFrame(
                 title = stringResource(R.string.settings_title),
                 buttonIcon = CycloAppIconPaths.CloseLarge,
@@ -501,9 +512,8 @@ fun SettingsScreen(
                     val s = slideNow()
                     // Toda tapada: não se desenha (fica composta, com o scroll).
                     alpha = if (s >= 1f) 0f else 1f
-                    if (effects.animationsEnabled) translationX = -MainParallax * s * size.width
+                    if (effects.animationsEnabled) translationX = -s * size.width
                 },
-                veil = { slideNow() },
                 scroll = mainScroll,
                 ownChrome = false,
             ) {
@@ -540,10 +550,9 @@ fun SettingsScreen(
                         val n = newsNow()
                         // Com o News todo por cima, o About não se desenha.
                         if (n >= 1f) alpha = 0f
-                        else if (effects.animationsEnabled) translationX = (1f - s) * size.width - MainParallax * n * size.width
+                        else if (effects.animationsEnabled) translationX = (1f - s - n) * size.width
                         else alpha = s
                     },
-                    veil = { newsNow() },
                     scroll = subScroll,
                     ownChrome = false,
                 ) {
@@ -674,19 +683,13 @@ fun SettingsScreen(
         // com o deslize nem com o scroll.
         val bandsTopExtra = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 24.dp).coerceAtLeast(0.dp)
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pages)) {
-            MainEdgeFades(topExtra = bandsTopExtra)
+            MainEdgeFades(topExtra = bandsTopExtra, modifier = Modifier.coverChromeHidden())
             // Um só botão, sempre no mesmo sítio: o X passa a seta com o deslize (o dedo, a mola e o voltar
             // do sistema) e volta. Entre o About e as novidades continua a ser a seta.
             val closes = page < 0
             SettingsPageButton(
                 description = stringResource(if (closes) R.string.close else R.string.back),
-                onClick = {
-                    when {
-                        closes -> onClose()
-                        newsOpen -> showNews(false, 0f)
-                        else -> goTo(-1, 0f)
-                    }
-                },
+                onClick = onButton,
                 chrome = chrome,
             ) {
                 MorphIcon(
@@ -797,7 +800,7 @@ fun SettingsScreen(
  * Uma página das definições (a principal e cada subpágina têm o mesmo esqueleto do Figma): fundo
  * #010101 opaco, o título a 63 dp (com [description] 15 dp por baixo), o conteúdo com scroll 24 dp
  * depois ([headerGap]), as faixas das bordas e, em baixo ao centro, o botão redondo de 72 dp
- * (close-b na principal, back-b nas subpáginas). [veil] escurece a página quando outra entra por cima.
+ * (close-b na principal, back-b nas subpáginas).
  */
 @Composable
 internal fun SettingsPageFrame(
@@ -811,7 +814,6 @@ internal fun SettingsPageFrame(
     modifier: Modifier = Modifier,
     description: String? = null,
     headerGap: Dp = HeaderToContent,
-    veil: (() -> Float)? = null,
     scroll: ScrollState = rememberScrollState(),
     // Cyclo 3.2.9: nas definições, as faixas e o botão ficam numa camada fixa por cima de todas as
     // páginas (SettingsScreen); só o Arquivo, sozinho, os desenha aqui.
@@ -856,21 +858,11 @@ internal fun SettingsPageFrame(
 
         if (content0 != null) {
             CompositionLocalProvider(LocalBackdrop provides Backdrop.of(content0)) {
-                MainEdgeFades(topExtra = topExtra)
+                MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
                 SettingsPageButton(buttonDescription, onButton, chrome) {
                     CycloIcon(path = buttonIcon, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
                 }
             }
-        }
-
-        // Véu #010101 a 24 % quando outra página está por cima (como os ecrãs que recuam).
-        if (veil != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = CycloMotion.BackgroundOverlayAlpha * veil().coerceIn(0f, 1f) }
-                    .background(CycloColors.Background),
-            )
         }
     }
 }
@@ -887,8 +879,14 @@ private fun SettingsPageButton(
         CycloDimens.MinBottomInset,
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
-    Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomInset), contentAlignment = Alignment.BottomCenter) {
-        CycloRoundButton(contentDescription = description, onClick = onClick, modifier = Modifier.chromeHidden(chrome), icon = icon)
+    Box(modifier = Modifier.fillMaxSize().coverChromeHidden().padding(bottom = bottomInset), contentAlignment = Alignment.BottomCenter) {
+        CycloRoundButton(
+            contentDescription = description,
+            onClick = onClick,
+            modifier = Modifier.chromeHidden(chrome),
+            press = LocalCoverChrome.current?.leading ?: rememberPressState(),
+            icon = icon,
+        )
     }
 }
 

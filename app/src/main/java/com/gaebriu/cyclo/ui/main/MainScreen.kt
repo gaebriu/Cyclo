@@ -78,7 +78,13 @@ import com.gaebriu.cyclo.ui.theme.rubberBand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -432,7 +438,35 @@ fun MainScreen(
     val showFeed = keepBoth || feedInView
     val showSaved = keepBoth || savedInView
 
+    // O que a fila de baixo é, para a passagem para a página de cima (CoverChrome).
+    val coverChrome = LocalCoverChrome.current
+    val latestActions by rememberUpdatedState(actions)
+    val latestArchived by rememberUpdatedState(data.archived)
+    val chromeState = remember {
+        MainChromeState(
+            tab = { MainTab.entries[selected.coerceIn(FeedPage, LastPage)] },
+            position = position,
+            onSelect = ::selectTab,
+            onSettings = {
+                focusManager.clearFocus()
+                latestActions.onOpenSettings()
+            },
+            // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
+            onAdd = { if (latestArchived.isEmpty()) latestActions.onCreateRoutine() else addMenuOpen = true },
+        )
+    }
+    SideEffect { coverChrome?.main = chromeState }
+    val screenHeight = remember { floatArrayOf(0f) }
+
     Box(modifier = modifier.fillMaxSize().then(touchWatch)) {
+        // O fundo e as páginas são a parte da fita que sobe quando outra página abre por baixo delas;
+        // as faixas e a fila de baixo ficam no sítio.
+        Box(
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                screenHeight[0] = size.height
+                if (effects.animationsEnabled) translationY = -covered() * size.height
+            },
+        ) {
         // Fundo e brilho: o que está por baixo de tudo.
         Box(
             modifier = Modifier
@@ -525,8 +559,20 @@ fun MainScreen(
             }
         }
 
+            // Ao subir, o fim da página leva a sombra que a faixa de baixo lhe dava parada: um cartão
+            // a meio apaga-se, em vez de acabar cortado a direito.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(BottomFadeHeight)
+                    .graphicsLayer { alpha = (covered() * screenHeight[0] / size.height).coerceIn(0f, 1f) }
+                    .background(PageEndShade),
+            )
+        }
+
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
-            MainEdgeFades(topExtra = topExtra)
+            MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
 
             val addLabel = stringResource(R.string.main_add_routine)
             val settingsLabel = stringResource(R.string.main_settings)
@@ -534,17 +580,14 @@ fun MainScreen(
             val savedTabLabel = stringResource(R.string.main_tab_saved)
             MainBottomBar(
                 settingsLabel = settingsLabel,
-                onSettings = {
-                    focusManager.clearFocus()
-                    actions.onOpenSettings()
-                },
+                onSettings = chromeState.onSettings,
                 addLabel = addLabel,
-                // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
-                onAdd = { if (data.archived.isEmpty()) actions.onCreateRoutine() else addMenuOpen = true },
+                onAdd = chromeState.onAdd,
                 addModifier = Modifier.onGloballyPositioned { addBounds[0] = it.boundsInWindow() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInset)
+                    .coverChromeHidden()
                     .staggeredReveal(reveal, FeedRevealItems.NavigationBar, rise = CycloMotion.FeedRevealRise * 2)
                     .chromeHidden(chromeHide),
             ) {
@@ -605,6 +648,8 @@ private fun MainPage(
         content()
     }
 }
+
+private val PageEndShade = Brush.verticalGradient(listOf(Color.Transparent, CycloColors.Background))
 
 /** Quanto depois da entrada do Feed a outra página passa a ficar composta (com tudo parado). */
 private const val KeepPagesAfterRevealMs = 1_500L
