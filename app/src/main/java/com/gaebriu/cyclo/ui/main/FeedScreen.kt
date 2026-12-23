@@ -2,6 +2,7 @@
 
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
+import com.gaebriu.cyclo.ui.components.WeightMorphText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -975,7 +976,7 @@ private fun SleepFactorsCard(selected: Set<SleepFactor>, onToggle: (SleepFactor)
 
 /**
  * Uma opção (intense-exercise...): 49 dp, raio 15, #A3A2A7 a 15 % em Luminosity, texto Medium.
- * Escolhida, o texto passa a Bold e ganha a borda (2 dp, gradiente vertical #A3A2A7 a 15 %, 0 % de
+ * Escolhida, o texto engrossa até Bold ([WeightMorphText]) e ganha a borda (2 dp, gradiente vertical #A3A2A7 a 15 %, 0 % de
  * 25 a 75 %, 15 %), a sombra interior (0, 6, desfoque 9) e o visto; a mudança faz-se com uma mola.
  */
 @Composable
@@ -1033,7 +1034,13 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
             .padding(horizontal = CardPadding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(text = label, style = if (isSelected) CycloType.CardTitle else CycloType.CardValue, modifier = Modifier.padding(vertical = 6.dp).padding(end = 24.dp))
+        WeightMorphText(
+            text = label,
+            bold = isSelected,
+            weight = { on },
+            style = CycloType.CardValue,
+            modifier = Modifier.padding(vertical = 6.dp).padding(end = 24.dp),
+        )
         CycloIcon(
             path = CycloAppIconPaths.SmallCheck,
             size = 15.dp,

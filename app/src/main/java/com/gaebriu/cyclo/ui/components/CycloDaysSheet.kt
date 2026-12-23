@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
@@ -149,12 +148,12 @@ private fun DayChip(day: Weekday, selected: Boolean, onToggle: () -> Unit) {
             .drawBehind { drawDay(progress, blend) },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        WeightMorphText(
             text = letter,
-            style = CycloType.Button.copy(
-                color = lerp(DayLetterOff, CycloColors.TextPrimary, progress),
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            ),
+            bold = selected,
+            weight = { progress },
+            style = CycloType.Button,
+            color = { lerp(DayLetterOff, CycloColors.TextPrimary, progress) },
         )
     }
 }
