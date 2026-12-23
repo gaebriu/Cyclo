@@ -100,7 +100,8 @@ import kotlin.math.roundToInt
  * @param onStepChange o índice (em [levels]) do ponto mais perto da bola, enquanto ela anda (ex.: o
  *        texto por cima do medidor do sono muda com ela).
  * @param above o que anda por cima da bola, a 15 dp do medidor (a cara do emotion-meter): lê a posição
- *        dela no mesmo fotograma, com o dedo, a mola e a resistência das pontas.
+ *        dela no mesmo fotograma, com o dedo, a mola e a resistência das pontas. Recebe essa posição
+ *        em [levels] (0 = o melhor), contínua, para se transformar com ela.
  */
 @Composable
 fun CycloMeter(
@@ -110,7 +111,7 @@ fun CycloMeter(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onStepChange: (Int) -> Unit = {},
-    above: (@Composable () -> Unit)? = null,
+    above: (@Composable (position: () -> Float) -> Unit)? = null,
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
@@ -265,7 +266,7 @@ fun CycloMeter(
                 Modifier
                     .padding(bottom = 15.dp)
                     .graphicsLayer { translationX = ballInset + trackWidth.floatValue * drawnPosition() - size.width / 2f },
-            ) { above() }
+            ) { above { (1f - drawnPosition()) * last } }
         }
         Box(
             modifier = Modifier

@@ -7,8 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
@@ -80,6 +82,25 @@ fun PlusToCloseIcon(progress: () -> Float) {
         plusToClose(progress(), strokes)
         scale(density, density, Offset.Zero) { drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary) }
     }
+}
+
+/**
+ * O microfone (grelha de 24) a [t] do caminho até ao X: a cápsula afina e deita-se num braço, o arco que
+ * a segura endireita-se no outro, e o pé recolhe-se no meio. [path] é só para reutilizar.
+ */
+internal fun DrawScope.drawMicToClose(t: Float, color: Color, path: Path) {
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float, width: Float) =
+        drawLine(color, Offset(x1, y1), Offset(x2, y2), width, StrokeCap.Round)
+    line(lerp(12f, 6.4f, t), lerp(5.21f, 6.4f, t), lerp(12f, 17.6f, t), lerp(11.11f, 17.6f, t), lerp(7.07f, GlyphStroke, t))
+    line(12f, lerp(17.6f, 12f, t), 12f, lerp(20.65f, 12f, t), lerp(2.42f, GlyphStroke, t))
+    path.rewind()
+    path.moveTo(lerp(5.48f, 6.4f, t), lerp(12.33f, 17.6f, t))
+    path.cubicTo(
+        lerp(6.7f, 10.13f, t), lerp(19.35f, 13.87f, t),
+        lerp(17.3f, 13.87f, t), lerp(19.35f, 10.13f, t),
+        lerp(18.52f, 17.6f, t), lerp(12.33f, 6.4f, t),
+    )
+    drawPath(path, color, style = Stroke(lerp(2.42f, GlyphStroke, t), cap = StrokeCap.Round))
 }
 
 /** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */
