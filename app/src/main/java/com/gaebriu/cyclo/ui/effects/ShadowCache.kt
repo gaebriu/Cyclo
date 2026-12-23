@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.nativePaint
 
 /**
@@ -70,23 +69,12 @@ class ShadowCache {
     /**
      * A sombra exterior de [shape] (do tamanho [DrawScope.size]): a forma desfocada ([cssBlurPx],
      * como o Figma o indica), deslocada [offset], a [color], só FORA da forma ("show behind" desligado).
-     *
-     * Uma forma a crescer (um menu a sair do botão): [at] é onde ela está agora e [clip] o contorno, e a
-     * máscara continua a ser a de [shape], a forma final, sem desfocar uma nova por fotograma.
      */
-    fun drawDropShadow(
-        scope: DrawScope,
-        shape: Path,
-        cssBlurPx: Float,
-        color: Color,
-        offset: Offset,
-        at: Rect? = null,
-        clip: Path = shape,
-    ) = with(scope) {
+    fun drawDropShadow(scope: DrawScope, shape: Path, cssBlurPx: Float, color: Color, offset: Offset) = with(scope) {
         if (color.alpha <= 0f) return
         prepare(this, shape, cssBlurPx, inner = false, offset = Offset.Zero)
-        clipPath(clip, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
-            if (at == null || at == Rect(Offset.Zero, size)) drawMask(this, color, offset) else drawQuarters(this, color, at.translate(offset))
+        clipPath(shape, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
+            drawMask(this, color, offset)
         }
     }
 
@@ -104,7 +92,7 @@ class ShadowCache {
     /**
      * A sombra interior de [shape]: o que fica fora da forma, deslocado [offset] e desfocado, visto
      * por dentro (como [drawInnerShadow]). [blendMode]: beta-3.2, as sombras interiores em
-     * Luminosity do vidro (navigation-bar, mini-menu). [at] e [clip]: ver [drawDropShadow].
+     * Luminosity do vidro (navigation-bar, mini-menu).
      */
     fun drawInnerShadow(
         scope: DrawScope,
@@ -114,48 +102,18 @@ class ShadowCache {
         offset: Offset,
         blendMode: BlendMode = BlendMode.SrcOver,
         pill: Boolean = false,
-        at: Rect? = null,
-        clip: Path = shape,
     ) = with(scope) {
         if (color.alpha <= 0f) return
         prepare(this, shape, cssBlurPx, inner = true, offset = offset, pill = pill)
-        clipPath(clip) {
-            if (at == null || at == Rect(Offset.Zero, size)) drawMask(this, color, Offset.Zero, blendMode) else drawQuarters(this, color, at, blendMode)
-        }
-    }
-
-    /** A máscara noutro tamanho: cada canto fica como é, e o meio encurta-se (ou estica um pouco). */
-    private fun drawQuarters(scope: DrawScope, color: Color, at: Rect, blendMode: BlendMode = BlendMode.SrcOver) = with(scope) {
-        val mask = image ?: return
-        tintFor(color)
-        val target = at.inflate(-area.left)
-        val xs = intArrayOf(target.left.roundToInt(), target.center.x.roundToInt(), target.right.roundToInt())
-        val ys = intArrayOf(target.top.roundToInt(), target.center.y.roundToInt(), target.bottom.roundToInt())
-        val scale = mask.width / area.width
-        val srcW = (target.width / 2f * scale).roundToInt().coerceIn(1, (mask.width / 2).coerceAtLeast(1))
-        val srcH = (target.height / 2f * scale).roundToInt().coerceIn(1, (mask.height / 2).coerceAtLeast(1))
-        for (row in 0..1) for (column in 0..1) {
-            drawImage(
-                image = mask,
-                srcOffset = IntOffset(if (column == 0) 0 else mask.width - srcW, if (row == 0) 0 else mask.height - srcH),
-                srcSize = IntSize(srcW, srcH),
-                dstOffset = IntOffset(xs[column], ys[row]),
-                dstSize = IntSize(xs[column + 1] - xs[column], ys[row + 1] - ys[row]),
-                colorFilter = tint,
-                blendMode = blendMode,
-            )
-        }
-    }
-
-    private fun tintFor(color: Color) {
-        if (tint != null && color == tintColor) return
-        tintColor = color
-        tint = ColorFilter.tint(color, BlendMode.SrcIn)
+        clipPath(shape) { drawMask(this, color, Offset.Zero, blendMode) }
     }
 
     private fun drawMask(scope: DrawScope, color: Color, shift: Offset, blendMode: BlendMode = BlendMode.SrcOver) = with(scope) {
         val mask = image ?: return
-        tintFor(color)
+        if (tint == null || color != tintColor) {
+            tintColor = color
+            tint = ColorFilter.tint(color, BlendMode.SrcIn)
+        }
         val left = (area.left + shift.x).toInt()
         val top = (area.top + shift.y).toInt()
         if (stretch == 0f) {
