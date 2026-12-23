@@ -2,6 +2,7 @@
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -442,6 +443,12 @@ fun MainScreen(
     val coverChrome = LocalCoverChrome.current
     val latestActions by rememberUpdatedState(actions)
     val latestArchived by rememberUpdatedState(data.archived)
+    // O "+" roda até ser um X com a mola do menu que abre, e volta com ela.
+    val adding = animateFloatAsState(
+        targetValue = if (addMenuOpen) 1f else 0f,
+        animationSpec = if (addMenuOpen) CycloMotion.MenuOpenSpring else CycloMotion.MenuCloseSpring,
+        label = "adding",
+    )
     val chromeState = remember {
         MainChromeState(
             tab = { MainTab.entries[selected.coerceIn(FeedPage, LastPage)] },
@@ -452,7 +459,8 @@ fun MainScreen(
                 latestActions.onOpenSettings()
             },
             // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
-            onAdd = { if (latestArchived.isEmpty()) latestActions.onCreateRoutine() else addMenuOpen = true },
+            onAdd = { if (latestArchived.isEmpty()) latestActions.onCreateRoutine() else addMenuOpen = !addMenuOpen },
+            adding = { adding.value },
         )
     }
     SideEffect { coverChrome?.main = chromeState }
@@ -574,7 +582,7 @@ fun MainScreen(
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
             MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
 
-            val addLabel = stringResource(R.string.main_add_routine)
+            val addLabel = stringResource(if (addMenuOpen) R.string.close else R.string.main_add_routine)
             val settingsLabel = stringResource(R.string.main_settings)
             val feedTabLabel = stringResource(R.string.main_tab_feed)
             val savedTabLabel = stringResource(R.string.main_tab_saved)
@@ -583,6 +591,7 @@ fun MainScreen(
                 onSettings = chromeState.onSettings,
                 addLabel = addLabel,
                 onAdd = chromeState.onAdd,
+                adding = chromeState.adding,
                 addModifier = Modifier.onGloballyPositioned { addBounds[0] = it.boundsInWindow() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

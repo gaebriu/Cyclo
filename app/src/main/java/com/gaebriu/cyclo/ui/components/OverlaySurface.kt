@@ -54,4 +54,4 @@ fun Modifier.cycloOverlaySurface(cornerRadius: Dp = CycloDimens.CornerRadius, ve
 }
 
 /** A sombra dos menus, folhas e undo-action: preto a 24 %. */
-private val OverlayShadowColor = Color.Black.copy(alpha = 0.24f)
+internal val OverlayShadowColor = Color.Black.copy(alpha = 0.24f)

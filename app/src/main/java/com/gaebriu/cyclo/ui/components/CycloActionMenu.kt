@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -51,11 +53,14 @@ fun CycloActionMenu(
     modifier: Modifier = Modifier,
     veil: Boolean = false,
 ) {
+    val scroll = rememberScrollState()
     Column(
         modifier = modifier
             .then(if (items.any { it.hint != null }) Modifier.widthIn(max = MaxWidth) else Modifier)
             .width(IntrinsicSize.Max)
-            .cycloOverlaySurface(veil = veil)
+            .menuSurface(veil)
+            // Só anda quando o menu não cabe no espaço que tem.
+            .verticalScroll(scroll, enabled = scroll.maxValue > 0)
             .padding(vertical = MenuPadding),
     ) {
         items.forEachIndexed { index, item ->
@@ -64,15 +69,16 @@ fun CycloActionMenu(
                 choice = selectedIndex >= 0,
                 isSelected = index == selectedIndex,
                 onClick = { onItemClick(index) },
+                modifier = Modifier.menuItemReveal(index),
             )
         }
     }
 }
 
 @Composable
-private fun ActionMenuRow(item: ActionMenuItem, choice: Boolean, isSelected: Boolean, onClick: () -> Unit) {
+private fun ActionMenuRow(item: ActionMenuItem, choice: Boolean, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = RowHeight)
             .cycloPressable(onClick = onClick, pressedScale = 0.97f, role = if (choice) Role.RadioButton else Role.Button)
