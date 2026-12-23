@@ -39,6 +39,7 @@ class ChromeHide internal constructor(private val scope: CoroutineScope) {
         scope.launch { hidden.animateTo(1f, CycloSprings.ContentOut.float) }
     }
 
+    /** Volta a mostrar (também quando o arrasto passou a levar a página inteira). */
     internal fun show() {
         // Voltar é mais calmo do que sair (como os ecrãs: sair é mais rápido do que entrar).
         scope.launch { hidden.animateTo(0f, CycloSprings.VeilOut.float) }

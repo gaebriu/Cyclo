@@ -27,6 +27,7 @@ import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.effects.rememberChromeHide
 import com.gaebriu.cyclo.ui.effects.trackChromeHide
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
+import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.screens.IntroSwipe
 import com.gaebriu.cyclo.ui.settings.SettingsPageFrame
 import com.gaebriu.cyclo.ui.theme.CycloDimens
@@ -64,13 +65,18 @@ fun ArchivedRoutinesScreen(
     val coverDrag = LocalCoverDrag.current
     val dismissSwipe = remember(coverDrag) {
         IntroSwipe(object : IntroSwipe.Target {
-            override fun begin(): Boolean = coverDrag != null && coverDrag.start()
+            // Quando o dedo leva a página, o botão fica à vista e transforma-se com ela.
+            override fun begin(): Boolean = (coverDrag != null && coverDrag.start()).also { if (it) chrome.show() }
 
             override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
 
             override fun release(pagesPerSecond: Float) = coverDrag?.release(-pagesPerSecond) ?: Unit
         }, downOnly = true)
     }
+
+    PublishTopChrome(
+        remember { TopChromeState(MorphGlyphs.CloseToBack, MorphGlyphs.Back, toBack = { 0f }, onLeading = { latestOnClose() }) },
+    )
 
     Box(
         modifier = Modifier

@@ -86,7 +86,8 @@ fun CycloRoundButton(
     modifier: Modifier = Modifier,
     accent: Boolean = false,
     enabled: Boolean = true,
-) = CycloRoundButton(contentDescription, onClick, modifier, accent, enabled) {
+    press: PressState = rememberPressState(),
+) = CycloRoundButton(contentDescription, onClick, modifier, accent, enabled, press) {
     CycloIcon(path = iconPath, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
 }
 
@@ -98,12 +99,13 @@ fun CycloRoundButton(
     modifier: Modifier = Modifier,
     accent: Boolean = false,
     enabled: Boolean = true,
+    press: PressState = rememberPressState(),
     icon: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
             .size(CycloDimens.RoundButtonSize)
-            .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale)
+            .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale, press = press)
             .semantics { this.contentDescription = contentDescription }
             .then(if (accent) Modifier.accentCircle() else Modifier.cycloGlassPill(CycloDimens.RoundButtonSize / 2)),
         contentAlignment = Alignment.Center,

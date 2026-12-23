@@ -3,6 +3,8 @@
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import com.gaebriu.cyclo.ui.components.drawGlyph
 import com.gaebriu.cyclo.ui.components.MorphIcon
+import com.gaebriu.cyclo.ui.components.PressState
+import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.text.style.TextAlign
@@ -81,7 +83,7 @@ internal val IconToTitle = 24.dp
 internal val HintBottomGap = 27.dp - (CycloDimens.TouchTarget - 19.dp) / 2
 
 /** Entre dois botões redondos. */
-private val ButtonGap = 24.dp
+internal val ButtonGap = 24.dp
 
 /** A passagem do indicador a botões: aqui as duas setas já são uma só, a do next-b. */
 private const val ArrowsMeetAt = 0.38f
@@ -119,6 +121,8 @@ internal fun IntroButtons(
     onNext: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingPress: PressState = rememberPressState(),
+    trailingPress: PressState = rememberPressState(),
 ) {
     fun reachable(enabled: Boolean) = if (enabled) Modifier else Modifier.clearAndSetSemantics { }
     Layout(
@@ -129,6 +133,7 @@ internal fun IntroButtons(
                 onClick = onBack,
                 enabled = enabled,
                 modifier = reachable(enabled),
+                press = leadingPress,
             ) {
                 MorphIcon(from = MorphGlyphs.CloseToDown, to = MorphGlyphs.Down, progress = toBack)
             }
@@ -146,6 +151,7 @@ internal fun IntroButtons(
                 accent = true,
                 enabled = enabled,
                 modifier = reachable(enabled),
+                press = trailingPress,
             ) {
                 MorphIcon(
                     from = MorphGlyphs.Up,

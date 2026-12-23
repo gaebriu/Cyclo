@@ -35,6 +35,9 @@ object MorphGlyphs {
     /** check: a haste da seta deita-se no braço comprido e a ponta esquerda desce para o curto. */
     val Check = MorphGlyph(CycloAppIconPaths.CheckLarge, floatArrayOf(9.55f, 16.58f, 18.71f, 7.39f, 9.55f, 16.58f, 5.27f, 12.28f, 18.71f, 7.39f, 18.71f, 7.39f))
 
+    /** add: a barra de cima a baixo é a haste da seta; a outra abre-se ao meio e dá as duas pontas. */
+    val Plus = MorphGlyph(CycloAppIconPaths.AddLarge, floatArrayOf(12f, 18.16f, 12f, 5.84f, 12f, 12f, 5.84f, 12f, 12f, 12f, 18.16f, 12f))
+
     /** close: um braço é a haste; o outro abre-se ao meio e dá as duas pontas da seta. */
     val CloseToDown = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(6.4f, 6.4f, 17.6f, 17.6f, 12f, 12f, 6.4f, 17.6f, 12f, 12f, 17.6f, 6.4f))
     val CloseToBack = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(17.6f, 17.6f, 6.4f, 6.4f, 12f, 12f, 17.6f, 6.4f, 12f, 12f, 6.4f, 17.6f))
@@ -42,6 +45,11 @@ object MorphGlyphs {
 
 /** A espessura dos traços na grelha de 24. */
 internal const val GlyphStroke = 2.65f
+
+/** Os traços a meio caminho ([t]) entre [from] e [to], em [out]. */
+internal fun lerpStrokes(from: FloatArray, to: FloatArray, t: Float, out: FloatArray) {
+    for (i in out.indices) out[i] = lerp(from[i], to[i], t)
+}
 
 /** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */
 internal fun DrawScope.drawGlyph(from: FloatArray, to: FloatArray, t: Float, color: Color, stroke: Float = GlyphStroke) {

@@ -68,10 +68,6 @@ object CycloMotion {
      */
     const val PageBackReach = 0.35f
 
-    /** Ecrã que recua por baixo de outro: zoom out até 92 % e um véu #010101 a 24 %. */
-    const val BackgroundScale = 0.92f
-    const val BackgroundOverlayAlpha = 0.24f
-
 
     /** Desaparecimento do texto "Scroll or tap to interact". */
     const val HintFadeDurationMs = 350
