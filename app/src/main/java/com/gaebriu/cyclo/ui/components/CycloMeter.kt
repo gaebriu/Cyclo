@@ -1,5 +1,8 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import com.gaebriu.cyclo.ui.theme.rubberBand
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
@@ -96,6 +99,8 @@ import kotlin.math.roundToInt
  *        a meio da mola).
  * @param onStepChange o índice (em [levels]) do ponto mais perto da bola, enquanto ela anda (ex.: o
  *        texto por cima do medidor do sono muda com ela).
+ * @param above o que anda por cima da bola, a 15 dp do medidor (a cara do emotion-meter): lê a posição
+ *        dela no mesmo fotograma, com o dedo, a mola e a resistência das pontas.
  */
 @Composable
 fun CycloMeter(
@@ -105,6 +110,7 @@ fun CycloMeter(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onStepChange: (Int) -> Unit = {},
+    above: (@Composable () -> Unit)? = null,
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
@@ -253,92 +259,101 @@ fun CycloMeter(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(24.dp)
-            .onSizeChanged { trackWidth.floatValue = it.width - 2f * ballInset }
-            // O medidor arrasta na horizontal: o swipe entre páginas não começa aqui.
-            .excludeFromPageSwipe()
-            .semantics {
-                contentDescription = description
-                stateDescription = levels[last - step]
-                progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..last.toFloat(), steps - 2)
-                setProgress { target ->
-                    setStep(target.roundToInt().coerceIn(0, last))
-                    settle(ball.value)
-                    true
-                }
-            },
-    ) {
-        // O fundo e os pontos: não mudam, por isso gravam-se uma vez (arrastar só redesenha a bola).
-        MeterTrack(steps = steps, ballInset = ballInset, luminosity = effects.luminosity)
-        Canvas(
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (above != null) {
+            Box(
+                Modifier
+                    .padding(bottom = 15.dp)
+                    .graphicsLayer { translationX = ballInset + trackWidth.floatValue * drawnPosition() - size.width / 2f },
+            ) { above() }
+        }
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            held = true
-                            tryAwaitRelease()
-                            held = false
-                        },
-                    ) { offset ->
-                        val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
-                        setStep((((offset.x - ballInset) / trackPx).coerceIn(0f, 1f) * last).roundToInt())
-                        settle(drawnPosition())
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
-                        fun rawFractionAt(x: Float) = (x - ballInset) / trackPx
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                            change.consume()
-                        } ?: return@awaitEachGesture
-                        val tracker = VelocityTracker()
-                        tracker.addPointerInputChange(start)
-                        // A mola anterior pára já (antes, ao acabar, devolvia a bola a meio do arrasto).
-                        settleJob?.cancel()
-                        val shown = drawnPosition()
-                        val finger = rawFractionAt(start.position.x)
-                        dragFinger = finger
-                        // Medida a partir do dedo já com o encaixe: a bola não salta no primeiro frame.
-                        grabOffset = shown - meterDetent(finger, last)
-                        dragging = true
-                        grabJob?.cancel()
-                        grabJob = if (effects.animationsEnabled) {
-                            scope.launch { closeGrab(grabOffset) { grabOffset = it } }
-                        } else {
-                            grabOffset = 0f
-                            null
-                        }
-                        setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
-                        horizontalDrag(start.id) { change ->
-                            change.consume()
-                            tracker.addPointerInputChange(change)
-                            dragFinger = rawFractionAt(change.position.x)
-                            setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
-                        }
-                        // Larga-se onde a bola está desenhada; a mola parte daí, com a velocidade do dedo.
-                        grabJob?.cancel()
-                        val released = dragPosition()
-                        val velocity = tracker.calculateVelocity().x / trackPx
-                        val projected = (released + velocity * CycloMotion.MoodFlingProjectionS).coerceIn(0f, 1f)
-                        setStep((projected * last).roundToInt())
-                        settle(released, velocity)
+                .fillMaxWidth()
+                .height(24.dp)
+                .onSizeChanged { trackWidth.floatValue = it.width - 2f * ballInset }
+                // O medidor arrasta na horizontal: o swipe entre páginas não começa aqui.
+                .excludeFromPageSwipe()
+                .semantics {
+                    contentDescription = description
+                    stateDescription = levels[last - step]
+                    progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..last.toFloat(), steps - 2)
+                    setProgress { target ->
+                        setStep(target.roundToInt().coerceIn(0, last))
+                        settle(ball.value)
+                        true
                     }
                 },
         ) {
-            val y = size.height / 2f
-            // Enquanto arrasta: o dedo mais o que falta fechar da distância inicial (lido aqui, a cada fotograma).
-            val center = Offset(lerp(ballInset, size.width - ballInset, drawnPosition()), y)
-            val s = stretch.floatValue
-            val scale = ballScale.value
-            val w = BallDiameter.toPx() * scale * (1f + MaxStretch * s)
-            val h = BallDiameter.toPx() * scale * (1f - MaxStretch * StretchFlatten * s)
-            drawOval(CycloColors.TextPrimary, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            // O fundo e os pontos: não mudam, por isso gravam-se uma vez (arrastar só redesenha a bola).
+            MeterTrack(steps = steps, ballInset = ballInset, luminosity = effects.luminosity)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                held = true
+                                tryAwaitRelease()
+                                held = false
+                            },
+                        ) { offset ->
+                            val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
+                            setStep((((offset.x - ballInset) / trackPx).coerceIn(0f, 1f) * last).roundToInt())
+                            settle(drawnPosition())
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
+                            fun rawFractionAt(x: Float) = (x - ballInset) / trackPx
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                change.consume()
+                            } ?: return@awaitEachGesture
+                            val tracker = VelocityTracker()
+                            tracker.addPointerInputChange(start)
+                            // A mola anterior pára já (antes, ao acabar, devolvia a bola a meio do arrasto).
+                            settleJob?.cancel()
+                            val shown = drawnPosition()
+                            val finger = rawFractionAt(start.position.x)
+                            dragFinger = finger
+                            // Medida a partir do dedo já com o encaixe: a bola não salta no primeiro frame.
+                            grabOffset = shown - meterDetent(finger, last)
+                            dragging = true
+                            grabJob?.cancel()
+                            grabJob = if (effects.animationsEnabled) {
+                                scope.launch { closeGrab(grabOffset) { grabOffset = it } }
+                            } else {
+                                grabOffset = 0f
+                                null
+                            }
+                            setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
+                            horizontalDrag(start.id) { change ->
+                                change.consume()
+                                tracker.addPointerInputChange(change)
+                                dragFinger = rawFractionAt(change.position.x)
+                                setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
+                            }
+                            // Larga-se onde a bola está desenhada; a mola parte daí, com a velocidade do dedo.
+                            grabJob?.cancel()
+                            val released = dragPosition()
+                            val velocity = tracker.calculateVelocity().x / trackPx
+                            val projected = (released + velocity * CycloMotion.MoodFlingProjectionS).coerceIn(0f, 1f)
+                            setStep((projected * last).roundToInt())
+                            settle(released, velocity)
+                        }
+                    },
+            ) {
+                val y = size.height / 2f
+                // Enquanto arrasta: o dedo mais o que falta fechar da distância inicial (lido aqui, a cada fotograma).
+                val center = Offset(lerp(ballInset, size.width - ballInset, drawnPosition()), y)
+                val s = stretch.floatValue
+                val scale = ballScale.value
+                val w = BallDiameter.toPx() * scale * (1f + MaxStretch * s)
+                val h = BallDiameter.toPx() * scale * (1f - MaxStretch * StretchFlatten * s)
+                drawOval(CycloColors.TextPrimary, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            }
         }
     }
 }

@@ -1050,8 +1050,8 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
 }
 
 /**
- * feeling-tonight-group: a cara do nível escolhido por cima do medidor de emoções, com a bola sobre
- * cinco pontos. A cara segue a bola enquanto ela anda.
+ * feeling-tonight-group: o medidor de emoções, com a bola sobre cinco pontos, e a cara do nível
+ * sempre por cima dela (anda com a bola e muda quando ela passa de ponto).
  */
 @Composable
 private fun FeelingCard(
@@ -1069,8 +1069,6 @@ private fun FeelingCard(
             .padding(CardPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AnimatedFace(path = face, tint = tint, level = level, size = 16.dp)
-        Spacer(Modifier.height(15.dp))
         CycloMeter(
             value = mood,
             levels = listOf(
@@ -1083,6 +1081,7 @@ private fun FeelingCard(
             description = stringResource(R.string.feed_feeling_meter),
             onValueChange = onMoodChange,
             onStepChange = { level = it },
+            above = { AnimatedFace(path = face, tint = tint, level = level, size = 16.dp) },
         )
         // Unified view: o Mood por baixo do medidor.
         if (chart != null) ChartBelow(chart)
