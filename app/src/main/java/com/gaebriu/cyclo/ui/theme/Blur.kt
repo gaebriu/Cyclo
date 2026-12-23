@@ -1,6 +1,8 @@
 ﻿package com.gaebriu.cyclo.ui.theme
 
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * O Figma mede o desfoque com o dobro da escala do Android (e do CSS):
@@ -24,6 +26,13 @@ fun Density.figmaBlurRadiusExact(figmaRadius: Float): Float {
     return if (sigma <= 0.5f) 0f else (sigma - 0.5f) / BlurSigmaScale
 }
 
+/**
+ * O raio do Modifier.blur com BlurRadiusSpec para dar a mesma força do BlurEffect com [figmaBlurPx]: o
+ * shader do Compose usa sigma = raio / 2, e o do sistema 0,57735 × raio + 0,5 px.
+ */
+fun Density.composeBlurRadius(figmaRadius: Float): Dp =
+    if (figmaRadius <= 0f) 0.dp else (2f * (BlurSigmaScale * figmaBlurPx(figmaRadius) + 0.5f)).toDp()
+
 /** A constante do Android para passar de raio a sigma (1 / √3, HWUI Blur.cpp). */
 private const val BlurSigmaScale = 0.57735f
 
@@ -40,13 +49,6 @@ object FigmaBlur {
 
     /** Ecrã que recua por baixo de outro (Introduction 0 enquanto o 1 sobe). */
     const val BackgroundRecede = 9f
-
-    /**
-     * Desfoque máximo nas extremidades do texto com scroll da introdução. O desfoque progressivo
-     * do Figma é 15 na borda ([EdgeProgressive]); aqui fica mais leve (PROPOSTA), porque o texto
-     * já está quase transparente pelo fade.
-     */
-    const val ScrollEdge = 9f
 
     /** Brilho do topo do Feed e das rotinas guardadas ("fx background blur"): desfoque 267. */
     const val FeedGlow = 267f

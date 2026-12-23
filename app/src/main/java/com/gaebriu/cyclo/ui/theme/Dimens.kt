@@ -26,7 +26,4 @@ object CycloDimens {
 
     /** O topo do que abre cada ecrã (progress-bar, cabeçalhos, search-box), num ecrã com 24 dp de barra de estado. */
     val HeaderTop = 63.dp
-
-    /** Altura do fade nas extremidades do texto com scroll ("fx progressive-blur-bottom", 120 dp). */
-    val ScrollEdgeFade = 120.dp
 }
