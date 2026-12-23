@@ -13,12 +13,10 @@
 
     <!-- Editor de rotinas (Introduction 2 a 5) -->
     <string name="editor_done">Done</string>
-    <string name="editor_save_changes">Save changes</string>
 
     <!-- Barra de navegação e mini-menu -->
     <string name="main_tab_feed">Feed</string>
     <string name="main_tab_saved">Saved routines</string>
-    <string name="main_search">Search routines</string>
     <string name="main_add_routine">Add routine</string>
     <string name="main_settings">Settings</string>
 
@@ -58,7 +56,7 @@
     <string name="feed_feeling_level_5">Bad</string>
 
     <!-- Rotinas guardadas -->
-    <string name="saved_search_placeholder">What are you looking for?</string>
+    <string name="saved_search_placeholder">Search</string>
     <string name="saved_empty_title">No routines yet</string>
     <string name="saved_empty_text">Tap + to create your first one</string>
     <string name="saved_state_on">On</string>
@@ -111,19 +109,19 @@
     <string name="language_english">English</string>
     <string name="language_portuguese">Portuguese</string>
     <!-- performance-group (Settings, 256:114). O texto de ajuda é o do Figma, sem ponto final. -->
-    <string name="settings_interface">Interface</string>
+    <string name="settings_interface">Appearance</string>
     <string name="settings_advanced_textures">Advanced textures</string>
     <string name="settings_advanced_textures_description">Adds more detail to visuals. Turn off for smoother performance</string>
     <string name="settings_data">Data</string>
     <string name="settings_export_data">Export my data</string>
     <string name="settings_restore_data">Restore my data</string>
-    <string name="settings_data_description">Export your data to a file, or import it from one</string>
     <string name="settings_auto_backup">Automatic backups</string>
     <string name="settings_auto_backup_description">Backs up your routines, logs, and settings so you can restore them anytime</string>
     <string name="settings_about">About</string>
     <string name="settings_github">View on GitHub</string>
     <!-- Ex.: "Cyclo Alpha 0.7.3" (a fase e o número, do versionName "alpha-0.7.3") -->
     <string name="settings_version">Cyclo %1$s</string>
+    <string name="settings_version_by">Cyclo %1$s by gaebriu</string>
 
     <!-- new-update-group (Definições): uma versão nova no GitHub -->
     <!-- Ex.: "Cyclo Alpha 0.7.4 is here" -->
@@ -272,10 +270,9 @@
     <string name="prompt_dismissed_update">We won\'t show this until the next update</string>
     <string name="settings_news">What’s new?</string>
     <string name="news_title">What’s new in %1$s</string>
-    <string name="news_item_1">Added What\'s New screen</string>
-    <string name="news_item_2">You can now create alarms from routines</string>
-    <string name="news_item_3">Routines can now be archived</string>
-    <string name="news_item_4">Interface improvements</string>
-    <string name="news_bug_fixes">Bug fixes</string>
+    <string name="news_major_ui">Major UI improvements</string>
+    <string name="news_quality_of_life">Quality of life improvements</string>
     <string name="news_previously">Previously added:</string>
+    <string name="news_alarms">You can now create alarms from routines</string>
+    <string name="news_archive">Routines can now be archived</string>
 </resources>

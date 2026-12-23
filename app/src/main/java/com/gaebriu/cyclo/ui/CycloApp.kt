@@ -28,6 +28,17 @@ import com.gaebriu.cyclo.reminder.CycloSync
 import com.gaebriu.cyclo.reminder.LogSleepReminder
 import com.gaebriu.cyclo.reminder.HydrationReminder
 import com.gaebriu.cyclo.ui.effects.CoverDrag
+import com.gaebriu.cyclo.ui.components.rememberPressState
+import com.gaebriu.cyclo.ui.main.CoverChrome
+import com.gaebriu.cyclo.ui.main.CoverChromeLayer
+import com.gaebriu.cyclo.ui.main.LocalCoverChrome
+import com.gaebriu.cyclo.ui.screens.IntroSwipe
+import com.gaebriu.cyclo.ui.screens.PagePosition
+import com.gaebriu.cyclo.ui.screens.introSwipeDecision
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.gaebriu.cyclo.ui.effects.LocalCoverDrag
 import androidx.compose.runtime.mutableFloatStateOf
 import com.gaebriu.cyclo.ui.notifications.rememberNotificationAccess
@@ -38,7 +49,6 @@ import com.gaebriu.cyclo.ui.settings.loadingDataBlur
 import com.gaebriu.cyclo.ui.settings.rememberLoadingDataState
 import com.gaebriu.cyclo.widget.BedtimeWidgets
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -59,8 +69,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.preferredFrameRate
@@ -95,7 +103,6 @@ import com.gaebriu.cyclo.ui.main.MainActions
 import com.gaebriu.cyclo.ui.main.MainScreen
 import com.gaebriu.cyclo.ui.main.ArchivedRoutinesScreen
 
-import com.gaebriu.cyclo.ui.main.NavigationBarHeight
 import com.gaebriu.cyclo.ui.screens.IntroductionFlow
 import com.gaebriu.cyclo.ui.screens.IntroductionMode
 import com.gaebriu.cyclo.ui.theme.CycloColors
@@ -106,8 +113,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import com.gaebriu.cyclo.ui.theme.FigmaBlur
-import com.gaebriu.cyclo.ui.theme.figmaBlurPx
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -119,6 +124,9 @@ private const val OverlaySettings = 3
 
 /** A primeira abertura depois de uma atualização: o Introduction 0 e, sozinho, o Feed. */
 private const val OverlayUpdated = 4
+
+/** A quanto do fim (em ecrãs) uma passagem ainda se agarra com um toque; menos do que isto já assentou. */
+private const val CoverCatchMin = 0.02f
 
 /** As Archived routines (Cyclo 3.2.9): sobem como as definições. */
 private const val OverlayArchive = 5
@@ -187,67 +195,95 @@ fun CycloApp(viewModel: CycloViewModel) {
     var editorRoutineId by rememberSaveable { mutableLongStateOf(-1L) }
 
     // cover: 0 = nada por cima, 1 = o que está por cima tapa tudo.
-    // Limiar fino (Beta 2.2; Cyclo 3.2.2, ver CycloMotion.PageThreshold): sem ele a mola parava antes e saltava no fim.
-    val cover = remember { Animatable(if (overlayOpen) 1f else 0f, visibilityThreshold = CycloMotion.PageThreshold) }
-    // A velocidade com que o gesto de voltar largou o ecrã de cima (Beta 2.2): a mola continua dela.
-    val coverRelease = remember { floatArrayOf(0f) }
-    // Beta 3.1: o gesto de voltar a mover o ecrã de cima (o sistema fica com os toques, por isso a
-    // app não recebe o "touch boost" do Android).
-    var coverDragging by remember { mutableStateOf(false) }
-    // Cyclo 3.1: o dedo a levar o ecrã de cima para baixo (Settings, editor). Enquanto arrasta, a
-    // posição está aqui (sem corrotinas a cada movimento); ao largar passa para a mola.
-    var fingerCover by remember { mutableStateOf(false) }
-    val fingerCoverValue = remember { mutableFloatStateOf(1f) }
-    val coverNow: () -> Float = { if (fingerCover) fingerCoverValue.floatValue else cover.value }
+    // As duas páginas são uma fita (Fase 3): a que abre empurra o ecrã principal para cima, sem se
+    // sobreporem, e fechar é o mesmo caminho ao contrário. Um só valor, do dedo, da mola e do voltar.
+    val cover = remember { PagePosition(if (overlayOpen) 1f else 0f, scope) }
+    val coverNow: () -> Float = { cover.value }
     // Em ecrãs de taxa adaptável (Android 15+), uma vista do tamanho do ecrã que só muda propriedades
     // de camadas (a translação do ecrã de cima) vota a categoria NORMAL, 60 Hz: o Compose só pede
     // HIGH quando uma camada muda de sítio ou de tamanho na disposição. Com as texturas desligadas o
     // deslize ficava a 60 Hz. Enquanto se move, pede-se HIGH; parado, nada (o ecrã pode descer).
-    val coverMoving by remember { derivedStateOf { cover.isRunning || coverDragging || fingerCover } }
-    LaunchedEffect(overlayOpen) {
-        val v = coverRelease[0]
-        coverRelease[0] = 0f
-        val target = if (overlayOpen) 1f else 0f
-        if (v != 0f) cover.animateTo(target, CycloMotion.ScreenRiseSpring, initialVelocity = v) else cover.animateTo(target, CycloMotion.ScreenRiseSpring)
-        if (!overlayOpen) overlay = OverlayNone
+    val coverMoving by remember { derivedStateOf { cover.running || cover.dragging } }
+
+    fun openOverlay(kind: Int) {
+        val fresh = overlay == OverlayNone
+        overlay = kind
+        overlayOpen = true
+        scope.launch {
+            // Compor a página é o fotograma mais pesado: a mola só arranca com ela desenhada.
+            if (fresh) repeat(2) { withFrameNanos { } }
+            if (overlayOpen && !cover.dragging) cover.springTo(1f, CycloMotion.ScreenRiseSpring)
+        }
     }
 
-    // O ecrã de cima levado pelo dedo para baixo (Cyclo 3.1, ver CoverDrag): as Settings e o primeiro
+    fun closeOverlay(velocity: Float = cover.velocity) {
+        if (!overlayOpen) return
+        // Do tutorial e da saudação, o ecrã principal ainda não existe: compõe-se antes de se mexerem.
+        val composesMain = overlay == OverlayTutorial || overlay == OverlayUpdated
+        overlayOpen = false
+        if (composesMain) {
+            scope.launch {
+                repeat(2) { withFrameNanos { } }
+                if (!overlayOpen && !cover.dragging) cover.springTo(0f, CycloMotion.ScreenRiseSpring, velocity)
+            }
+        } else {
+            cover.springTo(0f, CycloMotion.ScreenRiseSpring, velocity)
+        }
+    }
+    // A página que fechou deixa de existir quando já não se vê e a mola assentou.
+    LaunchedEffect(Unit) {
+        snapshotFlow { !overlayOpen && cover.value <= 0f && !cover.running && !cover.dragging }.collect { if (it) overlay = OverlayNone }
+    }
+
+    // As páginas que se levam com o dedo e com o voltar (o tutorial e a saudação não).
+    val pageOver by remember { derivedStateOf { overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive } }
+
+    // A página de cima levada pelo dedo (Cyclo 3.1, ver CoverDrag): as Settings, o arquivo e o primeiro
     // passo do editor. Fechar volta sempre à página de onde se abriu (o MainScreen não mudou por baixo).
+    // Também se agarra a meio do caminho, a abrir ou a fechar, e para os dois lados.
     val coverDrag = remember {
         object : CoverDrag {
             private var from = 1f
 
             override fun start(): Boolean {
-                if (!overlayOpen) return false
+                if (!pageOver) return false
+                cover.grab()
                 from = cover.value
-                fingerCoverValue.floatValue = from
-                fingerCover = true
-                scope.launch { cover.stop() }
                 return true
             }
 
-            override fun drag(screens: Float) {
-                fingerCoverValue.floatValue = (from - screens).coerceIn(0f, 1f)
-            }
+            override fun drag(screens: Float) = cover.moveTo((from - screens).coerceIn(0f, 1f))
 
             override fun release(screensPerSecond: Float) {
-                val shown = fingerCoverValue.floatValue
                 // A mesma decisão das Introduction: um lançamento para baixo, ou passar de metade.
-                val close = com.gaebriu.cyclo.ui.screens.introSwipeDecision(1f - shown, screensPerSecond) > 0
-                scope.launch {
-                    cover.snapTo(shown)
-                    fingerCover = false
-                    if (close) {
-                        coverRelease[0] = -screensPerSecond
-                        overlayOpen = false
-                    } else {
-                        cover.animateTo(1f, CycloMotion.ScreenRiseSpring, initialVelocity = -screensPerSecond)
-                    }
-                }
+                // Um toque que a agarrou sem a arrastar não muda nada: segue para onde ia.
+                val held = abs(cover.value - from) < CoverCatchMin && abs(screensPerSecond) < CoverCatchMin
+                val close = if (held) !overlayOpen else introSwipeDecision(1f - cover.value, screensPerSecond) > 0
+                overlayOpen = !close
+                cover.springTo(if (close) 0f else 1f, CycloMotion.ScreenRiseSpring, -screensPerSecond)
             }
         }
     }
+    val catchZone by rememberUpdatedState(with(LocalDensity.current) {
+        (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().coerceAtLeast(CycloDimens.MinBottomInset) + CycloDimens.RoundButtonSize).toPx()
+    })
+    val coverCatch = remember {
+        IntroSwipe(object : IntroSwipe.Target {
+            /** Só agarra uma passagem a meio, fora dos botões; parada, os gestos são de cada página. */
+            override fun catches(fromBottom: Float) =
+                cover.running && fromBottom > catchZone && abs(cover.value - (if (overlayOpen) 1f else 0f)) > CoverCatchMin
+
+            override fun begin() = cover.running && coverDrag.start()
+            override fun drag(pages: Float) = coverDrag.drag(-pages)
+            override fun release(pagesPerSecond: Float) = coverDrag.release(-pagesPerSecond)
+        })
+    }
+    // As faixas e os botões durante a passagem: os mesmos, a transformarem-se (ver CoverChrome).
+    val leadingPress = rememberPressState()
+    val trailingPress = rememberPressState()
+    val animated by rememberUpdatedState(effects.animationsEnabled)
+    val coverBetween by remember { derivedStateOf { animated && pageOver && cover.value > 0f && cover.value < 1f } }
+    val coverChrome = remember { CoverChrome(coverNow, { overlayOpen }, { coverBetween }, leadingPress, trailingPress) }
 
     // Entrada do Feed: uma vez por sessão, quando ele fica à vista pela primeira vez.
     var revealPlayed by rememberSaveable { mutableStateOf(false) }
@@ -290,8 +326,7 @@ fun CycloApp(viewModel: CycloViewModel) {
     fun openEditor(routineId: Long) {
         editorRoutineId = routineId
         editorKey += 1
-        overlay = OverlayEditor
-        overlayOpen = true
+        openOverlay(OverlayEditor)
     }
 
     // Seletores de ficheiros do sistema e a autorização de notificações. Ficam aqui (e não nas
@@ -348,7 +383,7 @@ fun CycloApp(viewModel: CycloViewModel) {
             }
             snapshotFlow { overlay == OverlayUpdated && overlayOpen }.first { !it }
             viewModel.consumeLogSleepRequest()
-            if (overlayOpen && (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive)) overlayOpen = false
+            if (pageOver) closeOverlay()
             // Sempre um pedido novo: se o ecrã principal já nasceu na Tracking, não muda nada; se foi
             // reposto de um estado guardado (o processo morreu em segundo plano), vai para lá.
             trackingRequest += 1
@@ -426,18 +461,12 @@ fun CycloApp(viewModel: CycloViewModel) {
             onAddWakeWidget = { pinWakeWidget() },
             onAddToClock = { sendToClock(it) },
             onArchiveRoutine = viewModel::archiveRoutine,
-            onOpenArchive = {
-                overlay = OverlayArchive
-                overlayOpen = true
-            },
+            onOpenArchive = { openOverlay(OverlayArchive) },
             onCaffeineChange = viewModel::changeCaffeine,
             onWaterChange = viewModel::changeWater,
             onToggleFactor = viewModel::toggleFactor,
             onMoodChange = viewModel::setMood,
-            onOpenSettings = {
-                overlay = OverlaySettings
-                overlayOpen = true
-            },
+            onOpenSettings = { openOverlay(OverlaySettings) },
             onReorderRoutines = { ordered -> viewModel.reorderRoutines(ordered.map { it.id }) },
             onReorderFeed = viewModel::setFeedOrder,
             onLogSleep = { sleepSheetOpen = true },
@@ -469,7 +498,7 @@ fun CycloApp(viewModel: CycloViewModel) {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
     // O Feed só precisa de existir quando se vê (durante o tutorial está todo tapado).
-    val showMain by remember { derivedStateOf { (overlay != OverlayTutorial && overlay != OverlayUpdated) || coverNow() < 1f } }
+    val showMain by remember { derivedStateOf { (overlay != OverlayTutorial && overlay != OverlayUpdated) || !overlayOpen || coverNow() < 1f } }
 
     // O new-update-group das definições: a versão nova (se houver e não tiver sido fechada nesta
     // abertura da app, Cyclo 3.2.3). O botão abre a página dela no GitHub, onde se descarrega (Cyclo 2.0).
@@ -533,6 +562,11 @@ fun CycloApp(viewModel: CycloViewModel) {
                 .backdropSource(screens)
                 .loadingDataBlur(loadingData, effects),
         ) {
+        // A fita: o ecrã principal e a página de cima, um a seguir ao outro. É o que as faixas e os
+        // botões da passagem desfocam.
+        val strip = rememberBackdropLayer()
+        CompositionLocalProvider(LocalCoverChrome provides coverChrome) {
+        Box(modifier = Modifier.fillMaxSize().then(with(coverCatch) { Modifier.introSwipe() }).backdropSource(strip)) {
         if (showMain) {
             Box(
                 modifier = Modifier
@@ -541,21 +575,8 @@ fun CycloApp(viewModel: CycloViewModel) {
                         // Todo tapado (editor ou definições abertos): não se desenha, mas fica composto
                         // (mantém a página e o scroll). Antes continuava a desenhar-se por baixo, com o
                         // desfoque do ecrã inteiro, e pesava em cada frame das definições.
-                        val c = coverNow()
-                        alpha = if (c >= 1f) 0f else 1f
-                        if (effects.animationsEnabled) {
-                            val s = 1f - (1f - CycloMotion.BackgroundScale) * c
-                            scaleX = s
-                            scaleY = s
-                            // Beta 2.4: o desfoque do recuo é uma textura avançada (desligadas, o Feed
-                            // recua só com o zoom e o véu).
-                            renderEffect = if (appEffects.textures && c > 0f) {
-                                val sigma = figmaBlurPx(FigmaBlur.BackgroundRecede) * c
-                                BlurEffect(sigma, sigma, TileMode.Clamp)
-                            } else {
-                                null
-                            }
-                        }
+                        // Quem sobe é o conteúdo dele (MainScreen); a fila de baixo fica no sítio.
+                        alpha = if (coverNow() >= 1f) 0f else 1f
                     }
                     // Tapado pelo tutorial ou pelo editor: fica fora do alcance do TalkBack.
                     .then(if (overlayOpen) Modifier.clearAndSetSemantics { } else Modifier)
@@ -572,15 +593,9 @@ fun CycloApp(viewModel: CycloViewModel) {
                     bedtimeReminderOn = reminderOn,
                     hydrationReminderOn = hydrationOn,
                     trackingRequest = trackingRequest,
+                    messageShown = message != null,
                     restoredId = restoredId,
                     covered = coverNow,
-                )
-                // Véu #010101 a 24 % quando o Feed está recuado.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = CycloMotion.BackgroundOverlayAlpha * coverNow() }
-                        .background(CycloColors.Background),
                 )
             }
         }
@@ -588,23 +603,18 @@ fun CycloApp(viewModel: CycloViewModel) {
         // Vem DEPOIS do Feed (para ter prioridade sobre o voltar das rotinas guardadas) e ANTES do
         // editor: no primeiro passo, o gesto de voltar faz o editor descer a seguir ao dedo. Os passos
         // seguintes e os menus abertos têm os seus próprios gestos, declarados depois (com prioridade).
-        PredictiveBackHandler(enabled = (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive) && overlayOpen) { progress ->
+        PredictiveBackHandler(enabled = pageOver && overlayOpen) { progress ->
             // Beta 2.2: o mesmo alcance das páginas e, ao largar, a velocidade do dedo.
             val gesture = BackGestureVelocity()
-            coverDragging = true
+            cover.grab()
             try {
                 progress.collect { event ->
                     gesture.add(event.progress)
-                    cover.snapTo(1f - event.progress * CycloMotion.PageBackReach)
+                    cover.moveTo(1f - event.progress * CycloMotion.PageBackReach)
                 }
-                coverRelease[0] = -gesture.progressPerSecond * CycloMotion.PageBackReach
-                overlayOpen = false
+                closeOverlay(-gesture.progressPerSecond * CycloMotion.PageBackReach)
             } catch (e: CancellationException) {
-                scope.launch {
-                    cover.animateTo(1f, CycloMotion.ScreenRiseSpring, initialVelocity = -gesture.progressPerSecond * CycloMotion.PageBackReach)
-                }
-            } finally {
-                coverDragging = false
+                cover.springTo(1f, CycloMotion.ScreenRiseSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
             }
         }
 
@@ -623,16 +633,20 @@ fun CycloApp(viewModel: CycloViewModel) {
                         }
                     },
             ) {
-            CompositionLocalProvider(LocalCoverDrag provides if (overlay == OverlayEditor || overlay == OverlaySettings || overlay == OverlayArchive) coverDrag else null) {
+            CompositionLocalProvider(LocalCoverDrag provides if (pageOver) coverDrag else null) {
                 if (overlay == OverlayUpdated) {
-                    // Depois de uma atualização: o "Hello!" do Introduction 0 e, no fim dele, o
-                    // ecrã desce e o Feed aparece com a sua entrada. Voltar salta a espera.
-                    Introduction0Screen(onGetStarted = {}, showButtons = false)
-                    LaunchedEffect(Unit) {
-                        delay(CycloMotion.LettersStartDelayMs + CycloMotion.HelloDurationMs + CycloMotion.AllSetHoldMs)
-                        overlayOpen = false
-                    }
-                    BackHandler(enabled = overlayOpen) { overlayOpen = false }
+                    // Depois de uma atualização: a saudação do Introduction 0 e, no fim dela, o ecrã
+                    // desce e o Feed aparece com a sua entrada. Voltar salta a espera.
+                    Introduction0Screen(
+                        standalone = true,
+                        onRevealed = {
+                            scope.launch {
+                                delay(CycloMotion.AllSetHoldMs)
+                                closeOverlay()
+                            }
+                        },
+                    )
+                    BackHandler(enabled = overlayOpen) { closeOverlay() }
                 } else if (overlay == OverlayTutorial) {
                     IntroductionFlow(
                         mode = IntroductionMode.Tutorial,
@@ -640,19 +654,19 @@ fun CycloApp(viewModel: CycloViewModel) {
                         onSave = { draft, reminders, onSaved, onFailed ->
                             viewModel.addRoutine(draft, onboarding = reminders, onSaved = onSaved, onFailed = onFailed)
                         },
-                        onFinished = { overlayOpen = false },
+                        onFinished = { closeOverlay() },
                         onAddWidget = { pinWidget(nextRoutineId(data)) },
                         notifications = notifications,
                     )
                 } else if (overlay == OverlayArchive) {
                     ArchivedRoutinesScreen(
                         archived = data.archived,
-                        onClose = { overlayOpen = false },
+                        onClose = { closeOverlay() },
                         onDelete = viewModel::deleteArchived,
                         onRestore = { routine ->
                             // A página fecha e a rotina entra com zoom no fim das rotinas guardadas.
                             restoredId = routine.id
-                            viewModel.restoreArchived(routine) { overlayOpen = false }
+                            viewModel.restoreArchived(routine) { closeOverlay() }
                         },
                     )
                 } else if (overlay == OverlaySettings) {
@@ -685,7 +699,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                         },
                         onSetLanguage = ::changeLanguage,
                         onSetAdvancedTextures = viewModel::setAdvancedTextures,
-                        onClose = { overlayOpen = false },
+                        onClose = { closeOverlay() },
                         update = updateUi,
                         onUpdateOpen = {
                             availableUpdate?.let { update ->
@@ -714,14 +728,24 @@ fun CycloApp(viewModel: CycloViewModel) {
                                     viewModel.addRoutine(draft, onboarding = null, onSaved = onSaved, onFailed = onFailed)
                                 }
                             },
-                            onFinished = { overlayOpen = false },
-                            onClose = { overlayOpen = false },
+                            onFinished = { closeOverlay() },
+                            onClose = { closeOverlay() },
                             onAddWidget = { pinWidget(editing?.id ?: nextRoutineId(data)) },
                         )
                     }
                 }
             }
             }
+        }
+        }
+
+        CompositionLocalProvider(LocalBackdrop provides Backdrop.of(strip)) {
+            CoverChromeLayer(
+                chrome = coverChrome,
+                topExtra = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 24.dp).coerceAtLeast(0.dp),
+                bottomInset = bottomInset,
+            )
+        }
         }
 
         }
@@ -787,7 +811,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                 message = if (loadingData.holdsMessages) null else message,
                 onDismiss = viewModel::dismissMessage,
                 bottomMargin = bottomInset + CycloDimens.Spacing +
-                    if (overlayOpen) CycloDimens.InputHeight else NavigationBarHeight,
+                    CycloDimens.RoundButtonSize,
             )
         }
     }

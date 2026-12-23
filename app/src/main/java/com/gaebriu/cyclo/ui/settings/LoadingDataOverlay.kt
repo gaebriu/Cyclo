@@ -54,12 +54,8 @@ import kotlinx.coroutines.launch
 /** "fx blur" do loading-data (80:717): #010101 a 63 % em Luminosity sobre o desfoque de fundo 39. */
 private const val VeilAlpha = 0.63f
 
-/**
- * Posição do Figma (Cyclo-2 loading-data, 80:726, frame de 852): o texto (18 dp de altura) começa a
- * 376 dp, por isso o centro dele fica 41 dp acima do centro do ecrã (385 contra 426). Beta 2.1: a
- * argola de fundo saiu do design; o texto ficou onde estava.
- */
-private val TextAboveCenter = 41.dp
+/** O texto (19 dp) começa a 380 num ecrã de 852: o centro dele fica 36,5 dp acima do centro. */
+private val TextAboveCenter = 36.5.dp
 
 /**
  * O relógio das letras começa com o véu (Beta 2.2; antes esperava que o véu fosse a meio): com o
@@ -225,7 +221,7 @@ fun LoadingDataOverlay(state: LoadingDataState, modifier: Modifier = Modifier) {
             // desfocar-se como no início, a apagar-se e a descer um pouco. Sem animações, um fade.
             LetterRevealText(
                 state = reveal,
-                style = CycloType.Body,
+                style = CycloType.Button,
                 exit = { if (effects.animationsEnabled) state.exit.value else 0f },
                 modifier = Modifier
                     .graphicsLayer {

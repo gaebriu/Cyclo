@@ -7,12 +7,14 @@ They are not owned by the Cyclo copyright holder and remain under their own
 licenses, which the Cyclo LICENSE does not replace or restrict.
 
 -------------------------------------------------------------------------------
-Inter typeface
-  Files:     app/src/main/res/font/inter_*.ttf (bundled in the app)
-  Copyright: Copyright (c) 2016 The Inter Project Authors
-             (https://github.com/rsms/inter)
+Google Sans typeface
+  Files:     app/src/main/res/font/google_sans_*.ttf (bundled in the app)
+             Subset of the original fonts (Latin, Greek, Cyrillic and
+             punctuation), as served by the Google Fonts API.
+  Copyright: Copyright 2025 The Google Sans Project Authors
+             (https://github.com/googlefonts/googlesans)
   License:   SIL Open Font License, Version 1.1
-             Full text: licenses/Inter-OFL.txt
+             Full text: licenses/GoogleSans-OFL.txt
 
 -------------------------------------------------------------------------------
 Gradle Wrapper

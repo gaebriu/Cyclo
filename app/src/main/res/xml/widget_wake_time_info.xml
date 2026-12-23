@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Wake Time Widget (Figma 244:107, 345 x 171; ver widget/BedtimeWidgets.kt): o wake-time-container
+<!-- Wake Time Widget (Figma 244:107, 345 x 172; ver widget/BedtimeWidgets.kt): o wake-time-container
      do Feed. Abre a 4 x 2; ao redimensionar, o cartão escala com a proporção do Figma (nunca se
      deforma) e fica centrado no espaço. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"

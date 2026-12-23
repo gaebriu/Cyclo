@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Velocity
 import com.gaebriu.cyclo.ui.theme.projectedEnd
@@ -75,6 +76,12 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
     interface Target {
         /** O dedo começou a levar as páginas: pára as molas. Falso = agora não se navega. */
         fun begin(): Boolean
+
+        /**
+         * As páginas estão a andar e um toque a [fromBottom] px do fundo agarra-as já, sem esperar que o
+         * dedo se mexa (e sem chegar ao que está nelas). Falso: o toque é de quem está por baixo.
+         */
+        fun catches(fromBottom: Float): Boolean = false
 
         /** O dedo já levou as páginas [pages] desde o início do gesto. */
         fun drag(pages: Float)
@@ -153,6 +160,32 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
         return this
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .nestedScroll(connection)
+            // Agarrar as páginas a meio do caminho: antes dos filhos (passagem Initial), que senão
+            // ficavam com o toque.
+            .pointerInput(this@IntroSwipe) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (active || !target.catches(size.height - down.position.y) || !start()) return@awaitEachGesture
+                    down.consume()
+                    val tracker = VelocityTracker()
+                    tracker.addPointerInputChange(down)
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            end(0f)
+                            break
+                        }
+                        val dy = change.positionChange().y
+                        if (dy != 0f) move(dy)
+                        tracker.addPointerInputChange(change)
+                        change.consume()
+                        if (!change.pressed) {
+                            end(tracker.calculateVelocity().y)
+                            break
+                        }
+                    }
+                }
+            }
             .pointerInput(this@IntroSwipe) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -166,7 +199,7 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
                     if (down.position.y > size.height - bottomZone) return@awaitEachGesture
                     if (active) return@awaitEachGesture
                     val tracker = VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis, down.position)
+                    tracker.addPointerInputChange(down)
                     var claimed = false
                     val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
                         if ((!downOnly || overSlop > 0f) && start()) {
@@ -192,7 +225,7 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
                         }
                         return@awaitEachGesture
                     }
-                    tracker.addPosition(drag.uptimeMillis, drag.position)
+                    tracker.addPointerInputChange(drag)
                     // Até largar. Conta também o movimento que chega no próprio "levantar" (com o
                     // sistema atrasado, o fim do gesto pode vir todo nele).
                     var completed = true
@@ -207,7 +240,7 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
                         // [downOnly]: o ecrã não sobe para lá de onde estava.
                         if (downOnly) dy = dy.coerceAtLeast(travelled)
                         if (dy != 0f) move(dy)
-                        tracker.addPosition(change.uptimeMillis, change.position)
+                        tracker.addPointerInputChange(change)
                         change.consume()
                         if (!change.pressed) break
                     }
@@ -222,7 +255,7 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
         if (currentEvent.changes.none { it.id == id && it.pressed }) return
         while (true) {
             val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == id } ?: return
-            tracker.addPosition(change.uptimeMillis, change.position)
+            tracker.addPointerInputChange(change)
             if (!change.pressed) return
         }
     }

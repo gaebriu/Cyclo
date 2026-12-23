@@ -2,7 +2,6 @@
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -29,11 +27,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
@@ -46,16 +41,9 @@ import com.gaebriu.cyclo.ui.theme.CycloType
 import kotlin.math.roundToInt
 
 /**
- * action-menu-big-choose-days (Componentes 2, 178:97): a folha para escolher os dias da semana.
- *
- * Medidas do Figma (345 x 240 dp, conteúdo com 15 dp de cada lado, 315 dp de largura):
- * - pega swipe-to-close-b: 39 x 2, #FCFCFE a 15 %, pontas redondas, 22 dp abaixo do topo;
- * - 15 dp, título "Choose days" (Inter Semi Bold 15, #FCFCFE, ao centro);
- * - 15 dp, descrição (Inter Medium 15, #A3A2A7, ao centro);
- * - 15 dp, os sete dias (domingo primeiro), círculos de 39 dp com 7 dp entre eles (ver [DaysRow]);
- * - 15 dp, done-b (o botão roxo compacto, 315 x 48) e 15 dp até à borda de baixo.
- *
- * O fundo é o [repeatMenuSurface].
+ * action-menu-big-choose-days (6092:79, 345 x 189 dp): a folha para escolher os dias da semana. A
+ * pega, o título, os sete dias (domingo primeiro, círculos de 39 dp com 7 entre eles, ver [DaysRow])
+ * e o "Done" de 48 dp.
  *
  * @param selectedMask os dias ligados (ver [hasDay]).
  */
@@ -69,18 +57,13 @@ fun CycloDaysSheet(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .repeatMenuSurface()
+            .cycloOverlaySurface()
             .padding(horizontal = SheetPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(HandleTop))
-        SwipeHandle()
-
-        Spacer(Modifier.height(Gap))
-        BasicText(text = stringResource(R.string.days_sheet_title), style = TitleStyle)
-
-
-        Spacer(Modifier.height(Gap))
+        SheetHandle()
+        BasicText(text = stringResource(R.string.days_sheet_title), style = CycloType.SheetTitle)
+        Spacer(Modifier.height(14.dp))
         DaysRow(modifier = Modifier.fillMaxWidth()) {
             Weekday.values().forEach { day ->
                 DayChip(day = day, selected = selectedMask.hasDay(day), onToggle = { onToggleDay(day) })
@@ -91,6 +74,7 @@ fun CycloDaysSheet(
         CycloPrimaryButton(
             text = stringResource(R.string.days_sheet_done),
             onClick = onDone,
+            height = 48.dp,
         )
         Spacer(Modifier.height(Gap))
     }
@@ -131,22 +115,6 @@ private fun DaysRow(modifier: Modifier = Modifier, content: @Composable () -> Un
     }
 }
 
-/** swipe-to-close-b: uma linha de 39 dp com 2 dp de espessura e pontas redondas. */
-@Composable
-private fun SwipeHandle() {
-    Canvas(modifier = Modifier.size(width = HandleWidth, height = HandleThickness)) {
-        val stroke = size.height
-        val y = size.height / 2f
-        drawLine(
-            color = CycloColors.TextPrimary.copy(alpha = 0.15f),
-            start = Offset(stroke / 2f, y),
-            end = Offset(size.width - stroke / 2f, y),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-    }
-}
-
 /** Um dia da semana (sunday … saturday): círculo de 39 dp que passa de background-off a background-on com uma mola. */
 @Composable
 private fun DayChip(day: Weekday, selected: Boolean, onToggle: () -> Unit) {
@@ -180,9 +148,12 @@ private fun DayChip(day: Weekday, selected: Boolean, onToggle: () -> Unit) {
             .drawBehind { drawDay(progress, blend) },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        WeightMorphText(
             text = letter,
-            style = CycloType.Button.copy(color = lerp(DayLetterOff, CycloColors.TextPrimary, progress)),
+            bold = selected,
+            weight = { progress },
+            style = CycloType.Button,
+            color = { lerp(DayLetterOff, CycloColors.TextPrimary, progress) },
         )
     }
 }
@@ -214,18 +185,9 @@ private fun DrawScope.drawDay(progress: Float, blend: BlendMode) {
 // Medidas do Figma (178:97; na 3.2.5, 6092:79, as mesmas).
 private val SheetPadding = 15.dp
 private val Gap = 15.dp
-private val HandleTop = 22.dp
-private val HandleWidth = 39.dp
-private val HandleThickness = 2.dp
 private val DaySize = 39.dp
 private val DayGap = 7.dp
 
-/**
- * Título (178:158) e descrição (178:160) com a altura de linha das caixas do Figma (18 por linha).
- * Com a letra do sistema maior, crescem com ela.
- */
-private val FigmaLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-private val TitleStyle: TextStyle = CycloType.SheetTitle.copy(lineHeight = 18.sp, lineHeightStyle = FigmaLine)
 
 // Cores do Figma (6092:83 background-off, 6092:86 background-on, letras 6092:84 / 6092:87).
 private val DayFillOff = CycloColors.TextSecondary.copy(alpha = 0.24f)

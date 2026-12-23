@@ -6,22 +6,24 @@ object CycloDimens {
     val ScreenMargin = 24.dp
     val CornerRadius = 24.dp
     val Spacing = 15.dp
-    val ButtonHeight = 66.dp
+
+    /** Botões redondos grandes (close-b, back-b, next-b, done-b e o "+" da barra): 72 dp, ícone de 24. */
+    val RoundButtonSize = 72.dp
+
+    /** Altura dos botões e das linhas (done-b, when-to-show-b, reminders): 49 dp. */
+    val RowHeight = 49.dp
 
     /** Altura da barra de navegação do frame do Figma; é o mínimo que reservamos em baixo. */
     val MinBottomInset = 48.dp
 
-    /** Botão redondo (X / seta): o círculo tem 39 dp, mas a zona de toque tem 48 dp. */
+    /** Botão redondo dos cartões: o círculo tem 39 dp, mas a zona de toque tem 48 dp. */
     val CircleButtonSize = 39.dp
     val TouchTarget = 48.dp
 
-    /** Caixas de texto (tap-to-write-box). */
-    val InputHeight = 48.dp
+    /** Caixas de texto (tap-to-write-box, search-box) e a barra undo-action. */
+    val InputHeight = 54.dp
     val InputRadius = 15.dp
 
-    /** Distância do topo do ecrã ao botão X / seta no frame do Figma. */
-    val TopBarTop = 48.dp
-
-    /** Altura do fade nas extremidades do texto com scroll ("fx progressive-blur-bottom", 120 dp). */
-    val ScrollEdgeFade = 120.dp
+    /** O topo do que abre cada ecrã (progress-bar, cabeçalhos, search-box), num ecrã com 24 dp de barra de estado. */
+    val HeaderTop = 63.dp
 }

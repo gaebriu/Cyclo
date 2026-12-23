@@ -1,5 +1,8 @@
 ﻿package com.gaebriu.cyclo.ui.settings
 
+import com.gaebriu.cyclo.ui.components.CycloRoundButton
+import com.gaebriu.cyclo.ui.components.MorphGlyphs
+import com.gaebriu.cyclo.ui.components.MorphIcon
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.StringRes
@@ -28,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -53,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
@@ -71,6 +74,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -108,7 +112,6 @@ import com.gaebriu.cyclo.ui.components.AnchoredMenuHost
 import com.gaebriu.cyclo.ui.components.BottomSheetHost
 import com.gaebriu.cyclo.ui.components.CycloActionMenu
 import com.gaebriu.cyclo.ui.components.CycloBigSheet
-import com.gaebriu.cyclo.ui.components.CycloCircleButton
 import com.gaebriu.cyclo.ui.components.CycloIcon
 import com.gaebriu.cyclo.ui.components.SwitchRow
 import com.gaebriu.cyclo.ui.components.cycloCard
@@ -133,6 +136,13 @@ import com.gaebriu.cyclo.ui.main.PromptCard
 import com.gaebriu.cyclo.ui.main.PromptSlot
 import com.gaebriu.cyclo.ui.screens.IntroSwipe
 import com.gaebriu.cyclo.ui.screens.introSwipeDecision
+import com.gaebriu.cyclo.ui.screens.PagePosition
+import com.gaebriu.cyclo.ui.main.LocalCoverChrome
+import com.gaebriu.cyclo.ui.main.PublishTopChrome
+import com.gaebriu.cyclo.ui.main.TopChromeState
+import com.gaebriu.cyclo.ui.main.coverChromeHidden
+import com.gaebriu.cyclo.ui.components.PressState
+import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
@@ -146,10 +156,22 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 // Medidas do Figma (Settings 6012:34 e as subpáginas 6013:224…533, frames de 393 x 852).
-/** O título começa a 111 dp do topo; o conteúdo a 179 dp (39 dp depois do título de 29 dp). */
-private val TitleTop = 111.dp
-private val TitleToContent = 39.dp
+/** Do título ao texto por baixo dele (Sleep profile e About), e do cabeçalho ao conteúdo. */
+private val TitleToDescription = 15.dp
+private val HeaderToContent = 24.dp
+
+/** No News, do título às novidades (o título a 63 dp, a primeira a 120). */
+private val NewsHeaderToContent = 27.dp
 private val RowGap = 15.dp
+
+/** No Sleep profile, as linhas ficam a 14 dp umas das outras. */
+private val SleepRowGap = 14.dp
+
+/** As linhas do Format & Language têm 48 dp; as outras, [CycloDimens.RowHeight]. */
+private val FormatRowHeight = 48.dp
+
+/** As linhas com o círculo e o ícone (a página principal, Export, Restore, What's new, GitHub). */
+private val NavRowHeight = 54.dp
 
 /** Do fim de um grupo ao seguinte (ex.: o new-update-group antes das linhas). */
 private val SectionGap = 24.dp
@@ -158,24 +180,14 @@ private val SectionGap = 24.dp
 private val RowToDescription = 15.dp
 private val RowInset = 15.dp
 
-/** A faixa de baixo das definições (fx progressive-blur-bottom 6012:126). */
-private val SettingsBottomFade = 63.dp
-
-/** Scroll em que a faixa de baixo some, ao chegar ao fim da página. */
-private val BottomFadeRamp = 48.dp
-
 /** Espaço mínimo entre o nome e o valor de uma linha. */
 private val RowLabelGap = 9.dp
 
-/** Margem de cima e de baixo do texto das linhas (só conta com letra grande: a 1x a linha tem 48 dp). */
+/** Margem de cima e de baixo do texto das linhas (só conta com letra grande). */
 private val RowTextVertical = 6.dp
 
-/** Onde o valor acaba quando há seta (a seta de 24 dp fica a 15 dp da direita, 9 dp depois do valor). */
-private val ValueEndWithArrow = 48.dp
-
-/** A lua antes da versão (6013:574): 15 dp, e 9 dp até ao texto. */
-private val VersionIconSize = 15.dp
-private val VersionIconGap = 9.dp
+/** Onde o valor acaba quando há seta (a seta de 24 dp fica a 15 dp da direita, 6 dp depois do valor). */
+private val ValueEndWithArrow = 45.dp
 
 /** As linhas da página principal (sleep-profile-group-b…): o círculo de 24 dp a 15 dp da esquerda, o ícone de 16 dp e o texto a 54 dp. */
 private val NavCircle = 24.dp
@@ -186,7 +198,6 @@ private val NavTextStart = 54.dp
  * A página principal, por baixo da subpágina que entra: recua para a esquerda este tanto da largura
  * (como no iOS) e escurece com o véu dos ecrãs que recuam.
  */
-private const val MainParallax = 0.3f
 
 /** O swipe para a direita só começa quando o movimento é pelo menos isto mais horizontal do que vertical. */
 private const val HorizontalDominance = 1.2f
@@ -203,12 +214,12 @@ private enum class SettingsPage(
     val color: Color,
     val icon: String,
 ) {
-    SleepProfile(R.string.settings_sleep_profile, Color(0xFF4A3C99), SettingsIcons.Person),
-    Reminders(R.string.settings_reminders, Color(0xFFB5473B), SettingsIcons.Notifications),
-    FormatLanguage(R.string.settings_format_language, Color(0xFF3E5FC4), SettingsIcons.Globe),
-    Interface(R.string.settings_interface, Color(0xFF1F7A63), SettingsIcons.Mobile),
-    Data(R.string.settings_data, Color(0xFF1F6FA3), SettingsIcons.Folder),
-    About(R.string.settings_about, Color(0xFF6B6A72), SettingsIcons.Info),
+    SleepProfile(R.string.settings_sleep_profile, Color(0xFF4A3C99), CycloAppIconPaths.PersonRow),
+    Reminders(R.string.settings_reminders, Color(0xFFB5473B), CycloAppIconPaths.NotificationsRow),
+    FormatLanguage(R.string.settings_format_language, Color(0xFF3E5FC4), CycloAppIconPaths.GlobeRow),
+    Interface(R.string.settings_interface, Color(0xFFA93D7C), CycloAppIconPaths.PaletteRow),
+    Data(R.string.settings_data, Color(0xFF1F7A63), CycloAppIconPaths.FolderRow),
+    About(R.string.settings_about, Color(0xFF6B6A72), CycloAppIconPaths.InfoRow),
 }
 
 /**
@@ -302,18 +313,22 @@ fun SettingsScreen(
     // posição contínua das duas. Limiar fino, como as páginas (sem paragens antes do fim).
     var page by rememberSaveable { mutableIntStateOf(-1) }
     var shownPage by remember { mutableIntStateOf(page) }
-    val slide = remember { Animatable(if (page >= 0) 1f else 0f, visibilityThreshold = CycloMotion.PageThreshold) }
-    var dragging by remember { mutableStateOf(false) }
-    val dragSlide = remember { mutableFloatStateOf(0f) }
+    val slide = remember { PagePosition(if (page >= 0) 1f else 0f, scope) }
     // Cyclo 3.2.9: Settings - News (8003:114), um nível abaixo do About, com a sua própria posição
     // ([newsSlide]: 0 = About, 1 = News); o dedo e o voltar do Android mexem nela primeiro.
     var newsOpen by rememberSaveable { mutableStateOf(false) }
     var newsShown by remember { mutableStateOf(newsOpen) }
-    val newsSlide = remember { Animatable(if (newsOpen) 1f else 0f, visibilityThreshold = CycloMotion.PageThreshold) }
-    var dragNews by remember { mutableStateOf(false) }
-    val slideNow: () -> Float = { if (dragging && !dragNews) dragSlide.floatValue else slide.value }
-    val newsNow: () -> Float = { if (dragging && dragNews) dragSlide.floatValue else newsSlide.value }
-    val moving by remember { derivedStateOf { dragging || slide.isRunning || newsSlide.isRunning } }
+    val newsSlide = remember { PagePosition(if (newsOpen) 1f else 0f, scope) }
+    val slideNow: () -> Float = { slide.value }
+    val newsNow: () -> Float = { newsSlide.value }
+    val moving by remember { derivedStateOf { slide.dragging || slide.running || newsSlide.dragging || newsSlide.running } }
+    // As páginas que já saíram deixam de existir quando a mola assenta.
+    LaunchedEffect(Unit) {
+        snapshotFlow { slide.value <= 0f && page < 0 && !slide.dragging }.collect { if (it) shownPage = -1 }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { newsSlide.value <= 0f && !newsOpen && !newsSlide.dragging }.collect { if (it) newsShown = false }
+    }
     val pageSpring = if (effects.animationsEnabled) CycloSprings.Page.precise else CycloMotion.FadeSpring
     // O scroll de cada página (vive aqui: a faixa fixa de baixo lê-o). O da subpágina e o do News
     // voltam ao topo sempre que a página volta a entrar.
@@ -329,23 +344,30 @@ fun SettingsScreen(
         menu = SettingsMenu.None
         ageEditing = false
         focusManager.clearFocus()
-        scope.launch {
-            slide.animateTo(if (target >= 0) 1f else 0f, pageSpring, initialVelocity = velocity)
-            if (page < 0) shownPage = -1
-        }
+        slide.springTo(if (target >= 0) 1f else 0f, pageSpring, velocity)
     }
 
     /** Abre ([open]) ou fecha o Settings - News, a partir de onde está. */
     fun showNews(open: Boolean, velocity: Float = newsSlide.velocity) {
         newsOpen = open
         if (open) newsShown = true
-        scope.launch {
-            newsSlide.animateTo(if (open) 1f else 0f, pageSpring, initialVelocity = velocity)
-            if (!newsOpen) newsShown = false
-        }
+        newsSlide.springTo(if (open) 1f else 0f, pageSpring, velocity)
     }
 
     val overlayOpen = menu != SettingsMenu.None || githubOpen || ageEditing
+
+    // O botão de baixo: fecha as definições ou volta à página anterior.
+    val latestOnClose by rememberUpdatedState(onClose)
+    val onButton = remember {
+        {
+            when {
+                page < 0 -> latestOnClose()
+                newsOpen -> showNews(false)
+                else -> goTo(-1)
+            }
+        }
+    }
+    PublishTopChrome(remember { TopChromeState(MorphGlyphs.CloseToBack, MorphGlyphs.Back, toBack = slideNow, onLeading = onButton) })
 
     // Arrastar para baixo: o ecrã desce com o dedo (ver [LocalCoverDrag]). O scroll das páginas anda
     // primeiro; o ecrã só segue o que sobra no topo (o mesmo gesto das Introduction, [IntroSwipe]).
@@ -353,7 +375,8 @@ fun SettingsScreen(
     val dismissSwipe = remember(coverDrag) {
         IntroSwipe(object : IntroSwipe.Target {
             override fun begin(): Boolean =
-                coverDrag != null && !latestOverlayOpen && !dragging && coverDrag.start()
+                // Quando o dedo leva a página, o botão fica à vista e transforma-se com ela.
+                (coverDrag != null && !latestOverlayOpen && !slide.dragging && !newsSlide.dragging && coverDrag.start()).also { if (it) chrome.show() }
 
             override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
 
@@ -368,14 +391,15 @@ fun SettingsScreen(
         val news = newsOpen
         val target = if (news) newsSlide else slide
         try {
+            target.grab()
             progress.collect { event ->
                 gesture.add(event.progress)
-                target.snapTo(1f - event.progress * CycloMotion.PageBackReach)
+                target.moveTo(1f - event.progress * CycloMotion.PageBackReach)
             }
             val velocity = -gesture.progressPerSecond * CycloMotion.PageBackReach
             if (news) showNews(false, velocity) else goTo(-1, velocity)
         } catch (e: CancellationException) {
-            scope.launch { target.animateTo(1f, pageSpring, initialVelocity = -gesture.progressPerSecond * CycloMotion.PageBackReach) }
+            target.springTo(1f, pageSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
         }
     }
 
@@ -390,7 +414,9 @@ fun SettingsScreen(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val width = size.width.toFloat()
-            if (latestPage < 0 || latestOverlayOpen || width <= 0f) return@awaitEachGesture
+            // Também a meio de fechar: a subpágina agarra-se e volta para trás.
+            val between = slide.running || newsSlide.running
+            if ((latestPage < 0 && !between) || latestOverlayOpen || width <= 0f) return@awaitEachGesture
             val left = gestureInsets.getLeft(this@pointerInput, layoutDirection)
             val right = gestureInsets.getRight(this@pointerInput, layoutDirection)
             if (down.position.x < left || down.position.x > width - right) return@awaitEachGesture
@@ -401,27 +427,26 @@ fun SettingsScreen(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                 if (!change.pressed) return@awaitEachGesture
                 val total = change.position - down.position
-                if (total.x > slop && total.x > abs(total.y) * HorizontalDominance) {
+                val across = if (between) abs(total.x) else total.x
+                if (across > slop && across > abs(total.y) * HorizontalDominance) {
                     change.consume()
                     claimed = change
-                } else if (abs(total.y) > slop || total.x < -slop) {
+                } else if (abs(total.y) > slop || abs(total.x) > slop) {
                     return@awaitEachGesture
                 } else {
                     val final = awaitPointerEvent(PointerEventPass.Final)
                     if (final.changes.any { it.isConsumed }) return@awaitEachGesture
                 }
             }
-            val news = latestNewsOpen
+            val news = latestNewsOpen || newsSlide.running
             val target = if (news) newsSlide else slide
+            val shownIndex = shownPage
             val from = target.value
             val tracker = VelocityTracker()
-            tracker.addPosition(claimed.uptimeMillis, claimed.position)
-            scope.launch { target.stop() }
-            dragSlide.floatValue = from
-            dragNews = news
-            dragging = true
+            tracker.addPointerInputChange(claimed)
+            target.grab()
             fun follow(x: Float) {
-                dragSlide.floatValue = (from - (x - down.position.x) / width).coerceIn(0f, 1f)
+                target.moveTo((from - (x - down.position.x) / width).coerceIn(0f, 1f))
             }
             follow(claimed.position.x)
             var completed = true
@@ -434,22 +459,13 @@ fun SettingsScreen(
                 }
                 change.consume()
                 if (!change.pressed) break
-                tracker.addPosition(change.uptimeMillis, change.position)
+                tracker.addPointerInputChange(change)
                 follow(change.position.x)
             }
             // Velocidade em páginas por segundo, positiva para fechar (o dedo para a direita).
             val velocity = if (completed) tracker.calculateVelocity().x / width else 0f
-            val shown = dragSlide.floatValue
-            val close = completed && introSwipeDecision(1f - shown, velocity) > 0
-            scope.launch {
-                target.snapTo(shown)
-                dragging = false
-                when {
-                    !close -> target.animateTo(1f, pageSpring, initialVelocity = -velocity)
-                    news -> showNews(false, -velocity)
-                    else -> goTo(-1, -velocity)
-                }
-            }
+            val close = introSwipeDecision(1f - target.value, velocity) > 0
+            if (news) showNews(!close, -velocity) else goTo(if (close) -1 else shownIndex, -velocity)
         }
     }
 
@@ -484,10 +500,9 @@ fun SettingsScreen(
         val pages = rememberBackdropLayer()
         Box(modifier = Modifier.fillMaxSize().backdropSource(screen)) {
         Box(modifier = Modifier.fillMaxSize().backdropSource(pages)) {
-            // A página principal: recua para a esquerda e escurece enquanto a subpágina entra.
+            // As páginas estão lado a lado: a subpágina empurra a principal, e o News empurra o About.
             SettingsPageFrame(
                 title = stringResource(R.string.settings_title),
-                buttonIcon = CycloIconPaths.Close,
                 buttonDescription = stringResource(R.string.close),
                 onButton = onClose,
                 chrome = chrome,
@@ -497,9 +512,8 @@ fun SettingsScreen(
                     val s = slideNow()
                     // Toda tapada: não se desenha (fica composta, com o scroll).
                     alpha = if (s >= 1f) 0f else 1f
-                    if (effects.animationsEnabled) translationX = -MainParallax * s * size.width
+                    if (effects.animationsEnabled) translationX = -s * size.width
                 },
-                veil = { slideNow() },
                 scroll = mainScroll,
                 ownChrome = false,
             ) {
@@ -520,7 +534,11 @@ fun SettingsScreen(
                 val entry = SettingsPage.entries[current]
                 SettingsPageFrame(
                     title = stringResource(entry.title),
-                    buttonIcon = CycloIconPaths.Back,
+                    description = when (entry) {
+                        SettingsPage.SleepProfile -> stringResource(R.string.settings_sleep_profile_description)
+                        SettingsPage.About -> stringResource(R.string.settings_version_by, rememberVersionLabel())
+                        else -> null
+                    },
                     buttonDescription = stringResource(R.string.back),
                     onButton = { goTo(-1, 0f) },
                     chrome = chrome,
@@ -531,10 +549,9 @@ fun SettingsScreen(
                         val n = newsNow()
                         // Com o News todo por cima, o About não se desenha.
                         if (n >= 1f) alpha = 0f
-                        else if (effects.animationsEnabled) translationX = (1f - s) * size.width - MainParallax * n * size.width
+                        else if (effects.animationsEnabled) translationX = (1f - s - n) * size.width
                         else alpha = s
                     },
-                    veil = { newsNow() },
                     scroll = subScroll,
                     ownChrome = false,
                 ) {
@@ -550,21 +567,20 @@ fun SettingsScreen(
                                 },
                                 onCancel = { ageEditing = false },
                             )
-                            Spacer(Modifier.height(RowGap))
+                            Spacer(Modifier.height(SleepRowGap))
                             SettingsRow(
                                 label = stringResource(R.string.settings_chronotype),
                                 value = chronotypeLabels[data.chronotype.ordinal],
                                 arrow = true,
                                 onClickAt = openMenu(SettingsMenu.Chronotype),
                             )
-                            Spacer(Modifier.height(RowGap))
+                            Spacer(Modifier.height(SleepRowGap))
                             SettingsRow(
                                 label = stringResource(R.string.settings_fall_asleep),
                                 value = fallAsleepShort[data.fallAsleep.ordinal],
                                 arrow = true,
                                 onClickAt = openMenu(SettingsMenu.FallAsleep),
                             )
-                            Description(stringResource(R.string.settings_sleep_profile_description), labelStyle)
                         }
                         SettingsPage.Reminders -> {
                             SwitchRow(
@@ -594,6 +610,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.settings_time_format),
                                 value = stringResource(if (use24Hour) R.string.settings_24_hour else R.string.settings_12_hour),
                                 arrow = true,
+                                height = FormatRowHeight,
                                 onClickAt = openMenu(SettingsMenu.TimeFormat),
                             )
                             Spacer(Modifier.height(RowGap))
@@ -601,6 +618,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.settings_language),
                                 value = stringResource(language.label),
                                 arrow = true,
+                                height = FormatRowHeight,
                                 onClickAt = openMenu(SettingsMenu.Language),
                             )
                         }
@@ -623,28 +641,15 @@ fun SettingsScreen(
                             )
                             Description(stringResource(R.string.settings_auto_backup_description), labelStyle)
                             Spacer(Modifier.height(RowGap))
-                            SettingsButton(stringResource(R.string.settings_export_data), onClick = onExport)
+                            SettingsNavRow(stringResource(R.string.settings_export_data), Color(0xFF1F7A4D), CycloAppIconPaths.UploadRow, onExport)
                             Spacer(Modifier.height(RowGap))
-                            SettingsButton(stringResource(R.string.settings_restore_data), onClick = onRestore)
-                            Description(stringResource(R.string.settings_data_description), labelStyle)
+                            SettingsNavRow(stringResource(R.string.settings_restore_data), Color(0xFF1F637A), CycloAppIconPaths.DownloadRow, onRestore)
                         }
                         SettingsPage.About -> {
                             // news (8003:110, Cyclo 3.2.9) por cima do GitHub, 15 dp entre os dois.
-                            SettingsButton(stringResource(R.string.settings_news), onClick = { showNews(true) })
+                            SettingsNavRow(stringResource(R.string.settings_news), Color(0xFF6240A8), CycloAppIconPaths.CampaignRow) { showNews(true) }
                             Spacer(Modifier.height(RowGap))
-                            SettingsButton(stringResource(R.string.settings_github), onClick = { githubOpen = true })
-
-                            // A versão, com a lua do Cyclo antes (6013:574): #A3A2A7 sem mistura nem
-                            // sombra (o texto mantém as dele), centrada na linha do texto.
-                            Spacer(Modifier.height(RowToDescription))
-                            Row(
-                                modifier = Modifier.padding(horizontal = RowInset),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CycloIcon(path = CycloAppIconPaths.Bedtime, size = VersionIconSize, tint = CycloColors.TextSecondary, luminosity = false)
-                                Spacer(Modifier.width(VersionIconGap))
-                                BasicText(text = stringResource(R.string.settings_version, rememberVersionLabel()), style = labelStyle)
-                            }
+                            SettingsNavRow(stringResource(R.string.settings_github), Color(0xFF6B6A72), CycloAppIconPaths.GithubRow) { githubOpen = true }
                         }
                     }
                 }
@@ -654,8 +659,7 @@ fun SettingsScreen(
                 SettingsPageFrame(
                     // "What’s new in Cyclo 3.2.9": o mesmo rótulo da versão do About.
                     title = stringResource(R.string.news_title, stringResource(R.string.settings_version, rememberVersionLabel())),
-
-                    buttonIcon = CycloIconPaths.Back,
+                    headerGap = NewsHeaderToContent,
                     buttonDescription = stringResource(R.string.back),
                     onButton = { showNews(false, 0f) },
                     chrome = chrome,
@@ -668,75 +672,30 @@ fun SettingsScreen(
                     scroll = newsScroll,
                     ownChrome = false,
                 ) {
-                    NewsList(labelStyle)
+                    NewsList()
                 }
             }
         }
 
-        // Cyclo 3.2.9: as faixas (102 dp em cima, 63 dp em baixo, na cor do fundo) e os botões
-        // ficam FIXOS por cima de todas as páginas: não andam com o deslize nem com o scroll. A de
-        // baixo some no fim do scroll da página à frente (a mistura segue o deslize).
-        val mainAmount = rememberBottomFadeAmount(mainScroll)
-        val subAmount = rememberBottomFadeAmount(subScroll)
-        val newsAmount = rememberBottomFadeAmount(newsScroll)
+        // As faixas das bordas e os botões ficam FIXOS por cima de todas as páginas: as faixas não andam
+        // com o deslize nem com o scroll.
         val bandsTopExtra = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 24.dp).coerceAtLeast(0.dp)
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(pages)) {
-            MainEdgeFades(
-                topExtra = bandsTopExtra,
-                bottomAmount = {
-                    val s = slideNow().coerceIn(0f, 1f)
-                    val n = if (newsShown) newsNow().coerceIn(0f, 1f) else 0f
-                    val behind = mainAmount() + (subAmount() - mainAmount()) * s
-                    behind + (newsAmount() - behind) * n
-                },
-                bottomHeight = SettingsBottomFade,
-            )
-            // Cada botão faz o mesmo movimento da sua página (e escurece com o véu dela).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val s = slideNow()
-                        alpha = if (s >= 1f) 0f else 1f - CycloMotion.BackgroundOverlayAlpha * s.coerceIn(0f, 1f)
-                        if (effects.animationsEnabled) translationX = -MainParallax * s * size.width
-                    }
-                    .then(if (page < 0) Modifier else Modifier.clearAndSetSemantics { }),
+            MainEdgeFades(topExtra = bandsTopExtra, modifier = Modifier.coverChromeHidden())
+            // Um só botão, sempre no mesmo sítio: o X passa a seta com o deslize (o dedo, a mola e o voltar
+            // do sistema) e volta. Entre o About e as novidades continua a ser a seta.
+            val closes = page < 0
+            SettingsPageButton(
+                description = stringResource(if (closes) R.string.close else R.string.back),
+                onClick = onButton,
+                chrome = chrome,
             ) {
-                SettingsPageButton(CycloIconPaths.Close, stringResource(R.string.close), onClose, chrome)
-            }
-            if (shownPage >= 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val s = slideNow()
-                            val n = newsNow()
-                            if (n >= 1f) {
-                                alpha = 0f
-                            } else if (effects.animationsEnabled) {
-                                translationX = (1f - s) * size.width - MainParallax * n * size.width
-                                alpha = 1f - CycloMotion.BackgroundOverlayAlpha * n.coerceIn(0f, 1f)
-                            } else {
-                                alpha = s
-                            }
-                        }
-                        .then(if (page == shownPage && !newsOpen) Modifier else Modifier.clearAndSetSemantics { }),
-                ) {
-                    SettingsPageButton(CycloIconPaths.Back, stringResource(R.string.back), { goTo(-1, 0f) }, chrome)
-                }
-            }
-            if (newsShown && shownPage == SettingsPage.About.ordinal) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val n = newsNow()
-                            if (effects.animationsEnabled) translationX = (1f - n) * size.width else alpha = n
-                        }
-                        .then(if (newsOpen) Modifier else Modifier.clearAndSetSemantics { }),
-                ) {
-                    SettingsPageButton(CycloIconPaths.Back, stringResource(R.string.back), { showNews(false, 0f) }, chrome)
-                }
+                MorphIcon(
+                    from = MorphGlyphs.CloseToBack,
+                    to = MorphGlyphs.Back,
+                    progress = { if (effects.animationsEnabled) slideNow() else if (page < 0) 0f else 1f },
+                    press = it,
+                )
             }
         }
         }
@@ -757,7 +716,6 @@ fun SettingsScreen(
                     SettingsMenu.Chronotype -> CycloActionMenu(
                         items = chronotypeLabels.map(::ActionMenuItem),
                         selectedIndex = data.chronotype.ordinal,
-                        compact = true,
                         onItemClick = { index ->
                             menu = SettingsMenu.None
                             val chosen = Chronotype.entries[index]
@@ -771,7 +729,6 @@ fun SettingsScreen(
                             ActionMenuItem(stringResource(R.string.settings_fall_asleep_30)),
                         ),
                         selectedIndex = data.fallAsleep.ordinal,
-                        compact = true,
                         onItemClick = { index ->
                             menu = SettingsMenu.None
                             val chosen = FallAsleepTime.entries[index]
@@ -783,7 +740,6 @@ fun SettingsScreen(
                     SettingsMenu.Language -> CycloActionMenu(
                         items = AppLanguage.entries.map { ActionMenuItem(stringResource(it.label)) },
                         selectedIndex = language.ordinal,
-                        compact = true,
                         onItemClick = { index ->
                             menu = SettingsMenu.None
                             val chosen = AppLanguage.entries[index]
@@ -797,7 +753,6 @@ fun SettingsScreen(
                             ActionMenuItem(stringResource(R.string.settings_12_hour)),
                         ),
                         selectedIndex = if (use24Hour) 0 else 1,
-                        compact = true,
                         onItemClick = { index ->
                             menu = SettingsMenu.None
                             // Escolher no menu é sempre uma escolha explícita, também quando é igual
@@ -842,22 +797,21 @@ fun SettingsScreen(
 
 /**
  * Uma página das definições (a principal e cada subpágina têm o mesmo esqueleto do Figma): fundo
- * #010101 opaco, o título a 111 dp com o botão redondo fixo por cima (close-b na principal, back-b
- * nas subpáginas), o conteúdo com scroll a 179 dp e as faixas do topo (102 dp) e do fundo (63 dp),
- * na cor do fundo (#010101). [veil] escurece a página quando outra entra por cima dela.
-
+ * #010101 opaco, o título a 63 dp (com [description] 15 dp por baixo), o conteúdo com scroll 24 dp
+ * depois ([headerGap]), as faixas das bordas e, em baixo ao centro, o botão redondo de 72 dp
+ * (close-b na principal, back-b nas subpáginas).
  */
 @Composable
 internal fun SettingsPageFrame(
     title: String,
-    buttonIcon: String,
     buttonDescription: String,
     onButton: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
     active: Boolean,
     textShadow: Shadow,
     modifier: Modifier = Modifier,
-    veil: (() -> Float)? = null,
+    description: String? = null,
+    headerGap: Dp = HeaderToContent,
     scroll: ScrollState = rememberScrollState(),
     // Cyclo 3.2.9: nas definições, as faixas e o botão ficam numa camada fixa por cima de todas as
     // páginas (SettingsScreen); só o Arquivo, sozinho, os desenha aqui.
@@ -871,7 +825,6 @@ internal fun SettingsPageFrame(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
     val content0 = if (ownChrome) rememberBackdropLayer() else null
-    val bottomAmount = rememberBottomFadeAmount(scroll)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -886,77 +839,58 @@ internal fun SettingsPageFrame(
                 .background(CycloColors.Background)
                 .cycloVerticalScroll(scroll, alwaysBounce = true)
                 .padding(horizontal = CycloDimens.ScreenMargin)
-                .padding(top = TitleTop + topExtra, bottom = bottomInset + CycloDimens.ScreenMargin),
+                .padding(top = CycloDimens.HeaderTop + topExtra, bottom = bottomInset + CycloDimens.RoundButtonSize + CycloDimens.Spacing),
         ) {
             BasicText(
                 text = title,
                 style = CycloType.Greeting.copy(shadow = textShadow),
                 modifier = Modifier.semantics { heading() },
             )
-            Spacer(Modifier.height(TitleToContent))
+            if (description != null) {
+                Spacer(Modifier.height(TitleToDescription))
+                BasicText(text = description, style = CycloType.SectionLabel.copy(shadow = textShadow))
+            }
+            Spacer(Modifier.height(headerGap))
             content()
         }
 
         if (content0 != null) {
             CompositionLocalProvider(LocalBackdrop provides Backdrop.of(content0)) {
-                // Cyclo 3.2.9: 102 dp em cima e 63 dp em baixo, na cor do fundo (#010101).
-                MainEdgeFades(topExtra = topExtra, bottomAmount = bottomAmount, bottomHeight = SettingsBottomFade)
-                SettingsPageButton(buttonIcon, buttonDescription, onButton, chrome)
+                MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
+                SettingsPageButton(buttonDescription, onButton, chrome) {
+                    MorphIcon(from = MorphGlyphs.CloseToBack, to = MorphGlyphs.Back, progress = { 0f }, press = it)
+                }
             }
         }
-
-
-        // Véu #010101 a 24 % quando outra página está por cima (como os ecrãs que recuam).
-        if (veil != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = CycloMotion.BackgroundOverlayAlpha * veil().coerceIn(0f, 1f) }
-                    .background(CycloColors.Background),
-            )
-        }
     }
 }
 
-/** No fim da página a faixa de baixo some (nos últimos 48 dp de scroll), para não tapar a versão. */
-@Composable
-private fun rememberBottomFadeAmount(scroll: ScrollState): () -> Float {
-    val rampPx = with(LocalDensity.current) { BottomFadeRamp.toPx() }
-    return remember(scroll, rampPx) {
-        {
-            if (scroll.maxValue == Int.MAX_VALUE) 1f else ((scroll.maxValue - scroll.value) / rampPx).coerceIn(0f, 1f)
-        }
-    }
-}
-
-/**
- * close-b / back-b (6012:130, 6013:316): a 48 dp do topo e 24 dp da esquerda (a zona de toque sai
- * 4,5 dp). Sai de cena enquanto o dedo arrasta na vertical.
- */
+/** close-b / back-b (8124:210, 8129:137): em baixo ao centro. Sai de cena enquanto o dedo arrasta na vertical. */
 @Composable
 private fun SettingsPageButton(
-    icon: String,
     description: String,
     onClick: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
+    icon: @Composable (PressState) -> Unit,
 ) {
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    CycloCircleButton(
-        iconPath = icon,
-        contentDescription = description,
-        onClick = onClick,
-        modifier = Modifier
-            .padding(top = statusTop + 24.dp, start = CycloDimens.ScreenMargin)
-            .offset(x = -(CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2, y = -(CycloDimens.TouchTarget - CycloDimens.CircleButtonSize) / 2)
-            .chromeHidden(chrome),
+    val press = LocalCoverChrome.current?.leading ?: rememberPressState()
+    val bottomInset = maxOf(
+        CycloDimens.MinBottomInset,
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
+    Box(modifier = Modifier.fillMaxSize().coverChromeHidden().padding(bottom = bottomInset), contentAlignment = Alignment.BottomCenter) {
+        CycloRoundButton(
+            contentDescription = description,
+            onClick = onClick,
+            modifier = Modifier.chromeHidden(chrome),
+            press = press,
+        ) { icon(press) }
+    }
 }
 
 /**
- * Uma linha da página principal (sleep-profile-group-b…
-, 345 x 48, raio 15, #101011 em Luminosity):
- * o círculo de 24 dp na cor da página, com o ícone de 16 dp #FCFCFE liso (Cyclo 3.2.10; antes em
- * gradiente de 100 % a 63 %), e o nome a 54 dp da esquerda. Abre a subpágina.
+ * Uma linha com ícone (sleep-profile-group-b…, export-data-b, news, git: 345 x 54, raio 15): o círculo
+ * de 24 dp na cor dela, com o ícone de 16 dp #FCFCFE, e o nome a 54 dp da esquerda.
  */
 @Composable
 private fun SettingsNavRow(label: String, color: Color, icon: String, onClick: () -> Unit) {
@@ -964,10 +898,10 @@ private fun SettingsNavRow(label: String, color: Color, icon: String, onClick: (
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = NavRowHeight)
             .cycloPressable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .cycloCard(shadowColor = null),
+            .cycloCard(shadowColor = null, veil = true),
         contentAlignment = Alignment.CenterStart,
     ) {
         Canvas(modifier = Modifier.padding(start = RowInset).size(NavCircle)) {
@@ -983,7 +917,7 @@ private fun SettingsNavRow(label: String, color: Color, icon: String, onClick: (
         }
         BasicText(
             text = label,
-            style = CycloType.CardTitle,
+            style = CycloType.CardValue,
             modifier = Modifier.padding(start = NavTextStart, end = RowInset, top = RowTextVertical, bottom = RowTextVertical),
         )
     }
@@ -1036,6 +970,7 @@ private fun SettingsPrompts(
                 }
             }
             CycloPrompt.KeepProgressSafe -> PromptCard(
+                icon = CycloAppIconPaths.Save,
                 title = stringResource(R.string.prompt_backup_title),
                 text = stringResource(R.string.prompt_backup_text),
                 buttonText = stringResource(R.string.prompt_backup_turn_on),
@@ -1048,31 +983,6 @@ private fun SettingsPrompts(
         }
     }
 }
-
-/** Os ícones das linhas da página principal (Settings 6012:34), numa grelha de 16 x 16. */
-private object SettingsIcons {
-    /** person (6013:86). */
-    const val Person = "M5.8858 6.967C5.3039 6.3851 5.013 5.6804 5.013 4.8528C5.013 4.0253 5.3039 3.3222 5.8858 2.7435C6.4677 2.1647 7.1724 1.8753 8 1.8753C8.8276 1.8753 9.5323 2.1647 10.1142 2.7435C10.6961 3.3222 10.987 4.0253 10.987 4.8528C10.987 5.6804 10.6961 6.3851 10.1142 6.967C9.5323 7.5489 8.8276 7.8398 8 7.8398C7.1724 7.8398 6.4677 7.5489 5.8858 6.967ZM2.3463 12.0472L2.3463 11.608C2.3463 11.1737 2.4593 10.7731 2.6852 10.4062C2.9109 10.0393 3.2132 9.7599 3.592 9.5682C4.2998 9.2174 5.0218 8.9528 5.758 8.7743C6.4942 8.5958 7.2416 8.5065 8 8.5065C8.771 8.5065 9.5246 8.5942 10.2608 8.7695C10.9971 8.9449 11.7128 9.208 12.408 9.5587C12.7868 9.7504 13.0891 10.0282 13.3148 10.392C13.5407 10.7558 13.6537 11.1611 13.6537 11.608L13.6537 12.0472C13.6537 12.5394 13.4823 12.9569 13.1395 13.2997C12.7967 13.6424 12.3792 13.8138 11.887 13.8138L4.113 13.8138C3.6208 13.8138 3.2033 13.6424 2.8605 13.2997C2.5177 12.9569 2.3463 12.5394 2.3463 12.0472Z"
-
-    /** notifications (6013:74). */
-    const val Notifications = "M3.2297 12.987C2.9843 12.987 2.7758 12.9011 2.604 12.7293C2.4322 12.5576 2.3463 12.349 2.3463 12.1037C2.3463 11.8582 2.4322 11.6496 2.604 11.4778C2.7758 11.3062 2.9843 11.2203 3.2297 11.2203L3.5667 11.2203L3.5667 6.874C3.5667 5.8701 3.8617 4.9706 4.4518 4.1753C5.0419 3.3802 5.8191 2.8621 6.7833 2.621L6.7833 2.2297C6.7833 1.8891 6.9009 1.6012 7.1362 1.366C7.3715 1.1307 7.6594 1.013 8 1.013C8.3406 1.013 8.6285 1.1307 8.8638 1.366C9.0991 1.6012 9.2167 1.8891 9.2167 2.2297L9.2167 2.621C10.1872 2.8621 10.966 3.3787 11.553 4.1707C12.1399 4.9627 12.4333 5.8638 12.4333 6.874L12.4333 11.2203L12.7703 11.2203C13.0157 11.2203 13.2242 11.3062 13.396 11.4778C13.5678 11.6496 13.6537 11.8582 13.6537 12.1037C13.6537 12.349 13.5678 12.5576 13.396 12.7293C13.2242 12.9011 13.0157 12.987 12.7703 12.987L3.2297 12.987ZM8.0095 15.0907C7.6114 15.0907 7.2708 14.9507 6.9877 14.6707C6.7046 14.3907 6.563 14.0517 6.563 13.6537L9.4463 13.6537C9.4463 14.0517 9.3064 14.3907 9.0265 14.6707C8.7465 14.9507 8.4075 15.0907 8.0095 15.0907Z"
-
-    /** globe (6013:106). */
-    const val Globe = "M8 14.987C7.0276 14.987 6.1169 14.8039 5.2682 14.4377C4.4195 14.0714 3.6813 13.5744 3.0535 12.9465C2.4256 12.3187 1.9286 11.5805 1.5623 10.7318C1.1961 9.8831 1.013 8.9724 1.013 8C1.013 7.0276 1.1961 6.1169 1.5623 5.2682C1.9286 4.4195 2.4256 3.6813 3.0535 3.0535C3.6813 2.4256 4.4195 1.9286 5.2682 1.5623C6.1169 1.1961 7.0276 1.013 8 1.013C8.9724 1.013 9.8831 1.1961 10.7318 1.5623C11.5805 1.9286 12.3187 2.4256 12.9465 3.0535C13.5744 3.6813 14.0714 4.4195 14.4377 5.2682C14.8039 6.1169 14.987 7.0276 14.987 8C14.987 8.9724 14.8039 9.8831 14.4377 10.7318C14.0714 11.5805 13.5744 12.3187 12.9465 12.9465C12.3187 13.5744 11.5805 14.0714 10.7318 14.4377C9.8831 14.8039 8.9724 14.987 8 14.987ZM8 13.2203C9.3507 13.2203 10.5097 12.7853 11.4772 11.9152C12.4445 11.0452 13.0004 9.9631 13.145 8.6688C13.145 8.6351 13.1438 8.6001 13.1413 8.5638C13.1389 8.5276 13.1377 8.4974 13.1377 8.4732C13.0381 8.6886 12.885 8.8627 12.6783 8.9953C12.4716 9.1279 12.236 9.1942 11.9717 9.1942L10.7043 9.1942C10.3066 9.1942 9.9661 9.0526 9.6828 8.7693C9.3996 8.4861 9.258 8.1456 9.258 7.7478L9.258 7.0247L6.3652 7.0247L6.3652 5.6537C6.3652 5.2533 6.5068 4.9106 6.79 4.6255C7.0733 4.3404 7.4139 4.1978 7.8117 4.1978L8.5348 4.1978C8.5348 3.9024 8.6121 3.6423 8.7667 3.4177C8.9212 3.1929 9.1111 3.0382 9.3362 2.9537C9.1202 2.9009 8.9014 2.8587 8.68 2.8272C8.4586 2.7955 8.2319 2.7797 8 2.7797C6.5362 2.7797 5.3002 3.2838 4.292 4.292C3.2838 5.3002 2.7797 6.5362 2.7797 8C2.7797 8.0314 2.7813 8.0628 2.7845 8.0942C2.7876 8.1256 2.7892 8.157 2.7892 8.1883L5.5478 8.1883C6.3503 8.1883 7.033 8.4699 7.596 9.033C8.159 9.596 8.4405 10.2774 8.4405 11.0773L8.4405 11.8043L6.271 11.8043L6.271 12.9123C6.5434 13.0119 6.8227 13.0881 7.1088 13.141C7.3948 13.1939 7.6919 13.2203 8 13.2203Z"
-
-    /** mobile_3 (8076:70, Cyclo 3.2.10: a barra em baixo no lugar do ponto em cima). */
-    const val Mobile = "M4.7892 15.6537C4.2968 15.6537 3.8793 15.4823 3.5367 15.1395C3.1939 14.7967 3.0225 14.3792 3.0225 13.887L3.0225 2.113C3.0225 1.6208 3.1939 1.2033 3.5367 0.8605C3.8793 0.5177 4.2968 0.3463 4.7892 0.3463L11.2108 0.3463C11.7032 0.3463 12.1207 0.5177 12.4633 0.8605C12.8061 1.2033 12.9775 1.6208 12.9775 2.113L12.9775 3.9065C13.1838 4.0094 13.3481 4.1567 13.4703 4.3485C13.5926 4.5403 13.6537 4.7512 13.6537 4.9812L13.6537 6.2673C13.6537 6.4973 13.5926 6.7098 13.4703 6.9047C13.3481 7.0997 13.1838 7.2486 12.9775 7.3515L12.9775 13.887C12.9775 14.3792 12.8061 14.7967 12.4633 15.1395C12.1207 15.4823 11.7032 15.6537 11.2108 15.6537L4.7892 15.6537ZM6.808 13.0413L9.2015 13.0413C9.4468 13.0413 9.6538 12.9554 9.8225 12.7837C9.9911 12.6119 10.0753 12.4033 10.0753 12.158C10.0753 11.9126 9.9911 11.7056 9.8225 11.537C9.6538 11.3683 9.4468 11.284 9.2015 11.284L6.7985 11.284C6.5532 11.284 6.3462 11.3699 6.1775 11.5417C6.0089 11.7133 5.9247 11.9219 5.9247 12.1673C5.9247 12.4128 6.0105 12.6198 6.1822 12.7883C6.3539 12.957 6.5626 13.0413 6.808 13.0413Z"
-
-    /** frame_bug (8093:125, "Bug fixes" das novidades), numa grelha de 15 x 15. */
-    const val FrameBug = "M7.5 13.4253C6.7581 13.4253 6.0702 13.2366 5.4361 12.8591C4.802 12.4816 4.3066 11.9688 3.9497 11.3206L2.8953 11.3206C2.7006 11.3206 2.536 11.2534 2.4014 11.1189C2.2669 10.9844 2.1997 10.8198 2.1997 10.625C2.1997 10.4302 2.2669 10.2656 2.4014 10.1311C2.536 9.9966 2.7006 9.9294 2.8953 9.9294L3.5034 9.9294C3.478 9.7446 3.4627 9.5613 3.4575 9.3794C3.4523 9.1976 3.4497 9.0114 3.4497 8.8206L2.8953 8.8206C2.7006 8.8206 2.536 8.7534 2.4014 8.6189C2.2669 8.4844 2.1997 8.3198 2.1997 8.125C2.1997 7.9302 2.2669 7.7656 2.4014 7.6311C2.536 7.4966 2.7006 7.4294 2.8953 7.4294L3.4497 7.4294C3.4497 7.2386 3.4523 7.0524 3.4575 6.8706C3.4627 6.6887 3.478 6.5054 3.5034 6.3206L2.8953 6.3206C2.7006 6.3206 2.536 6.2534 2.4014 6.1189C2.2669 5.9844 2.1997 5.8198 2.1997 5.625C2.1997 5.4302 2.2669 5.2656 2.4014 5.1311C2.536 4.9966 2.7006 4.9294 2.8953 4.9294L3.9939 4.9294C4.1162 4.6662 4.2729 4.4261 4.4639 4.2089C4.6551 3.9917 4.8734 3.7991 5.1189 3.6311L4.5848 3.0903C4.4527 2.9581 4.388 2.7958 4.3909 2.6033C4.3939 2.4108 4.4637 2.2461 4.6005 2.1094C4.7328 1.9771 4.8963 1.9109 5.0911 1.9109C5.2858 1.9109 5.4493 1.9771 5.5816 2.1094L6.4348 2.9627C6.7618 2.8336 7.0984 2.7661 7.4447 2.7602C7.7909 2.7543 8.1276 2.813 8.4545 2.9361L9.3567 2.0495C9.4889 1.9173 9.6512 1.8512 9.8437 1.8512C10.0362 1.8512 10.2009 1.9196 10.3377 2.0564C10.4698 2.1886 10.5359 2.3521 10.5359 2.5469C10.5359 2.7417 10.4698 2.9052 10.3377 3.0373L9.8145 3.5605C10.0894 3.7403 10.3306 3.9508 10.5381 4.1922C10.7455 4.4336 10.9192 4.7029 11.0591 5L12.14 5C12.3229 5 12.4787 5.0643 12.6073 5.193C12.736 5.3216 12.8003 5.4774 12.8003 5.6603C12.8003 5.8433 12.736 5.9991 12.6073 6.1277C12.4787 6.2563 12.3229 6.3206 12.14 6.3206L11.4966 6.3206C11.522 6.5054 11.5373 6.6887 11.5425 6.8706C11.5477 7.0524 11.5503 7.2386 11.5503 7.4294L12.1047 7.4294C12.2994 7.4294 12.464 7.4966 12.5986 7.6311C12.7331 7.7656 12.8003 7.9302 12.8003 8.125C12.8003 8.3198 12.7331 8.4844 12.5986 8.6189C12.464 8.7534 12.2994 8.8206 12.1047 8.8206L11.5503 8.8206C11.5503 9.0114 11.5462 9.1976 11.5381 9.3794C11.5299 9.5613 11.5131 9.7446 11.4878 9.9294L12.1047 9.9294C12.2994 9.9294 12.464 9.9966 12.5986 10.1311C12.7331 10.2656 12.8003 10.4302 12.8003 10.625C12.8003 10.8198 12.7331 10.9844 12.5986 11.1189C12.464 11.2534 12.2994 11.3206 12.1047 11.3206L11.0503 11.3206C10.6934 11.9688 10.198 12.4816 9.5639 12.8591C8.9298 13.2366 8.2419 13.4253 7.5 13.4253ZM6.9456 10.0706L8.0544 10.0706C8.2491 10.0706 8.4137 10.0034 8.5483 9.8689C8.6828 9.7344 8.75 9.5698 8.75 9.375C8.75 9.1802 8.6828 9.0156 8.5483 8.8811C8.4137 8.7466 8.2491 8.6794 8.0544 8.6794L6.9456 8.6794C6.7509 8.6794 6.5863 8.7466 6.4517 8.8811C6.3172 9.0156 6.25 9.1802 6.25 9.375C6.25 9.5698 6.3172 9.7344 6.4517 9.8689C6.5863 10.0034 6.7509 10.0706 6.9456 10.0706ZM6.9456 7.5706L8.0544 7.5706C8.2491 7.5706 8.4137 7.5034 8.5483 7.3689C8.6828 7.2344 8.75 7.0698 8.75 6.875C8.75 6.6802 8.6828 6.5156 8.5483 6.3811C8.4137 6.2466 8.2491 6.1794 8.0544 6.1794L6.9456 6.1794C6.7509 6.1794 6.5863 6.2466 6.4517 6.3811C6.3172 6.5156 6.25 6.6802 6.25 6.875C6.25 7.0698 6.3172 7.2344 6.4517 7.3689C6.5863 7.5034 6.7509 7.5706 6.9456 7.5706ZM1.1528 3.5734C0.9228 3.5734 0.7273 3.4929 0.5662 3.3319C0.4052 3.1708 0.3247 2.9753 0.3247 2.7452L0.3247 1.9809C0.3247 1.5195 0.4854 1.1281 0.8067 0.8067C1.1281 0.4854 1.5195 0.3247 1.9809 0.3247L2.7452 0.3247C2.9753 0.3247 3.1708 0.4052 3.3319 0.5662C3.4929 0.7273 3.5734 0.9228 3.5734 1.1528C3.5734 1.3829 3.4929 1.5785 3.3319 1.7395C3.1708 1.9005 2.9753 1.9809 2.7452 1.9809L1.9809 1.9809L1.9809 2.7452C1.9809 2.9753 1.9005 3.1708 1.7395 3.3319C1.5785 3.4929 1.3829 3.5734 1.1528 3.5734ZM1.9809 14.6753C1.5195 14.6753 1.1281 14.5146 0.8067 14.1933C0.4854 13.8719 0.3247 13.4805 0.3247 13.0191L0.3247 12.2548C0.3247 12.0247 0.4052 11.8292 0.5662 11.6681C0.7273 11.5071 0.9228 11.4266 1.1528 11.4266C1.3829 11.4266 1.5785 11.5071 1.7395 11.6681C1.9005 11.8292 1.9809 12.0247 1.9809 12.2548L1.9809 13.0191L2.7452 13.0191C2.9753 13.0191 3.1708 13.0995 3.3319 13.2605C3.4929 13.4215 3.5734 13.6171 3.5734 13.8472C3.5734 14.0772 3.4929 14.2727 3.3319 14.4338C3.1708 14.5948 2.9753 14.6753 2.7452 14.6753L1.9809 14.6753ZM13.0191 14.6753L12.2548 14.6753C12.0247 14.6753 11.8292 14.5948 11.6681 14.4338C11.5071 14.2727 11.4266 14.0772 11.4266 13.8472C11.4266 13.6171 11.5071 13.4215 11.6681 13.2605C11.8292 13.0995 12.0247 13.0191 12.2548 13.0191L13.0191 13.0191L13.0191 12.2548C13.0191 12.0247 13.0995 11.8292 13.2605 11.6681C13.4215 11.5071 13.6171 11.4266 13.8472 11.4266C14.0772 11.4266 14.2727 11.5071 14.4337 11.6681C14.5948 11.8292 14.6753 12.0247 14.6753 12.2548L14.6753 13.0191C14.6753 13.4805 14.5146 13.8719 14.1933 14.1933C13.8719 14.5146 13.4805 14.6753 13.0191 14.6753ZM13.2605 3.3319C13.0995 3.1708 13.0191 2.9753 13.0191 2.7452L13.0191 1.9809L12.2548 1.9809C12.0247 1.9809 11.8292 1.9005 11.6681 1.7395C11.5071 1.5785 11.4266 1.3829 11.4266 1.1528C11.4266 0.9228 11.5071 0.7273 11.6681 0.5662C11.8292 0.4052 12.0247 0.3247 12.2548 0.3247L13.0191 0.3247C13.4805 0.3247 13.8719 0.4854 14.1933 0.8067C14.5146 1.1281 14.6753 1.5195 14.6753 1.9809L14.6753 2.7452C14.6753 2.9753 14.5948 3.1708 14.4337 3.3319C14.2727 3.4929 14.0772 3.5734 13.8472 3.5734C13.6171 3.5734 13.4215 3.4929 13.2605 3.3319Z"
-
-    /** folder (6013:146). */
-    const val Folder = "M2.7797 13.6537C2.2874 13.6537 1.8699 13.4823 1.5272 13.1395C1.1844 12.7967 1.013 12.3792 1.013 11.887L1.013 4.113C1.013 3.6208 1.1844 3.2033 1.5272 2.8605C1.8699 2.5177 2.2874 2.3463 2.7797 2.3463L5.7963 2.3463C6.0307 2.3463 6.2551 2.3907 6.4695 2.4793C6.6841 2.568 6.8744 2.6954 7.0405 2.8617L8 3.821L13.2203 3.821C13.7126 3.821 14.1301 3.9924 14.4728 4.3352C14.8156 4.6779 14.987 5.0954 14.987 5.5877L14.987 11.887C14.987 12.3792 14.8156 12.7967 14.4728 13.1395C14.1301 13.4823 13.7126 13.6537 13.2203 13.6537L2.7797 13.6537Z"
-
-    /** info (6013:178). */
-    const val Info = "M8.574 11.2423C8.73 11.0874 8.808 10.8956 8.808 10.6667L8.808 8.1413C8.808 7.9124 8.73 7.7206 8.574 7.5657C8.4179 7.4108 8.2266 7.3333 8 7.3333C7.7734 7.3333 7.5821 7.4108 7.426 7.5657C7.27 7.7206 7.192 7.9124 7.192 8.1413L7.192 10.6667C7.192 10.8956 7.27 11.0874 7.426 11.2423C7.5821 11.3972 7.7734 11.4747 8 11.4747C8.2266 11.4747 8.4179 11.3972 8.574 11.2423ZM8.6068 5.9425C8.7723 5.7786 8.855 5.5756 8.855 5.3333C8.855 5.0911 8.7731 4.8881 8.6092 4.7242C8.4453 4.5603 8.2422 4.4783 8 4.4783C7.7578 4.4783 7.5547 4.5603 7.3908 4.7242C7.2269 4.8881 7.145 5.0911 7.145 5.3333C7.145 5.5756 7.2277 5.7786 7.3932 5.9425C7.5586 6.1064 7.7609 6.1883 8 6.1883C8.2391 6.1883 8.4414 6.1064 8.6068 5.9425ZM8 14.987C7.0276 14.987 6.1169 14.8039 5.2682 14.4377C4.4195 14.0714 3.6813 13.5744 3.0535 12.9465C2.4256 12.3187 1.9286 11.5805 1.5623 10.7318C1.1961 9.8831 1.013 8.9724 1.013 8C1.013 7.0276 1.1961 6.1169 1.5623 5.2682C1.9286 4.4195 2.4256 3.6813 3.0535 3.0535C3.6813 2.4256 4.4195 1.9286 5.2682 1.5623C6.1169 1.1961 7.0276 1.013 8 1.013C8.9724 1.013 9.8831 1.1961 10.7318 1.5623C11.5805 1.9286 12.3187 2.4256 12.9465 3.0535C13.5744 3.6813 14.0714 4.4195 14.4377 5.2682C14.8039 6.1169 14.987 7.0276 14.987 8C14.987 8.9724 14.8039 9.8831 14.4377 10.7318C14.0714 11.5805 13.5744 12.3187 12.9465 12.9465C12.3187 13.5744 11.5805 14.0714 10.7318 14.4377C9.8831 14.8039 8.9724 14.987 8 14.987Z"
-}
-
 
 /**
  * A versão instalada como se mostra ao utilizador (lida do versionName do pacote, não escrita à
@@ -1100,8 +1010,7 @@ private fun Description(text: String, style: TextStyle, top: Dp = RowToDescripti
 }
 
 /**
- * Uma linha das definições (age, chronotype, time-format...): 345 x 48 dp, raio 15, #101011 em
- * Luminosity. O nome à esquerda; à direita o valor (#A3A2A7) e, nas que abrem um menu, a seta.
+ * Uma linha das definições (age, chronotype, time-format...): 345 dp de largura, raio 15. O nome à esquerda; à direita o valor (#A3A2A7) e, nas que abrem um menu, a seta.
  * Sem [onClickAt], não responde ao toque. [onClickAt] recebe onde a linha está (para o menu).
  */
 @Composable
@@ -1109,6 +1018,7 @@ private fun SettingsRow(
     label: String,
     value: String? = null,
     arrow: Boolean = false,
+    height: Dp = CycloDimens.RowHeight,
     onClickAt: ((Rect) -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -1127,7 +1037,7 @@ private fun SettingsRow(
     LabelValueRow(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = height)
             // A posição mede-se antes do zoom do toque, para o menu não "tremer".
             .onGloballyPositioned { coordinates[0] = it }
             .then(if (click != null) Modifier.cycloPressable(onClick = click) else Modifier)
@@ -1135,10 +1045,10 @@ private fun SettingsRow(
                 contentDescription = label
                 if (value != null) stateDescription = value
             }
-            .cycloCard(shadowColor = null)
+            .cycloCard(shadowColor = null, veil = true)
             .padding(horizontal = RowInset, vertical = RowTextVertical),
         label = {
-            BasicText(text = label, style = CycloType.CardTitle, modifier = Modifier.padding(end = RowLabelGap))
+            BasicText(text = label, style = CycloType.CardValue, modifier = Modifier.padding(end = RowLabelGap))
         },
         value = {
             // O valor e a seta juntos, encostados à direita.
@@ -1269,7 +1179,7 @@ private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Un
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
+            .heightIn(min = CycloDimens.RowHeight)
             .graphicsLayer { translationX = shake.value.dp.toPx() }
             .cycloCard(shadowColor = null),
         contentAlignment = Alignment.CenterStart,
@@ -1332,62 +1242,31 @@ private const val ShakeKickDpPerSecond = 600f
 private const val AgeCheckPath =
     "M9.55 14.6695L17.7708 6.449C18.0366 6.183 18.3499 6.05 18.7108 6.05C19.0718 6.05 19.3852 6.183 19.651 6.449C19.917 6.71483 20.05 7.03 20.05 7.3945C20.05 7.759 19.917 8.07425 19.651 8.34025L10.4902 17.512C10.2242 17.778 9.91083 17.911 9.55 17.911C9.18917 17.911 8.87575 17.778 8.60975 17.512L4.338 13.2402C4.072 12.9742 3.94083 12.659 3.9445 12.2945C3.94817 11.93 4.083 11.6148 4.349 11.349C4.61483 11.083 4.93 10.95 5.2945 10.95C5.659 10.95 5.97425 11.083 6.24025 11.349L9.55 14.6695Z"
 
-/** Botão de largura inteira com o texto ao centro (export-data-b, git...): 345 x 48 dp, raio 15. */
 /**
- * As novidades da versão (Settings - News, 8003:114, Cyclo 3.2.10): as desta versão no sítio do
- * conteúdo ("Interface improvements" com o "mood", "Bug fixes" com o frame_bug), a linha 8093:127
- * (345 x 2 dp, #A3A2A7 a 15 %), "Previously added:" (Medium 15 #A3A2A7, sem sombra) e as três da
- * 3.2.9 com o "add". Uma linha a cada 33 dp (15 dp entre linhas, 14 dp à volta da linha); ícone de
- * 15 dp #A3A2A7 e o texto 24 dp à direita, Medium 15 #FCFCFE com a sombra dos textos.
+ * As novidades (Settings - News, 8140:26): as desta versão com o "mood", uma linha (345 x 2 dp, #A3A2A7
+ * a 24 %), "Previously added:" e as anteriores com o "add".
  */
 @Composable
-private fun NewsList(style: TextStyle) {
-    val itemStyle = style.copy(color = CycloColors.TextPrimary)
-    NewsItem(CycloAppIconPaths.Mood, R.string.news_item_4, itemStyle)
+private fun NewsList() {
+    NewsItem(CycloAppIconPaths.Mood, R.string.news_major_ui)
     Spacer(Modifier.height(15.dp))
-    NewsItem(SettingsIcons.FrameBug, R.string.news_bug_fixes, itemStyle)
+    NewsItem(CycloAppIconPaths.Mood, R.string.news_quality_of_life)
     Spacer(Modifier.height(14.dp))
-    Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.15f)))
+    Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
     Spacer(Modifier.height(14.dp))
     BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
-    listOf(R.string.news_item_1, R.string.news_item_2, R.string.news_item_3).forEach { item ->
-        Spacer(Modifier.height(15.dp))
-        // O "add" do Figma tem 9,35 dp (o add_2 da app, 11,4): reduz-se ao tamanho dele.
-        NewsItem(CycloAppIconPaths.Add, item, itemStyle, iconScale = 0.82f)
-    }
+    Spacer(Modifier.height(15.dp))
+    NewsItem(CycloAppIconPaths.AddSmall, R.string.news_alarms)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(CycloAppIconPaths.AddSmall, R.string.news_archive)
 }
 
+/** Uma novidade: o ícone de 15 dp #A3A2A7 e, 6 dp depois, o texto. */
 @Composable
-private fun NewsItem(icon: String, @StringRes text: Int, style: TextStyle, iconScale: Float = 1f) {
+private fun NewsItem(icon: String, @StringRes text: Int) {
     Row(verticalAlignment = Alignment.Top) {
-        CycloIcon(
-            path = icon,
-            size = 15.dp,
-            tint = CycloColors.TextSecondary,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
-        )
-        Spacer(Modifier.width(9.dp))
-        BasicText(text = stringResource(text), style = style)
-    }
-}
-
-@Composable
-private fun SettingsButton(text: String, onClick: () -> Unit) {
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = CycloDimens.InputHeight)
-            .cycloPressable(onClick = onClick)
-            .cycloCard(shadowColor = null),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = text,
-            style = CycloType.CardTitle.copy(textAlign = TextAlign.Center),
-            modifier = Modifier.padding(horizontal = RowInset, vertical = RowTextVertical),
-        )
+        CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.width(6.dp))
+        BasicText(text = stringResource(text), style = CycloType.CardValue)
     }
 }
