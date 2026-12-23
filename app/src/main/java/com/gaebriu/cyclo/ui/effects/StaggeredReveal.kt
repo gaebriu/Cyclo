@@ -44,10 +44,11 @@ class StaggeredReveal(count: Int, startRevealed: Boolean) {
     // Depois de [hurry], os blocos que ainda esperavam a vez já não arrancam com a mola lenta.
     private var hurried = false
 
-    suspend fun play() = coroutineScope {
+    /** @param stagger falso: todos os blocos juntos, num só fade (sem as animações completas). */
+    suspend fun play(stagger: Boolean = true) = coroutineScope {
         items.forEachIndexed { index, item ->
             launch {
-                delay((index * CycloMotion.FeedRevealStaggerMs).toLong())
+                if (stagger) delay((index * CycloMotion.FeedRevealStaggerMs).toLong())
                 // Beta 2.2: uma mola crítica (sem passar do fim: a opacidade e o desfoque não podem
                 // passar de 1), em vez de uma curva de 900 ms; arranca e assenta sem esquinas.
                 if (!hurried) item.animateTo(1f, CycloSprings.Reveal.float)
@@ -106,6 +107,9 @@ fun Modifier.staggeredReveal(reveal: StaggeredReveal, index: Int, rise: Dp = Cyc
             val step = (sigma / BlurStepPx).roundToInt() * BlurStepPx
             renderEffect = if (blurred) BlurEffect(step, step, TileMode.Decal) else null
             compositingStrategy = if (blurred) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
+        } else {
+            // Sem camada fora do ecrã: cortava a sombra dos cartões até ao fim do fade.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     }
 }

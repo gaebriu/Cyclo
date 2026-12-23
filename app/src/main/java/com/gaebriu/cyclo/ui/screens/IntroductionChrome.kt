@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.screens
 
+import kotlin.math.abs
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import com.gaebriu.cyclo.ui.components.drawGlyph
 import com.gaebriu.cyclo.ui.components.MorphIcon
@@ -101,6 +102,9 @@ private fun buttonScale(open: Float) = smoothStep(open, 0.05f, 0.615f)
  *   a entrar nele ([extraDone]);
  * - o X do primeiro passo do editor passa a seta ([toBack]).
  *
+ * Sem animações completas nada nasce nem desliza: os botões acendem já no sítio, e quando o done-b a mais
+ * muda o lugar dos outros, apagam-se e voltam no lugar novo.
+ *
  * @param open 0 = só o indicador (ou nada), 1 = os botões no sítio.
  * @param arrow a seta do next-b vê-se (antes de as do indicador se juntarem, são elas que se veem).
  * @param closes o primeiro botão fecha (o primeiro passo do editor); [finishes]: o segundo é o "Done".
@@ -124,6 +128,7 @@ internal fun IntroButtons(
     leadingPress: PressState = rememberPressState(),
     trailingPress: PressState = rememberPressState(),
 ) {
+    val morphs = LocalVisualEffects.current.animationsEnabled
     fun reachable(enabled: Boolean) = if (enabled) Modifier else Modifier.clearAndSetSemantics { }
     Layout(
         modifier = modifier.fillMaxWidth(),
@@ -166,18 +171,20 @@ internal fun IntroButtons(
         val (back, check, forward) = measurables.map { it.measure(Constraints()) }
         layout(constraints.maxWidth, back.height) {
             val o = open().coerceIn(0f, 1f)
-            val size = buttonScale(o)
+            val size = if (morphs) buttonScale(o) else if (o > ArrowsMeetAt) 1f else 0f
             // Um botão que não se vê não se coloca: tapava os toques.
             if (size <= 0.01f) return@layout
-            val spread = smoothStep(o, 0.36f, 0.95f)
-            val extra = extraDone().coerceIn(0f, 1f)
+            val spread = if (morphs) smoothStep(o, 0.36f, 0.95f) else 1f
+            val more = extraDone().coerceIn(0f, 1f)
+            val extra = if (morphs) more else if (more > 0.5f) 1f else 0f
+            val fade = if (morphs) 1f else smoothStep(o, ArrowsMeetAt, 1f) * abs(2f * more - 1f)
             val step = (back.width + ButtonGap.toPx()) * spread
             val center = (constraints.maxWidth - back.width) / 2f
             fun Placeable.put(x: Float, amount: Float) = placeWithLayer(0, 0) {
                 translationX = x
                 scaleX = size
                 scaleY = size
-                this.alpha = amount * alpha().coerceIn(0f, 1f)
+                this.alpha = amount * fade * alpha().coerceIn(0f, 1f)
                 // ModulateAlpha: a sombra sai do botão; uma camada fora do ecrã cortava-a.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
@@ -226,7 +233,8 @@ internal fun hintLift(phase: Float): Float {
  *
  * O movimento (beta-3.2): sobe e volta, devagar, e descansa; as setas vão um pouco à frente e mais
  * alto, e acendem no topo. Corre num relógio próprio só enquanto se vê e a app está à frente, lido
- * só na camada (nada se recompõe). Sem animações, fica parado.
+ * só na camada (nada se recompõe). Sem animações completas nada sai do sítio: só a luz das setas varia, e
+ * as frases trocam com um fade.
  *
  * @param change de 0 ([first]) a 1 ([second]).
  * @param close de 0 (aberto) a 1 (já é o next-b, que o substitui).
@@ -248,6 +256,7 @@ internal fun SwipeHint(
 ) {
     val nextLabel = stringResource(R.string.next)
     val effects = LocalVisualEffects.current
+    val morphs = effects.animationsEnabled
     val phase = remember { mutableFloatStateOf(0f) }
     // Quanto do movimento se vê: 1 parado, 0 enquanto se interage.
     val amplitude = remember { Animatable(1f) }
@@ -258,7 +267,6 @@ internal fun SwipeHint(
     val visible by rememberUpdatedState { alpha() > 0.01f && close() < 1f }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(effects.animationsEnabled, lifecycle) {
-        if (!effects.animationsEnabled) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var start = -1L
             while (true) {
@@ -303,14 +311,15 @@ internal fun SwipeHint(
                 },
             ),
         content = {
-            HintText(first, split, onLayout) { SwapSide.Out to change().coerceIn(0f, 1f) }
-            HintText(second, split, null) { SwapSide.In to change().coerceIn(0f, 1f) }
+            // Sem animações completas desenham-se inteiras: a opacidade é a de quem as coloca.
+            HintText(first, split, onLayout) { SwapSide.Out to if (morphs) change().coerceIn(0f, 1f) else 0f }
+            HintText(second, split, null) { if (morphs) SwapSide.In to change().coerceIn(0f, 1f) else SwapSide.Out to 0f }
             repeat(2) {
                 HintArrow(
-                    close = close,
+                    close = if (morphs) close else ({ 0f }),
                     modifier = Modifier.graphicsLayer {
                         val lift = hintLift(phase.floatValue + HintArrowLead) * sway()
-                        translationY = -lift * HintArrowRise.toPx()
+                        if (morphs) translationY = -lift * HintArrowRise.toPx()
                         this.alpha = lerp(0.63f + 0.37f * lift, 1f, close().coerceIn(0f, 1f))
                     },
                 )
@@ -326,6 +335,23 @@ internal fun SwipeHint(
             val c = close().coerceIn(0f, 1f)
             if (c >= 1f) return@layout
             val center = constraints.maxWidth / 2f
+            if (!morphs) {
+                val t = change().coerceIn(0f, 1f)
+                texts.forEachIndexed { i, text ->
+                    text.placeWithLayer((center - text.width / 2f).roundToInt(), (height - text.height) / 2) {
+                        this.alpha = (if (i == 0) 1f - smoothStep(t, 0f, 0.5f) else smoothStep(t, 0.5f, 1f)) * (1f - c)
+                    }
+                }
+                // As setas mudam de lugar a meio, apagadas.
+                val side = texts[if (t < 0.5f) 0 else 1].width / 2f + gap + arrows[0].width / 2f
+                arrows.forEachIndexed { i, arrow ->
+                    val x = center + (if (i == 0) -side else side) - arrow.width / 2f
+                    arrow.placeWithLayer(x.roundToInt(), (height / 2f + 2.dp.toPx() - arrow.height / 2f).roundToInt()) {
+                        this.alpha = abs(2f * t - 1f) * (1f - c)
+                    }
+                }
+                return@layout
+            }
             val full = lerp(texts[0].width.toFloat(), texts[1].width.toFloat(), change().coerceIn(0f, 1f))
             val open = full * (1f - c)
             texts.forEach { text ->

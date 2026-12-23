@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.widget
 
+import com.gaebriu.cyclo.ui.effects.animatorScale
 import android.graphics.Canvas
 import android.graphics.Bitmap
 import android.app.PendingIntent
@@ -477,13 +478,19 @@ object BedtimeWidgets {
         }
 
         val you = systemPalette(context)
+        // As horas rolam ou, com "Reduce motion" (o da app ou o do Android), trocam com um fade.
+        val calm = data.reduceMotion || animatorScale(context.contentResolver) == 0f
+        val layout = when {
+            you -> if (calm) R.layout.widget_wake_time_you_calm else R.layout.widget_wake_time_you
+            else -> if (calm) R.layout.widget_wake_time_calm else R.layout.widget_wake_time
+        }
 
         fun build(size: SizeF): RemoteViews {
             val scale = fit(size, WakeHeight)
             val canvas = WidgetCanvas(context, scale * context.resources.displayMetrics.density)
             val timePaint = canvas.paint(bold = false, size = timeSize(canvas, times), shadow = !you)
             val slots = layoutSlots(canvas, bedtimes.map { CycloAppIconPaths.bedtime(it.cycles) }, flips.map { it.texts.values.toList() }, timePaint)
-            val views = RemoteViews(context.packageName, if (you) R.layout.widget_wake_time_you else R.layout.widget_wake_time)
+            val views = RemoteViews(context.packageName, layout)
             sizeCard(views, scale, WakeHeight)
             if (you) {
                 wakeLayers(context, canvas, views, wakeText, slots)

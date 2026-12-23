@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -53,7 +54,7 @@ import kotlin.math.roundToInt
 /**
  * Menu que cresce do botão ou campo que o abriu ([anchor]), inteiro e a ganhar nitidez, e volta para ele. Abre para cima
  * ou para baixo, para o lado com mais espaço, a 15 dp do botão (a medida do Figma para o "+"), sem o
- * tapar. Se não couber nesse espaço, as opções fazem scroll. Tocar fora fecha-o ([onDismiss]), também a
+ * tapar. Se não couber nesse espaço, as opções fazem scroll. Tocar fora ou voltar fecha-o ([onDismiss]), também a
  * meio de abrir: as molas continuam de onde estão.
  *
  * Tem de estar num sítio que ocupe o ecrã todo. As coordenadas do [anchor] são as da janela; o
@@ -73,6 +74,7 @@ fun AnchoredMenuHost(
     content: @Composable () -> Unit,
 ) {
     val effects = LocalVisualEffects.current
+    BackHandler(enabled = visible) { onDismiss() }
     // Os lados e a borda de longe têm molas próprias: a abrir, o menu escorre do botão (a borda de
     // longe chega um pouco depois e assenta com um ressalto pequeno); a fechar, recolhe ela primeiro.
     val progress = remember { Animatable(0f) }
@@ -176,7 +178,7 @@ private val MenuShadowRoom = 32.dp
  *   meio volta ao lugar; arrastada um terço do caminho, fecha (a não ser que o dedo a atire para cima).
  * - Para cima, resiste (rubber band) em vez de parar de repente.
  * - A opacidade só acompanha o início da subida (a folha não fica transparente a meio caminho).
- * - Sem animações, abre e fecha com um fade.
+ * - Sem animações completas, abre e fecha com um fade no sítio; arrastar continua a funcionar.
  *
  * Tem de estar num sítio que ocupe o ecrã todo.
  */
@@ -204,16 +206,22 @@ fun BottomSheetHost(
         val velocity = releaseVelocity
         releaseVelocity = 0f
         if (!effects.animationsEnabled) {
-            position.snapTo(target)
+            // Ao fechar, apaga-se onde está (o dedo pode tê-la descido); só depois se esconde.
+            if (visible) position.snapTo(target)
         } else {
             val spring = if (visible) CycloSprings.SheetOpen.precise else CycloSprings.SheetClose.precise
             position.animateTo(target, spring, initialVelocity = velocity)
         }
     }
-    // Sem animações, a folha entra e sai com um fade (a posição salta).
+    // Sem animações completas, a folha entra e sai com um fade.
     val fade = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible, effects.animationsEnabled) {
-        if (!effects.animationsEnabled) fade.animateTo(if (visible) 1f else 0f, CycloMotion.FadeSpring) else fade.snapTo(1f)
+        if (effects.animationsEnabled) {
+            fade.snapTo(1f)
+        } else {
+            fade.animateTo(if (visible) 1f else 0f, CycloMotion.FadeSpring)
+            if (!visible) position.snapTo(1f)
+        }
     }
     if (!visible && position.value >= 1f && (effects.animationsEnabled || fade.value <= 0f)) return
 
@@ -271,7 +279,8 @@ fun BottomSheetHost(
                             onDismiss()
                         } else {
                             launch {
-                                position.animateTo(0f, CycloSprings.SheetOpen.precise, initialVelocity = velocity)
+                                val spring = if (effects.animationsEnabled) CycloSprings.SheetOpen else CycloSprings.SheetClose
+                                position.animateTo(0f, spring.precise, initialVelocity = velocity)
                             }
                         }
                     },

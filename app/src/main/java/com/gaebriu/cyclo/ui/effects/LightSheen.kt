@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
  *   scroll continuam a receber tudo como antes.
  * - Fica numa camada própria (graphicsLayer): mexer a luz só volta a gravar essa camada, não o
  *   desfoque de fundo da superfície, que é o mais caro.
- * - Sem animações no sistema, a luz salta para o dedo e acende/apaga sem mola.
+ * - Sem animações completas, a luz está sempre debaixo do dedo (sem mola) e acende e apaga na mesma.
  */
 
 /** O estado da luz de uma superfície. */
@@ -65,7 +65,7 @@ fun Modifier.cycloLightSheen(cornerRadius: Dp, strength: Float = 1f): Modifier {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 scope.launch { state.position.snapTo(down.position) }
-                scope.fade(state, 1f, animate)
+                scope.fade(state, 1f)
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -79,7 +79,7 @@ fun Modifier.cycloLightSheen(cornerRadius: Dp, strength: Float = 1f): Modifier {
                         }
                     }
                 }
-                scope.fade(state, 0f, animate)
+                scope.fade(state, 0f)
             }
         }
         // Camada própria: só ela se volta a gravar enquanto a luz se mexe.
@@ -107,14 +107,10 @@ fun Modifier.cycloLightSheen(cornerRadius: Dp, strength: Float = 1f): Modifier {
         }
 }
 
-private fun CoroutineScope.fade(state: SheenState, target: Float, animate: Boolean) {
+private fun CoroutineScope.fade(state: SheenState, target: Float) {
     launch {
-        if (animate) {
-            val spring = if (target > 0f) CycloSprings.LightIn else CycloSprings.LightOut
-            state.intensity.animateTo(target, spring.float)
-        } else {
-            state.intensity.snapTo(target)
-        }
+        val spring = if (target > 0f) CycloSprings.LightIn else CycloSprings.LightOut
+        state.intensity.animateTo(target, spring.float)
     }
 }
 

@@ -151,8 +151,8 @@ fun rememberLetterReveal(
 ): LetterRevealState = remember(text, spacingEm, clockMs != null) { LetterRevealState(text, spacingEm, clockMs) }
 
 /**
- * O texto de [state] letra a letra. Sem animações no sistema, as letras aparecem só com fade,
- * sem espaçamento, sem desfoque e sem pousar; sem desfoques, sem desfoque.
+ * O texto de [state] letra a letra. Sem animações completas, o texto aparece (e sai) todo junto,
+ * num só fade, sem espaçamento, sem desfoque e sem pousar; sem desfoques, sem desfoque.
  * Para o TalkBack, lê-se o texto inteiro, e não letra a letra.
  *
  * As letras ficam SEMPRE nas posições do texto inteiro (medido de uma vez, com o kerning e o
@@ -190,8 +190,8 @@ fun LetterRevealText(
                     modifier = Modifier.graphicsLayer {
                         val animated = effects.animationsEnabled
                         // A saída desta letra (0 a 1), em onda da primeira à última.
-                        val leave = letterExit(exit(), order, glyphs.size)
-                        alpha = state.letterAlpha(index) * (1f - leave)
+                        val leave = if (animated) letterExit(exit(), order, glyphs.size) else exit().coerceIn(0f, 1f)
+                        alpha = state.letterAlpha(if (animated) index else 0) * (1f - leave)
                         val fontPx = style.fontSize.toPx()
                         renderEffect = if (effects.blurEnabled && animated) {
                             // O desfoque 9 do "Hello!" à escala desta letra: num texto de 15 parece

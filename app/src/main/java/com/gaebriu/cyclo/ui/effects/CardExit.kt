@@ -39,6 +39,7 @@ class CardExit internal constructor(
     internal val frame: GraphicsLayer,
     internal val topLeft: Offset,
     internal val blur: Boolean,
+    internal val shrink: Boolean,
 ) {
     val progress = Animatable(0f)
 }
@@ -51,16 +52,16 @@ class CardExitState(private val graphicsContext: GraphicsContext) {
     /**
      * Começa a saída da camada [card] (o cartão, já gravado, com [size]) que está em [topLeft]
      * (coordenadas do [CardExitOverlay]), a recolher para [origin] (relativo ao cartão: o botão de
-     * apagar). [blur]: com o desfoque (as texturas avançadas).
+     * apagar). [blur]: com o desfoque (as texturas avançadas). Sem [shrink], só se apaga, no sítio.
      */
-    fun start(card: GraphicsLayer, size: IntSize, topLeft: Offset, origin: Offset, blur: Boolean, density: Density): CardExit {
+    fun start(card: GraphicsLayer, size: IntSize, topLeft: Offset, origin: Offset, blur: Boolean, density: Density, shrink: Boolean): CardExit {
         val bleed = with(density) { BleedDp.dp.toPx() }.roundToInt()
         val frame = graphicsContext.createGraphicsLayer()
         frame.record(density, LayoutDirection.Ltr, IntSize(size.width + bleed * 2, size.height + bleed * 2)) {
             translate(bleed.toFloat(), bleed.toFloat()) { drawLayer(card) }
         }
         frame.pivotOffset = Offset(origin.x + bleed, origin.y + bleed)
-        val exit = CardExit(frame, Offset(topLeft.x - bleed, topLeft.y - bleed), blur)
+        val exit = CardExit(frame, Offset(topLeft.x - bleed, topLeft.y - bleed), blur, shrink)
         exits += exit
         return exit
     }
@@ -80,7 +81,7 @@ fun CardExitOverlay(state: CardExitState, modifier: Modifier = Modifier) {
         state.exits.forEach { exit ->
             val p = exit.progress.value.coerceIn(0f, 1f)
             val frame = exit.frame
-            val s = 1f - (1f - CollapseScale) * p
+            val s = if (exit.shrink) 1f - (1f - CollapseScale) * p else 1f
             frame.scaleX = s
             frame.scaleY = s
             // A opacidade cai com uma curva suave (quem se lê é o recolher, não um fade).

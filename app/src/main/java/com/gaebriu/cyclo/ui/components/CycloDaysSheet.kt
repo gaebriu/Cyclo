@@ -124,7 +124,11 @@ private fun DayChip(day: Weekday, selected: Boolean, onToggle: () -> Unit) {
     val name = stringResource(day.fullName)
     val progress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = CycloSprings.fromStiffness(Spring.StiffnessMediumLow, 0.8f).float,
+        animationSpec = if (LocalVisualEffects.current.animationsEnabled) {
+            CycloSprings.fromStiffness(Spring.StiffnessMediumLow, 0.8f).float
+        } else {
+            CycloSprings.Gentle.float
+        },
         label = "day",
     )
 

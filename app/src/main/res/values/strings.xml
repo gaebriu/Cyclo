@@ -111,7 +111,10 @@
     <!-- performance-group (Settings, 256:114). O texto de ajuda é o do Figma, sem ponto final. -->
     <string name="settings_interface">Appearance</string>
     <string name="settings_advanced_textures">Advanced textures</string>
-    <string name="settings_advanced_textures_description">Adds more detail to visuals. Turn off for smoother performance</string>
+    <string name="settings_advanced_textures_description">Adds more detail to visuals. Turn off if Cyclo feels slow</string>
+    <string name="settings_pause_battery_saver">Pause in battery saver</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_description">Makes animations simpler</string>
     <string name="settings_data">Data</string>
     <string name="settings_export_data">Export my data</string>
     <string name="settings_restore_data">Restore my data</string>
@@ -238,6 +241,9 @@
     <string name="prompt_backup_title">Keep your progress safe</string>
     <string name="prompt_backup_text">We back up your data so you can restore it anytime</string>
     <string name="prompt_backup_turn_on">Turn on automatic backups</string>
+    <string name="prompt_slow_title">Cyclo running slow?</string>
+    <string name="prompt_slow_text">Turn off advanced textures to make things smoother</string>
+    <string name="prompt_slow_turn_off">Turn off advanced textures</string>
     <!-- TalkBack: o card-indicator dos prompts que partilham o lugar (sleep-evaluation-prompt (w/side swipe), 6062:69) -->
     <string name="prompt_position">%1$d of %2$d</string>
     <!-- action-menu-log-sleep (Componentes 5, 2013:40) e o sleep-quality-meter -->
@@ -270,8 +276,8 @@
     <string name="prompt_dismissed_update">We won\'t show this until the next update</string>
     <string name="settings_news">What’s new?</string>
     <string name="news_title">What’s new in %1$s</string>
-    <string name="news_major_ui">Major UI improvements</string>
-    <string name="news_quality_of_life">Quality of life improvements</string>
+    <string name="news_battery_saver">Advanced textures now pause in battery saver. This is on by default</string>
+    <string name="news_reduce_motion">You can now reduce motion in Appearance</string>
     <string name="news_previously">Previously added:</string>
     <string name="news_alarms">You can now create alarms from routines</string>
     <string name="news_archive">Routines can now be archived</string>

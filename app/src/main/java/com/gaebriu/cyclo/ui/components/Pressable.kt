@@ -1,5 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.theme.CycloDimens
+import com.gaebriu.cyclo.ui.theme.CycloColors
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,7 +41,7 @@ import kotlinx.coroutines.launch
  * - háptico suave ao clicar ([CycloHaptics.buttonTap]), a menos que [haptic] seja falso
  *   (ex.: botões que mudam o modo de ditado, que por decisão não têm háptico).
  *
- * Sem animações no sistema, não há deformação nenhuma.
+ * Sem animações completas não há deformação: o botão clareia enquanto está carregado ([pressLight]).
  *
  * A área de toque não encolhe (só o que está dentro): por isso o dedo não "cai" do botão.
  * Tudo o que o botão desenha tem de vir DEPOIS deste modificador.
@@ -80,7 +84,39 @@ fun Modifier.cycloPressable(
             scaleY = 1f - py * shrinkY / size.height
             transformOrigin = TransformOrigin(press.origin.x, press.origin.y)
         }
+        .then(if (LocalVisualEffects.current.animationsEnabled) Modifier else Modifier.pressLight(press))
 }
+
+/**
+ * A resposta ao toque sem movimento: uma luz do vidro (a do LightSheen) sobre o botão. Os pequenos não
+ * têm todos a mesma forma, por isso a deles esbate-se antes da borda; as linhas e os botões largos têm
+ * todos o raio 15.
+ */
+private fun Modifier.pressLight(press: PressState): Modifier = drawWithContent {
+    drawContent()
+    val light = press.light.value * PressLightAlpha
+    if (light <= 0.001f) return@drawWithContent
+    if (size.width < PressLightWide.toPx()) {
+        val radius = size.maxDimension / 2f
+        drawCircle(
+            Brush.radialGradient(
+                0f to CycloColors.TextPrimary.copy(alpha = light * 1.6f),
+                1f to CycloColors.TextPrimary.copy(alpha = 0f),
+                center = center,
+                radius = radius,
+            ),
+            radius,
+        )
+    } else {
+        drawPath(smoothRoundRectPath(size.width, size.height, CycloDimens.InputRadius.toPx()), CycloColors.TextPrimary, alpha = light)
+    }
+}
+
+/** A opacidade da luz do toque (#FCFCFE). */
+private const val PressLightAlpha = 0.12f
+
+/** A partir desta largura, o botão é uma linha ou um botão largo (raio 15). */
+private val PressLightWide = 100.dp
 
 /** Máximo que um botão encolhe na largura (o Next tem 345 dp: sem isto, 14 dp). */
 private val MaxShrinkX = 8.dp
@@ -109,6 +145,9 @@ class PressState internal constructor() {
     internal val x = Animatable(0f)
     internal val y = Animatable(0f)
 
+    /** Sem animações completas: quanto o botão está claro (0 a 1), em vez de [x] e [y]. */
+    internal val light = Animatable(0f)
+
     /** Onde o dedo tocou (fração do tamanho), guardado até ao fim do ressalto. */
     internal var origin by mutableStateOf(Offset(0.5f, 0.5f))
 
@@ -125,10 +164,21 @@ fun rememberPressState(): PressState {
     val state = remember { PressState() }
     LaunchedEffect(state, effects.animationsEnabled) {
         if (!effects.animationsEnabled) {
-            state.x.snapTo(0f)
-            state.y.snapTo(0f)
-            return@LaunchedEffect
+            launch { state.x.animateTo(0f, CycloSprings.Exit.float) }
+            launch { state.y.animateTo(0f, CycloSprings.Exit.float) }
+            state.interactions.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> launch { state.light.animateTo(1f, CycloSprings.LightIn.float) }
+                    is PressInteraction.Release -> launch {
+                        // Um toque rápido ainda acende antes de apagar.
+                        if (state.light.value < 0.7f) state.light.animateTo(1f, CycloSprings.LightIn.float)
+                        state.light.animateTo(0f, CycloSprings.LightOut.float)
+                    }
+                    is PressInteraction.Cancel -> launch { state.light.animateTo(0f, CycloSprings.LightOut.float) }
+                }
+            }
         }
+        if (state.light.value > 0f) launch { state.light.animateTo(0f, CycloSprings.LightOut.float) }
         state.interactions.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {

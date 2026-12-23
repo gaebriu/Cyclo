@@ -7,15 +7,17 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.platform.LocalContext
 
 /**
  * Estado dos efeitos visuais.
@@ -25,8 +27,9 @@ import androidx.compose.ui.platform.LocalContext
  *   abrir) e para o loading-data. O desfoque do ecrã que recua quando outro sobe por cima (Feed por
  *   baixo das definições ou do editor, Introduction 0 por baixo do 1) é uma textura avançada desde
  *   a Beta 2.4: usa [textures].
- * - animationsEnabled: falso quando as animações do sistema estão desligadas. Quando é
- *   falso, os movimentos passam a fades com a mesma duração.
+ * - animationsEnabled: as animações completas. Falso com o "Reduce motion" das definições ligado ou
+ *   com as animações do sistema desligadas ([MotionScale]): valem as versões reduzidas (fades no
+ *   sítio, sem deslizar, crescer nem ressaltar), que tocam na mesma com a escala do sistema a 0.
  * - textures: "Advanced textures" (definições, Performance). Ligadas, o desenho completo do Figma:
  *   desfoques de fundo das superfícies de vidro, desfoque progressivo das bordas e misturas
  *   Luminosity. Desligadas, o desenho simplificado: sem desfoque de fundo (exceto o loading-data),
@@ -49,11 +52,10 @@ data class VisualEffects(
 val LocalVisualEffects = staticCompositionLocalOf { VisualEffects() }
 
 @Composable
-fun ProvideVisualEffects(content: @Composable () -> Unit) {
+fun ProvideVisualEffects(motion: MotionScale? = null, content: @Composable () -> Unit) {
     val blurEnabled by rememberBlurEnabled()
-    val animationsEnabled by rememberAnimationsEnabled()
     CompositionLocalProvider(
-        LocalVisualEffects provides VisualEffects(blurEnabled, animationsEnabled),
+        LocalVisualEffects provides VisualEffects(blurEnabled, animationsEnabled = motion?.systemEnabled ?: true),
         content = content,
     )
 }
@@ -72,26 +74,31 @@ fun ProvideVisualEffects(content: @Composable () -> Unit) {
 @Composable
 private fun rememberBlurEnabled(): State<Boolean> = remember { mutableStateOf(true) }
 
-/** Lê a escala de animações do sistema (0 = animações desligadas). */
-@Composable
-private fun rememberAnimationsEnabled(): State<Boolean> {
-    val resolver = LocalContext.current.contentResolver
-    val state = remember(resolver) { mutableStateOf(readAnimationsEnabled(resolver)) }
-    DisposableEffect(resolver) {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                state.value = readAnimationsEnabled(resolver)
-            }
+/**
+ * O relógio das animações da app (Cyclo 3.4.1). Segue a escala do sistema, ao vivo, exceto a 0
+ * ("Remover animações"): aí o Compose saltava tudo para o fim, também os fades. A escala passa a 1 e
+ * [systemEnabled] a falso: tocam as versões reduzidas, em vez de nenhuma.
+ */
+@Stable
+class MotionScale(private val resolver: ContentResolver) : MotionDurationScale {
+    private var system by mutableFloatStateOf(animatorScale(resolver))
+
+    /** Falso com as animações do sistema desligadas. */
+    val systemEnabled: Boolean get() = system > 0f
+
+    override val scaleFactor: Float get() = if (system > 0f) system else 1f
+
+    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            system = animatorScale(resolver)
         }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer,
-        )
-        onDispose { resolver.unregisterContentObserver(observer) }
     }
-    return state
+
+    fun start() = resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+
+    fun stop() = resolver.unregisterContentObserver(observer)
 }
 
-private fun readAnimationsEnabled(resolver: ContentResolver): Boolean =
-    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+/** A escala de animações do sistema (0 = desligadas). */
+fun animatorScale(resolver: ContentResolver): Float =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)

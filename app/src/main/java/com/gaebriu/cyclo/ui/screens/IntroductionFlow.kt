@@ -328,8 +328,8 @@ fun IntroductionFlow(
     val peek = remember { Animatable(0f, visibilityThreshold = CycloMotion.PageThreshold) }
     val shownPosition: () -> Float = { pages.value + peek.value }
 
-    // A posição que os elementos fixos leem para se transformarem. Sem animações, o passo: trocam.
-    val chromePosition: () -> Float = { if (effects.animationsEnabled) pages.value else step.toFloat() }
+    // A posição que os elementos fixos leem para se transformarem (sem animações completas, com fades).
+    val chromePosition = position
 
     // A barra de progresso: a primeira página já conta (1 de N) e a última com "Done" enche-a.
     val firstCounted = firstPage - 1
@@ -339,7 +339,7 @@ fun IntroductionFlow(
     // O ícone da página que está a chegar, ao avançar; o da que fica para trás acaba sem cortes.
     LaunchedEffect(effects.animationsEnabled) {
         snapshotFlow { floor(pages.value + 1f - IconShowsAt).toInt() }.collect { arriving ->
-            if (arriving > enteredIcon && effects.animationsEnabled) iconMotions[arriving]?.enter()
+            if (arriving > enteredIcon) iconMotions[arriving]?.enter(full = effects.animationsEnabled)
             enteredIcon = arriving
         }
     }

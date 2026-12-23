@@ -502,7 +502,7 @@ private fun FeedPromptCard(
         icon = when (prompt) {
             CycloPrompt.SleepEvaluation -> CycloAppIconPaths.ThumbsUpDown
             CycloPrompt.NeverMissBedtime -> CycloAppIconPaths.Snooze
-            else -> CycloAppIconPaths.WaterDrop
+            else -> CycloAppIconPaths.HumidityHigh
         },
         title = stringResource(title),
         text = stringResource(text),
@@ -913,7 +913,7 @@ private fun SquareButton(iconPath: String, description: String, enabled: Boolean
     // Beta-3.2: o "−" acende e apaga com a mesma mola da cara (o cartão reage todo ao mesmo tempo).
     val iconAlpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.39f,
-        animationSpec = if (effects.animationsEnabled) CycloSprings.FaceChange.float else snap(),
+        animationSpec = (if (effects.animationsEnabled) CycloSprings.FaceChange else CycloSprings.Gentle).float,
         label = "squareButtonAlpha",
     )
     Box(modifier = Modifier.size(33.dp)) {
@@ -982,7 +982,7 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
     // Beta-3.2: o visto entra a crescer (Enter, um ressalto mínimo) ao mesmo tempo que a borda e a
     // sombra acendem; ao sair encolhe sem ressalto.
     val checkScale by animateFloatAsState(
-        targetValue = if (isSelected) 1f else CheckFromScale,
+        targetValue = if (isSelected || !effects.animationsEnabled) 1f else CheckFromScale,
         animationSpec = when {
             !effects.animationsEnabled -> snap()
             isSelected -> CycloSprings.Enter.float

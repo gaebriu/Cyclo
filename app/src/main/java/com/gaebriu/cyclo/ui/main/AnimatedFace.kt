@@ -1,8 +1,13 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -37,7 +42,7 @@ import kotlinx.coroutines.launch
  *
  * Quando o [level] muda, a cara reage com o sentido da mudança: a melhorar ergue-se (sobe 2 dp, inclina
  * 9° para trás e estica um nadinha na altura); a piorar descai. Largura e altura em molas desfasadas,
- * como o gel dos botões. Sem animações, muda de imediato e não reage.
+ * como o gel dos botões. Sem animações completas, uma expressão funde-se na outra e a cara não reage.
  */
 @Composable
 fun AnimatedFace(level: Int, modifier: Modifier = Modifier, size: Dp = 15.dp, position: (() -> Float)? = null) {
@@ -49,7 +54,7 @@ fun AnimatedFace(level: Int, modifier: Modifier = Modifier, size: Dp = 15.dp, po
     val stretchY = remember { Animatable(1f) }
     val settled = animateFloatAsState(
         targetValue = level.toFloat(),
-        animationSpec = if (effects.animationsEnabled) CycloSprings.FaceChange.float else snap(),
+        animationSpec = (if (effects.animationsEnabled) CycloSprings.FaceChange else CycloSprings.Gentle).float,
         label = "face",
     )
     val shape = remember { Path() }
@@ -71,6 +76,10 @@ fun AnimatedFace(level: Int, modifier: Modifier = Modifier, size: Dp = 15.dp, po
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
         val at = (position?.invoke() ?: settled.value).coerceIn(0f, 4f)
         val from = at.toInt().coerceAtMost(3)
+        if (!effects.animationsEnabled && at != from.toFloat()) {
+            crossfadeFaces(shape, from, at - from)
+            return@Canvas
+        }
         FaceShapes.build(shape, from, at - from)
         val rise = lift.value.dp.toPx()
         val pxPerDp = density
@@ -83,6 +92,18 @@ fun AnimatedFace(level: Int, modifier: Modifier = Modifier, size: Dp = 15.dp, po
             drawPath(shape, lerp(moodColor(from), moodColor(from + 1), at - from))
         }
     }
+}
+
+/** As duas expressões no mesmo sítio, a [t] do fundido. Somam-se numa camada: o disco não clareia a meio. */
+private fun DrawScope.crossfadeFaces(shape: Path, from: Int, t: Float) {
+    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+    scale(density, density, Offset.Zero) {
+        FaceShapes.build(shape, from, 0f)
+        drawPath(shape, moodColor(from), alpha = 1f - t)
+        FaceShapes.build(shape, from, 1f)
+        drawPath(shape, moodColor(from + 1), alpha = t, blendMode = BlendMode.Plus)
+    }
+    drawIntoCanvas { it.restore() }
 }
 
 /**

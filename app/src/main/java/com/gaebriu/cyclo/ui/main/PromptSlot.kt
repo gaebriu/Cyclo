@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -203,7 +202,7 @@ internal fun PromptSlot(
     LaunchedEffect(visible) {
         val target = if (visible) 1f else 0f
         when {
-            !effects.animationsEnabled -> presence.animateTo(target, tween(150))
+            !effects.animationsEnabled -> presence.animateTo(target, CycloSprings.CardCollapse.precise)
             visible -> presence.animateTo(1f, CycloSprings.Enter.precise)
             else -> presence.animateTo(0f, CycloSprings.CardCollapse.precise)
         }
@@ -217,7 +216,7 @@ internal fun PromptSlot(
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 val p = presence.value.coerceIn(0f, 1f)
-                val height = (placeable.height * if (effects.animationsEnabled) p else 1f).roundToInt()
+                val height = (placeable.height * p).roundToInt()
                 layout(placeable.width, height) { placeable.place(0, 0) }
             }
             // A camada (opacidade a meio) desenha fora do ecrã: alarga-se para a sombra caber.
@@ -280,10 +279,6 @@ private fun PromptCarousel(
     val closeEnabled by remember { derivedStateOf { closeAlpha.floatValue >= 0.99f } }
     fun showClose(show: Boolean) {
         closeJob?.cancel()
-        if (!effects.animationsEnabled) {
-            closeAlpha.floatValue = if (show) 1f else 0f
-            return
-        }
         closeJob = scope.launch {
             val spec = if (show) CycloSprings.Gentle.float else CycloSprings.Exit.float
             animate(closeAlpha.floatValue, if (show) 1f else 0f, animationSpec = spec) { v, _ -> closeAlpha.floatValue = v }
@@ -293,13 +288,9 @@ private fun PromptCarousel(
     /** Leva a posição a 0 (o cartão [current] à frente), com a velocidade [velocity] (cartões/s). */
     fun settleHome(velocity: Float) {
         settle?.cancel()
-        if (!effects.animationsEnabled) {
-            position.floatValue = 0f
-            showClose(true)
-            return
-        }
+        val spring = if (effects.animationsEnabled) CycloSprings.Page else CycloSprings.SheetClose
         settle = scope.launch {
-            animate(position.floatValue, 0f, velocity, CycloSprings.Page.precise) { v, _ -> position.floatValue = v }
+            animate(position.floatValue, 0f, velocity, spring.precise) { v, _ -> position.floatValue = v }
             showClose(true)
         }
     }
@@ -316,10 +307,11 @@ private fun PromptCarousel(
             val next = old.drop(from + 1).firstOrNull { it in prompts }
                 ?: old.take(from.coerceAtLeast(0)).lastOrNull { it in prompts }
                 ?: prompts.first()
-            leaving = current.takeIf { effects.animationsEnabled }
+            leaving = current
             leave.floatValue = 1f
             current = next
-            // Começa onde estava: à direita (o seguinte) ou à esquerda (o anterior).
+            // Começa onde estava: à direita (o seguinte) ou à esquerda (o anterior). Sem animações
+            // completas já está no lugar, e um funde-se no outro.
             position.floatValue = if (effects.animationsEnabled) (if (old.indexOf(next) > from) -1f else 1f) else 0f
         }
     }
@@ -340,12 +332,8 @@ private fun PromptCarousel(
     val dots = remember { mutableFloatStateOf(if (many) 1f else 0f) }
     LaunchedEffect(many) {
         val target = if (many) 1f else 0f
-        if (!effects.animationsEnabled) {
-            dots.floatValue = target
-        } else {
-            val spec = if (many) CycloSprings.Enter.float else CycloSprings.CardCollapse.float
-            animate(dots.floatValue, target, animationSpec = spec) { v, _ -> dots.floatValue = v }
-        }
+        val spec = if (many && effects.animationsEnabled) CycloSprings.Enter.float else CycloSprings.CardCollapse.float
+        animate(dots.floatValue, target, animationSpec = spec) { v, _ -> dots.floatValue = v }
     }
 
     val indicatorSpacePx = with(LocalDensity.current) { IndicatorSpace.toPx() }
@@ -472,16 +460,20 @@ private fun PromptCarousel(
                                     // Recua no lugar (como o ecrã por baixo de uma sobreposição).
                                     val l = leave.floatValue.coerceIn(0f, 1f)
                                     alpha = l
-                                    val s = lerp(SideScale, 1f, l)
+                                    val s = if (effects.animationsEnabled) lerp(SideScale, 1f, l) else 1f
                                     scaleX = s
                                     scaleY = s
                                 } else {
                                     val rel = relative(prompt)
                                     val away = abs(rel)
                                     // Fora de vista: não se desenha (nem lê o fundo).
-                                    alpha = if (away >= 1f) 0f else 1f
+                                    alpha = when {
+                                        away >= 1f -> 0f
+                                        effects.animationsEnabled || leaving == null -> 1f
+                                        else -> 1f - leave.floatValue.coerceIn(0f, 1f)
+                                    }
                                     translationX = rel * (size.width - CardShadowBleed.toPx() * 2 + CardGap.toPx())
-                                    val s = lerp(1f, SideScale, away.coerceAtMost(1f))
+                                    val s = if (effects.animationsEnabled) lerp(1f, SideScale, away.coerceAtMost(1f)) else 1f
                                     scaleX = s
                                     scaleY = s
                                 }
