@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.text.BasicText
@@ -25,7 +26,7 @@ import com.gaebriu.cyclo.ui.theme.GoogleSans
 /**
  * Texto que passa de Medium a Bold (e volta) a engrossar o próprio traço. Os dois ficheiros da Google
  * Sans têm os mesmos pontos em cada letra: a meio da animação desenham-se os contornos interpolados, e
- * parado é um texto normal.
+ * parado é um texto normal. Sem animações completas, um peso funde-se no outro.
  *
  * @param bold o estado para onde o texto vai (decide a medida e as linhas).
  * @param weight 0 = Medium, 1 = Bold; lido só no desenho.
@@ -40,6 +41,7 @@ fun WeightMorphText(
     color: () -> Color = { style.color },
 ) {
     val fonts = LocalFontFamilyResolver.current
+    val morphs = LocalVisualEffects.current.animationsEnabled
     var lines by remember { mutableStateOf<TextLayoutResult?>(null) }
     BasicText(
         text = text,
@@ -60,7 +62,13 @@ fun WeightMorphText(
             }
             onDrawWithContent {
                 val t = weight().coerceIn(0f, 1f)
-                val path = if (t == (if (bold) 1f else 0f)) null else outlines?.at(t)
+                val still = t == (if (bold) 1f else 0f)
+                if (!morphs && !still && outlines?.at(0f) != null) {
+                    outlines?.at(0f)?.let { drawPath(it, color(), alpha = 1f - t) }
+                    outlines?.at(1f)?.let { drawPath(it, color(), alpha = t) }
+                    return@onDrawWithContent
+                }
+                val path = if (still) null else outlines?.at(t)
                 if (path == null) drawContent() else drawPath(path, color())
             }
         },

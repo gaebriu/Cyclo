@@ -27,7 +27,6 @@ import com.gaebriu.cyclo.data.SleepQuality
 import com.gaebriu.cyclo.ui.components.BottomSheetHost
 import com.gaebriu.cyclo.ui.components.CycloBigSheet
 import com.gaebriu.cyclo.ui.components.CycloMeter
-import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
@@ -47,11 +46,12 @@ fun SleepLogSheet(
     onDismiss: () -> Unit,
     onDone: (SleepQuality) -> Unit,
 ) {
-    val effects = LocalVisualEffects.current
-    // A escolha recomeça cada vez que a folha abre.
-    var chosen by remember(visible, start) { mutableStateOf(start) }
     val last = SleepQuality.entries.size - 1
     BottomSheetHost(visible = visible, onDismiss = onDismiss, bottomMargin = bottomMargin) {
+        // O conteúdo só existe enquanto a folha se vê: a escolha recomeça a cada abertura e não muda
+        // enquanto ela sai.
+        val first = remember { start }
+        var chosen by remember { mutableStateOf(first) }
         CycloBigSheet(
             title = stringResource(R.string.sleep_sheet_title),
             texts = emptyList(),
@@ -61,8 +61,7 @@ fun SleepLogSheet(
                 AnimatedContent(
                     targetState = chosen,
                     transitionSpec = {
-                        val ms = if (effects.animationsEnabled) LabelFadeMs else 0
-                        fadeIn(tween(ms, delayMillis = ms / 3)) togetherWith fadeOut(tween(ms))
+                        fadeIn(tween(LabelFadeMs, delayMillis = LabelFadeMs / 3)) togetherWith fadeOut(tween(LabelFadeMs))
                     },
                     contentAlignment = Alignment.Center,
                     label = "sleepLabel",
@@ -80,7 +79,7 @@ fun SleepLogSheet(
             },
             extra = {
                 CycloMeter(
-                    value = start.ordinal / last.toFloat(),
+                    value = first.ordinal / last.toFloat(),
                     levels = SleepQuality.entries.map { stringResource(it.label) },
                     description = stringResource(R.string.sleep_quality_meter),
                     onValueChange = { value -> chosen = SleepQuality.entries[kotlin.math.round(value * last).toInt().coerceIn(0, last)] },

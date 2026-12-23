@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
@@ -44,6 +45,7 @@ import com.gaebriu.cyclo.ui.theme.CycloColors
  *
  * @param progress de 0 a 1, lido só ao desenhar: animar o valor não recompõe nada.
  * @param open quanto a barra está aberta: 0 não existe, a meio é uma bola ao centro, 1 a barra toda.
+ *        Sem animações completas, é a opacidade da barra toda.
  */
 @Composable
 fun CycloProgressBar(
@@ -70,7 +72,12 @@ fun CycloProgressBar(
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo(progress().coerceIn(0f, 1f), 0f..1f)
             }
+            .then(if (effects.animationsEnabled) Modifier else Modifier.graphicsLayer { alpha = open().coerceIn(0f, 1f) })
             .drawBehind {
+                if (!effects.animationsEnabled) {
+                    drawBar(size.width, size.height, progress().coerceIn(0f, 1f), 0f)
+                    return@drawBehind
+                }
                 val o = open().coerceIn(0f, 1f)
                 if (o <= 0f) return@drawBehind
                 val h = size.height

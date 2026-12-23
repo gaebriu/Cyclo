@@ -58,6 +58,10 @@ private val HistoryKey = stringPreferencesKey("history")
 /** O versionCode da última abertura (ver [CycloData.lastRunVersion]). */
 private val LastRunVersionKey = intPreferencesKey("last_run_version")
 
+/** "Pause in battery saver" (Cyclo 3.4.1); sem valor guardado, ligado. Fica no aparelho. */
+private val PauseInBatterySaverKey = booleanPreferencesKey("pause_in_battery_saver")
+private val ReduceMotionKey = booleanPreferencesKey("reduce_motion")
+
 /** O lembrete "Hydration" (Cyclo 3.1); sem valor guardado, desligado. */
 private val HydrationReminderKey = booleanPreferencesKey("hydration_reminder")
 
@@ -116,6 +120,8 @@ class CycloRepository(context: Context) {
                 dailyLog = prefs[DailyLogKey]?.let(::parseDailyLog),
                 use24Hour = prefs[Use24HourKey],
                 advancedTextures = prefs[AdvancedTexturesKey] ?: true,
+                pauseInBatterySaver = prefs[PauseInBatterySaverKey] ?: true,
+                reduceMotion = prefs[ReduceMotionKey] ?: false,
                 age = prefs[AgeKey]?.takeIf { it in AgeRange },
                 chronotype = prefs[ChronotypeKey]
                     ?.let { name -> Chronotype.entries.firstOrNull { it.name == name } }
@@ -143,6 +149,14 @@ class CycloRepository(context: Context) {
 
     suspend fun setAdvancedTextures(on: Boolean) {
         store.edit { prefs -> prefs[AdvancedTexturesKey] = on }
+    }
+
+    suspend fun setPauseInBatterySaver(on: Boolean) {
+        store.edit { prefs -> prefs[PauseInBatterySaverKey] = on }
+    }
+
+    suspend fun setReduceMotion(on: Boolean) {
+        store.edit { prefs -> prefs[ReduceMotionKey] = on }
     }
 
     suspend fun setHydrationReminder(on: Boolean) {
@@ -198,7 +212,8 @@ class CycloRepository(context: Context) {
      * Repõe uma cópia já validada ([parseBackup]), numa só escrita: ou entra tudo, ou nada.
      * Substitui as rotinas e o registo do dia; as definições que a cópia não traz ficam como estão.
      * O tutorial fica dado como feito (quem repõe já está dentro da app).
-     * As preferências do aparelho (formato das horas, língua, "Advanced textures", "Automatic backups",
+     * As preferências do aparelho (formato das horas, língua, "Advanced textures", "Pause in battery
+     * saver", "Automatic backups",
      * os interruptores dos lembretes) nunca mudam aqui.
      */
     suspend fun restore(contents: BackupContents) {

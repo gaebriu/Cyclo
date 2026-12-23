@@ -16,12 +16,12 @@ import java.time.ZoneId
  *
  * - Feed, por cima do wake-time-recommendation-group: [SleepEvaluation], [NeverMissBedtime].
  * - Feed, por cima do water-meter-group: [KeepWaterFlowing].
- * - Settings, no topo da página principal: [NewUpdate], [KeepProgressSafe].
+ * - Settings, no topo da página principal: [NewUpdate], [KeepProgressSafe], [RunningSlow].
  *
  * Quem aparece decide-se só aqui ([PromptRules], funções puras, PromptsTest); o que fica guardado
  * dos X está em [PromptStore]. A UI só pede a lista de um lugar.
  */
-enum class CycloPrompt { SleepEvaluation, NeverMissBedtime, KeepWaterFlowing, NewUpdate, KeepProgressSafe }
+enum class CycloPrompt { SleepEvaluation, NeverMissBedtime, KeepWaterFlowing, NewUpdate, KeepProgressSafe, RunningSlow }
 
 /**
  * O que ficou guardado dos X (só no aparelho, como as outras preferências de ecrã; não vai nas
@@ -30,6 +30,7 @@ enum class CycloPrompt { SleepEvaluation, NeverMissBedtime, KeepWaterFlowing, Ne
  * @param sleepDismissedDay o dia da Cyclo ([cycloDay]) em que se fechou o sleep-evaluation-prompt.
  * @param neverMissDismissedAt / [waterDismissedAt] quando se fechou (epoch ms; 0 = nunca).
  * @param backupDismissedVersion o versionCode em que se fechou o keep-your-progress-safe (0 = nunca).
+ * @param slowDismissedVersion o mesmo para o cyclo-running-slow.
  */
 @Immutable
 data class PromptMemory(
@@ -37,6 +38,7 @@ data class PromptMemory(
     val neverMissDismissedAt: Long = 0L,
     val waterDismissedAt: Long = 0L,
     val backupDismissedVersion: Int = 0,
+    val slowDismissedVersion: Int = 0,
 )
 
 /**
@@ -53,6 +55,8 @@ data class PromptMemory(
  * - keep-your-progress-safe: uma semana de progresso ([hasWeekOfProgress]) e as cópias automáticas
  *   desligadas. Fechado, não volta nesta versão; volta a poder aparecer numa versão nova (versionCode
  *   maior) ou depois de repor uma cópia que tenha uma semana de progresso ([PromptStore.dataRestored]).
+ * - cyclo-running-slow (3.4.1): o desenho está lento ([SlowRendering]) com as texturas avançadas a
+ *   desenhar-se agora. Fechado, só volta numa versão nova, como o keep-your-progress-safe.
  */
 object PromptRules {
     /** As noites e os dias que contam para os hábitos (os últimos 7). */
@@ -149,12 +153,16 @@ object PromptRules {
             emptyList()
         }
 
-    /** O lugar no topo das definições. [updateShown]: há uma versão nova e não foi fechada nesta abertura. */
+    /**
+     * O lugar no topo das definições. [updateShown]: há uma versão nova e não foi fechada nesta abertura.
+     * [runningSlow]: mediu-se lentidão e as texturas avançadas estão ativas (ligadas e sem pausa).
+     */
     fun settings(
         updateShown: Boolean,
         data: CycloData,
         memory: PromptMemory,
         versionCode: Int,
+        runningSlow: Boolean = false,
     ): List<CycloPrompt> = buildList {
         if (updateShown) add(CycloPrompt.NewUpdate)
         if (!data.autoBackup &&
@@ -163,6 +171,7 @@ object PromptRules {
         ) {
             add(CycloPrompt.KeepProgressSafe)
         }
+        if (runningSlow && memory.slowDismissedVersion < versionCode) add(CycloPrompt.RunningSlow)
     }
 }
 
@@ -181,6 +190,7 @@ class PromptStore(context: Context) {
         neverMissDismissedAt = prefs.getLong(KeyNeverMissAt, 0L),
         waterDismissedAt = prefs.getLong(KeyWaterAt, 0L),
         backupDismissedVersion = prefs.getInt(KeyBackupVersion, 0),
+        slowDismissedVersion = prefs.getInt(KeySlowVersion, 0),
     )
 
     /** O X de um prompt: [day] é o dia da Cyclo de agora (o sleep-evaluation-prompt volta no seguinte). */
@@ -191,6 +201,7 @@ class PromptStore(context: Context) {
             CycloPrompt.NeverMissBedtime -> edit.putLong(KeyNeverMissAt, nowMs)
             CycloPrompt.KeepWaterFlowing -> edit.putLong(KeyWaterAt, nowMs)
             CycloPrompt.KeepProgressSafe -> edit.putInt(KeyBackupVersion, versionCode)
+            CycloPrompt.RunningSlow -> edit.putInt(KeySlowVersion, versionCode)
             // O X do new-update-group vale até a app voltar a abrir: não se guarda (ver CycloViewModel).
             CycloPrompt.NewUpdate -> return
         }
@@ -207,6 +218,7 @@ class PromptStore(context: Context) {
             CycloPrompt.NeverMissBedtime -> edit.putLong(KeyNeverMissAt, before.neverMissDismissedAt)
             CycloPrompt.KeepWaterFlowing -> edit.putLong(KeyWaterAt, before.waterDismissedAt)
             CycloPrompt.KeepProgressSafe -> edit.putInt(KeyBackupVersion, before.backupDismissedVersion)
+            CycloPrompt.RunningSlow -> edit.putInt(KeySlowVersion, before.slowDismissedVersion)
             CycloPrompt.NewUpdate -> return
         }
         edit.apply()
@@ -230,5 +242,6 @@ class PromptStore(context: Context) {
         const val KeyNeverMissAt = "never_miss_dismissed_at"
         const val KeyWaterAt = "water_dismissed_at"
         const val KeyBackupVersion = "backup_dismissed_version"
+        const val KeySlowVersion = "slow_dismissed_version"
     }
 }

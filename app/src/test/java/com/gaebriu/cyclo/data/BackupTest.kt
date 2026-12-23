@@ -112,13 +112,15 @@ class BackupTest {
     /** Formato das horas, língua e "Advanced textures" são do aparelho: nunca vão na cópia. */
     @Test
     fun devicePreferencesAreNotExported() {
-        val json = buildBackupJson(data.copy(use24Hour = true, advancedTextures = false), exportedAt, "x")
+        val json = buildBackupJson(data.copy(use24Hour = true, advancedTextures = false, pauseInBatterySaver = false, reduceMotion = true), exportedAt, "x")
         val settings = org.json.JSONObject(json).getJSONObject("data").getJSONObject("settings")
         for (key in listOf("use24Hour", "use_24_hour", "timeFormat", "language", "locale", "advancedTextures", "advanced_textures")) {
             assertTrue("$key não pode ir na cópia", !settings.has(key))
         }
         assertTrue(!json.contains("use24"))
         assertTrue(!json.contains("exture"))
+        assertTrue(!json.contains("attery"))
+        assertTrue(!json.contains("otion"))
     }
 
     /** Cópias antigas (beta-1.3 e anteriores) trazem "use24Hour": continuam válidas e o resto entra. */

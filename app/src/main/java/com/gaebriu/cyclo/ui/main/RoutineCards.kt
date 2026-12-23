@@ -443,14 +443,14 @@ internal class RoutineCardMotion(
         }
 
     /** Os cartões que a pesquisa deixa de fora: recolhem no lugar enquanto os outros sobem. */
-    fun filterOut(ids: Collection<Long>, density: Density) {
+    fun filterOut(ids: Collection<Long>, animate: Boolean, density: Density) {
         ids.forEach { id ->
             val card = cards[id]?.takeIf { it.isAttached } ?: return@forEach
             val host = overlay?.takeIf { it.isAttached } ?: return@forEach
             // A camada passa a ser da saída (um cartão que volte tem outra).
             val layer = layers.remove(id) ?: return@forEach
             val center = Offset(card.size.width / 2f, card.size.height / 2f)
-            val exit = filtered.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density)
+            val exit = filtered.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density, shrink = animate)
             scope.launch {
                 try {
                     exit.progress.animateTo(1f, CycloSprings.CardCollapse.float)
@@ -464,7 +464,7 @@ internal class RoutineCardMotion(
 
     /**
      * O cartão [id] sai a recolher para [origin] (relativo ao cartão) e [commit] tira-o da lista a
-     * meio da saída. Sem animações (ou sem o cartão à vista), sai logo.
+     * meio da saída. Sem animações completas ([animate]), só se apaga, no sítio; sem o cartão à vista, sai logo.
      */
     fun leave(
         id: Long,
@@ -479,19 +479,19 @@ internal class RoutineCardMotion(
         val card = cards[id]?.takeIf { it.isAttached }
         val host = overlay?.takeIf { it.isAttached }
         val layer = layers[id]
-        if (!animate || card == null || host == null || layer == null) {
+        if (card == null || host == null || layer == null) {
             commit()
             leaving -= id
             return
         }
         val topLeft = host.localPositionOf(card, Offset.Zero)
         // No mesmo fotograma: a saída começa a desenhar-se e o cartão deixa de se ver.
-        val exit = exits.start(layer, card.size, topLeft, density.origin(card.size), blur = blur, density = density)
+        val exit = exits.start(layer, card.size, topLeft, density.origin(card.size), blur = blur && animate, density = density, shrink = animate)
         exiting += id
         // A camada passa a ser da saída (um cartão que volte tem outra).
         layers.remove(id)
         returning.removed += id
-        CycloHaptics.shatter(view)
+        if (animate) CycloHaptics.shatter(view)
         scope.launch {
             var committed = false
             try {
@@ -564,7 +564,7 @@ internal class ReturningCards {
  * Um cartão que volta: zoom de 90 % com opacidade, e a mola [CycloSprings.PopIn] passa um pouco do
  * tamanho final e volta (overshoot controlado), com o háptico a acompanhar. Espera por [ready] (3.2.9:
  * a reposta do arquivo só entra quando a página do arquivo já desceu). Sem [haptic], os que a pesquisa
- * volta a mostrar. Sem animações, aparece logo.
+ * volta a mostrar. Sem animações completas, só a opacidade.
  */
 @Composable
 internal fun PoppingIn(
@@ -576,21 +576,21 @@ internal fun PoppingIn(
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
-    val pop = remember { Animatable(if (entering && effects.animationsEnabled) 0f else 1f) }
+    val pop = remember { Animatable(if (entering) 0f else 1f) }
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestReady by rememberUpdatedState(ready)
     LaunchedEffect(Unit) {
         if (pop.value < 1f) {
             snapshotFlow { latestReady() }.first { it }
             latestOnStarted()
-            if (haptic) CycloHaptics.popIn(view)
-            pop.animateTo(1f, CycloSprings.PopIn.float)
+            if (haptic && effects.animationsEnabled) CycloHaptics.popIn(view)
+            pop.animateTo(1f, (if (effects.animationsEnabled) CycloSprings.PopIn else CycloSprings.Gentle).float)
         }
     }
     Box(
         modifier = Modifier.graphicsLayer {
             val p = pop.value
-            val scale = lerp(CycloMotion.MenuStartScale, 1f, p)
+            val scale = if (effects.animationsEnabled) lerp(CycloMotion.MenuStartScale, 1f, p) else 1f
             scaleX = scale
             scaleY = scale
             alpha = p.coerceIn(0f, 1f)

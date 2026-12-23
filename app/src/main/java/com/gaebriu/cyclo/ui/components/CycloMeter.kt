@@ -142,6 +142,8 @@ fun CycloMeter(
         label = "meterBall",
     )
     val stretch = remember { mutableFloatStateOf(0f) }
+    // Sem animações completas, a bola assenta sem ressalto.
+    val settleSpring = if (effects.animationsEnabled) CycloMotion.MoodSettleSpring else CycloSprings.SheetClose.precise
     // A última escolha feita aqui (e quando): um valor guardado mais antigo que chegue depois (duas
     // escolhas seguidas) não leva a bola para trás.
     var localStep by remember { mutableIntStateOf(-1) }
@@ -159,7 +161,7 @@ fun CycloMeter(
         if (!dragging && stored != step) {
             step = stored
             latestOnStepChange(last - stored)
-            if (effects.animationsEnabled) ball.animateTo(stored / last.toFloat(), CycloMotion.MoodSettleSpring) else ball.snapTo(stored / last.toFloat())
+            ball.animateTo(stored / last.toFloat(), settleSpring)
         }
     }
 
@@ -185,11 +187,7 @@ fun CycloMeter(
             try {
                 ball.snapTo(from)
                 dragging = false
-                if (effects.animationsEnabled) {
-                    ball.animateTo(target, CycloMotion.MoodSettleSpring, initialVelocity = velocity)
-                } else {
-                    ball.snapTo(target)
-                }
+                ball.animateTo(target, settleSpring, initialVelocity = velocity)
             } finally {
                 // Também se um arrasto novo interromper a mola (grava-se depois a escolha dele).
                 onValueChange(1f - target)
@@ -323,12 +321,7 @@ fun CycloMeter(
                             grabOffset = shown - meterDetent(finger, last)
                             dragging = true
                             grabJob?.cancel()
-                            grabJob = if (effects.animationsEnabled) {
-                                scope.launch { closeGrab(grabOffset) { grabOffset = it } }
-                            } else {
-                                grabOffset = 0f
-                                null
-                            }
+                            grabJob = scope.launch { closeGrab(grabOffset) { grabOffset = it } }
                             setStep((dragPosition().coerceIn(0f, 1f) * last).roundToInt())
                             horizontalDrag(start.id) { change ->
                                 change.consume()

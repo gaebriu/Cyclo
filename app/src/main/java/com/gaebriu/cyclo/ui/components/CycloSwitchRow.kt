@@ -109,7 +109,8 @@ internal fun SwitchRow(
  *
  * A mudança é uma mola com um ressalto muito leve: a bola desliza e, a meio do caminho, estica um
  * pouco no sentido do movimento (e volta a ser redonda ao chegar); a cor do fundo e a opacidade da
- * bola acompanham. Igual a ligar e a desligar. Sem animações, muda logo.
+ * bola acompanham. Igual a ligar e a desligar. Sem animações completas, a bola apaga-se num lado e acende-se no
+ * outro, sem deslizar.
  */
 @Composable
 internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
@@ -119,7 +120,7 @@ internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
     val motion = remember { Animatable(if (on) 1f else 0f) }
     LaunchedEffect(on, effects.animationsEnabled) {
         val target = if (on) 1f else 0f
-        if (effects.animationsEnabled) motion.animateTo(target, CycloSprings.Toggle.float) else motion.snapTo(target)
+        motion.animateTo(target, if (effects.animationsEnabled) CycloSprings.Toggle.float else CycloSprings.Gentle.float)
     }
     Box(
         modifier = modifier
@@ -133,6 +134,18 @@ internal fun CycloSwitch(on: Boolean, modifier: Modifier = Modifier) {
                 )
                 val knob = 15.dp.toPx()
                 val inset = 4.dp.toPx()
+                if (!effects.animationsEnabled) {
+                    fun ball(x: Float, alpha: Float) = drawRoundRect(
+                        color = CycloColors.TextPrimary.copy(alpha = alpha.coerceIn(0f, 1f)),
+                        topLeft = Offset(x, inset),
+                        size = androidx.compose.ui.geometry.Size(knob, knob),
+                        cornerRadius = radius,
+                        blendMode = effects.luminosity,
+                    )
+                    ball(inset, 0.63f * (1f - p))
+                    ball(size.width - inset - knob, p)
+                    return@drawBehind
+                }
                 // Esticão: até 5 dp, proporcional à velocidade da bola (0 parada).
                 val stretch = 5.dp.toPx() * (kotlin.math.abs(motion.velocity) / ToggleFullStretchSpeed).coerceIn(0f, 1f)
                 val travel = size.width - inset * 2f - knob

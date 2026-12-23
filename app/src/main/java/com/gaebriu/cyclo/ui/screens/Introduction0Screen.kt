@@ -139,7 +139,7 @@ fun Introduction0Screen(
                     alpha = if (effects.animationsEnabled) {
                         glowFillAlpha(sceneClock.floatValue)
                     } else {
-                        BackdropTintAlpha * glow.value
+                        BackdropTintAlpha * glow.value * (1f + 0.17f * glowLight(sceneClock.floatValue))
                     } * (1f - recede())
                 }
                 .background(BackdropTint),
@@ -179,14 +179,13 @@ fun Introduction0Screen(
  * pára com o ecrã tapado pelo Introduction 1.
  *
  * Desenhado só com gradientes (ver [drawGaussianGlow]), SEM RenderEffect: igual em qualquer
- * aparelho. Sem animações: a cena final aparece com um fade.
+ * aparelho. Sem animações completas: a cena final aparece com um fade e, no sítio, só a luz respira.
  */
 @Composable
 private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Float, effects: VisualEffects) {
     // O relógio da cena (s): a entrada e a respiração leem-no ao desenhar (nada se recompõe), e as
     // letras do "Hello!" também (ver Introduction0Screen).
     LaunchedEffect(effects.animationsEnabled) {
-        if (!effects.animationsEnabled) return@LaunchedEffect
         var start = -1L
         while (true) {
             // Tapado pelo Introduction 1: não há nada a mexer (espera que volte a ver-se).
@@ -211,7 +210,8 @@ private fun TopGlow(glow: Progress, clock: MutableFloatState, recede: () -> Floa
             .drawBehind {
                 val scene = if (effects.animationsEnabled) glowScene(clock.floatValue) else GlowScene.Final
                 val fade = if (effects.animationsEnabled) 1f else glow.value
-                drawLight(scene, fade)
+                val light = if (effects.animationsEnabled) 1f else 1f + 0.05f * glowLight(clock.floatValue)
+                drawLight(scene, fade * light)
                 drawShade(scene, fade)
             },
     )
@@ -248,6 +248,9 @@ private const val ShadeDelayS = 0.22f
  */
 private const val BreathFromS = (CycloMotion.LettersStartDelayMs + CycloMotion.HelloDurationMs) / 1000f
 private const val BreathFullS = BreathFromS + 2f
+
+/** Sem animações completas: a respiração só da luz (-1 a 1), no ciclo de [glowScene]. */
+private fun glowLight(t: Float): Float = smoothStep(t, BreathFromS, BreathFullS) * sin(2f * PI.toFloat() * t / 7.6f)
 
 private fun glowScene(t: Float): GlowScene {
     val light = springProgress(t, LightRise)
