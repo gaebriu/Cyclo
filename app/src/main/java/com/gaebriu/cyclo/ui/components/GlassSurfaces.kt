@@ -70,9 +70,9 @@ fun Modifier.cycloGlassPill(cornerRadius: Dp): Modifier {
  * O fio de luz do vidro (Cyclo 3.2.5): sombras interiores #A3A2A7 a 9 %, 0,2 e 0,-2, desfoque 2
  * (antes 15 %, 0,±1). Barra de navegação, close-b e back-b.
  */
-internal fun drawGlassRim(scope: DrawScope, shape: Path, top: ShadowCache, bottom: ShadowCache, blend: BlendMode, pill: Boolean = false) = with(scope) {
-    top.drawInnerShadow(this, shape, 2.dp.toPx(), GlassRimColor, Offset(0f, 2.dp.toPx()), blend, pill)
-    bottom.drawInnerShadow(this, shape, 2.dp.toPx(), GlassRimColor, Offset(0f, -2.dp.toPx()), blend, pill)
+internal fun drawGlassRim(scope: DrawScope, shape: Path, top: ShadowCache, bottom: ShadowCache, blend: BlendMode, pill: Boolean = false, blur: Dp = 2.dp, color: Color = GlassRimColor) = with(scope) {
+    top.drawInnerShadow(this, shape, blur.toPx(), color, Offset(0f, 2.dp.toPx()), blend, pill)
+    bottom.drawInnerShadow(this, shape, blur.toPx(), color, Offset(0f, -2.dp.toPx()), blend, pill)
 }
 
 /** A cor dos fios de luz do vidro e dos menus (Cyclo 3.2.5): #A3A2A7 a 9 %. */

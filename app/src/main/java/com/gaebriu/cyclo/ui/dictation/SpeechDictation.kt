@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +41,10 @@ class SpeechDictationState internal constructor(
     private val currentOnResult: () -> (String) -> Unit,
 ) {
     var isListening by mutableStateOf(false)
+        private set
+
+    /** O volume da voz agora, de 0 a 1 (a última leitura do microfone; ver [rememberVoiceLevel]). */
+    var volume by mutableFloatStateOf(0f)
         private set
 
     private var permissionGranted by mutableStateOf(hasPermission())
@@ -115,13 +120,17 @@ class SpeechDictationState internal constructor(
 
                 override fun onReadyForSpeech(params: Bundle?) = Unit
                 override fun onBeginningOfSpeech() = Unit
-                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onRmsChanged(rmsdB: Float) {
+                    volume = voiceLevel(rmsdB)
+                }
+
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() = Unit
                 override fun onPartialResults(partialResults: Bundle?) = Unit
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             },
         )
+        volume = 0f
         isListening = true
         speech.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

@@ -757,11 +757,8 @@ private fun CaffeineCard(
     modifier: Modifier = Modifier,
     chart: (@Composable () -> Unit)? = null,
 ) {
-    val (face, faceTint) = caffeineFace(count)
     MeterCard(
         icon = CycloAppIconPaths.LocalCafe,
-        face = face,
-        faceTint = faceTint,
         faceLevel = caffeineLevel(count),
         lessDescription = stringResource(R.string.feed_caffeine_less),
         moreDescription = stringResource(R.string.feed_caffeine_more),
@@ -789,7 +786,6 @@ private fun WaterCard(
     chart: (@Composable () -> Unit)? = null,
 ) {
     val level = Hydration.level(ml, age)
-    val (face, faceTint) = moodFace(level)
     val amount = stringResource(R.string.feed_water_amount, ml)
     val state = stringResource(
         if (Hydration.isAbove(ml, age)) R.string.feed_water_state_above else R.string.feed_water_state,
@@ -798,8 +794,6 @@ private fun WaterCard(
     )
     MeterCard(
         icon = CycloAppIconPaths.HumidityHigh,
-        face = face,
-        faceTint = faceTint,
         faceLevel = level,
         lessDescription = stringResource(R.string.feed_water_less),
         moreDescription = stringResource(R.string.feed_water_more),
@@ -828,8 +822,6 @@ private fun WaterCard(
 @Composable
 private fun MeterCard(
     icon: String,
-    face: String,
-    faceTint: Color,
     faceLevel: Int,
     lessDescription: String,
     moreDescription: String,
@@ -848,8 +840,7 @@ private fun MeterCard(
                     // A chávena e a gota a #A3A2A7 (Cyclo 3.2.10, 6020:66 e 6020:158; antes #FCFCFE).
                     CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary)
                     Spacer(Modifier.width(6.dp))
-                    // Beta-3.2: a cara muda com um movimento (ergue-se a melhorar, descai a piorar).
-                    AnimatedFace(path = face, tint = faceTint, level = faceLevel)
+                    AnimatedFace(level = faceLevel)
                 }
             },
             controls = {
@@ -1068,7 +1059,6 @@ private fun FeelingCard(
     chart: (@Composable () -> Unit)? = null,
 ) {
     var level by remember(mood) { mutableIntStateOf((mood * 4f).roundToInt()) }
-    val (face, tint) = moodFace(level)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1088,7 +1078,7 @@ private fun FeelingCard(
             description = stringResource(R.string.feed_feeling_meter),
             onValueChange = onMoodChange,
             onStepChange = { level = it },
-            above = { AnimatedFace(path = face, tint = tint, level = level, size = 16.dp) },
+            above = { position -> AnimatedFace(level = level, size = 16.dp, position = position) },
         )
         // Unified view: o Mood por baixo do medidor.
         if (chart != null) ChartBelow(chart)
