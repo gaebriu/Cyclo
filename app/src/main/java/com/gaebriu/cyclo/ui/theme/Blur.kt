@@ -67,6 +67,9 @@ object FigmaBlur {
     const val EdgeProgressive = 39f
 
 
+    /** Menus (action-menu) a abrir e a fechar: desfoque 6 a 0, como os títulos a aparecer. */
+    const val MenuReveal = 6f
+
     /** Números do contador da cafeína a rolar: desfoque 6 no início e no fim do movimento. */
     const val CounterRoll = 6f
 }

@@ -58,7 +58,7 @@ fun CycloActionMenu(
         modifier = modifier
             .then(if (items.any { it.hint != null }) Modifier.widthIn(max = MaxWidth) else Modifier)
             .width(IntrinsicSize.Max)
-            .menuSurface(veil)
+            .cycloOverlaySurface(veil = veil)
             // Só anda quando o menu não cabe no espaço que tem.
             .verticalScroll(scroll, enabled = scroll.maxValue > 0)
             .padding(vertical = MenuPadding),
@@ -69,16 +69,15 @@ fun CycloActionMenu(
                 choice = selectedIndex >= 0,
                 isSelected = index == selectedIndex,
                 onClick = { onItemClick(index) },
-                modifier = Modifier.menuItemReveal(index),
             )
         }
     }
 }
 
 @Composable
-private fun ActionMenuRow(item: ActionMenuItem, choice: Boolean, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ActionMenuRow(item: ActionMenuItem, choice: Boolean, isSelected: Boolean, onClick: () -> Unit) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = RowHeight)
             .cycloPressable(onClick = onClick, pressedScale = 0.97f, role = if (choice) Role.RadioButton else Role.Button)

@@ -213,8 +213,9 @@ object CycloMotion {
     const val MoodRubberBand = 0.3f
     const val MoodRubberBandMax = 0.06f
 
-    /** Menus (action-menu) a abrir e a fechar: de 90 % com desfoque a 100 % nítido. */
-    const val MenuStartScale = 0.9f
+    /** Menus (action-menu): de onde partem, a crescer do botão, com desfoque (a altura chega depois). */
+    const val MenuStartScale = 0.72f
+    const val MenuStartScaleY = 0.64f
 
     /** Menus (action-menu) a abrir: mola com um ressalto muito leve no zoom. PROPOSTA. */
     val MenuOpenSpring = CycloSprings.Enter.float
