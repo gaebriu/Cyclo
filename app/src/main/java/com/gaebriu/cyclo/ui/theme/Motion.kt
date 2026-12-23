@@ -75,6 +75,9 @@ object CycloMotion {
     /** Transição da caixa do nome entre escrever e ouvir (ícones, borda, textos). */
     val ListeningSpring = CycloSprings.fromStiffness(Spring.StiffnessMediumLow, 0.8f).float
 
+    /** O texto da caixa vazia a afastar-se com a primeira letra: rápido e sem ressalto. */
+    val PlaceholderSpring = CycloSprings.fromStiffness(1600f, 1f).float
+
     /** Volta de um ciclo dos gradientes animados da caixa a ouvir (texto e borda, da esquerda para a direita). */
     const val ListeningShimmerMs = 2200
 
@@ -199,6 +202,9 @@ object CycloMotion {
     /** A bola do medidor cresce um pouco enquanto se segura (e volta com uma mola). */
     const val MoodBallHeldScale = 1.2f
     val MoodBallScaleSpring = CycloSprings.MoodHold.float
+
+    /** A caixa das horas (e dos minutos) cresce um nadinha enquanto se segura, com a mola da bola. */
+    const val PickerHeldScale = 1.05f
 
     /** Quanto o lançamento conta para escolher o ponto (segundos de movimento projetado). */
     const val MoodFlingProjectionS = 0.12f

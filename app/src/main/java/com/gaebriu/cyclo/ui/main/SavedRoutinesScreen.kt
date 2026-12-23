@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -142,6 +143,17 @@ fun SavedRoutinesScreen(
     val visible = remember(routineSearch, query, filtering) {
         if (!filtering) routines else routineSearch.find(query)
     }
+    // Uma letra a mais ou a menos: os cartões que deixam de contar recolhem e os que voltam entram.
+    val reappearing = remember { HashSet<Long>() }
+    val onSearch: (String) -> Unit = { text ->
+        if (hasSearch && effects.animationsEnabled) {
+            val next = (if (text.isBlank()) routines else routineSearch.find(text)).map { it.id }
+            val shown = visible.map { it.id }
+            motion.filterOut(shown - next.toSet(), density)
+            reappearing += next - shown.toSet()
+        }
+        onQueryChange(text)
+    }
 
     // O menu do more-b (Cyclo 3.2.9): a rotina dele e onde se ancora.
     var menuRoutine by remember { mutableStateOf<Routine?>(null) }
@@ -173,9 +185,11 @@ fun SavedRoutinesScreen(
             ) { routine, handle, surface ->
                 Column {
                     PoppingIn(
-                        entering = routine.id in entering,
+                        entering = routine.id in entering || routine.id in reappearing,
+                        haptic = routine.id in entering,
                         onStarted = {
                             entering -= routine.id
+                            reappearing -= routine.id
                             // Reposta do arquivo: vai para o fim da lista, que desce até ela.
                             if (routine.id == restoredId) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
                         },
@@ -226,10 +240,12 @@ fun SavedRoutinesScreen(
             CompositionLocalProvider(LocalBackdrop provides menuBackdrop) {
                 SearchBox(
                     query = query,
-                    onQueryChange = onQueryChange,
+                    onQueryChange = onSearch,
                     onEnter = { onSearchEnter(visible.isNotEmpty()) },
                     enabled = hasSearch,
                     modifier = Modifier
+                        // Fora de vista, uma tecla de um teclado físico não a abre.
+                        .focusProperties { canFocus = inView }
                         .padding(top = CycloDimens.HeaderTop)
                         .graphicsLayer { alpha = search.coerceIn(0f, 1f) },
                 )

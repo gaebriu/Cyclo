@@ -30,7 +30,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -51,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -73,8 +79,11 @@ import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
+import com.gaebriu.cyclo.ui.theme.CycloSprings
 import com.gaebriu.cyclo.ui.theme.CycloType
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Máximo de caracteres do nome de uma rotina. */
@@ -131,8 +140,26 @@ fun CycloNameField(
     val zoom = rememberCompletionZoom(isListening, completionKey)
     val voice = rememberVoiceLevel(active = isListening && LocalVisualEffects.current.animationsEnabled, target = volume)
     val sweep = remember { TextSweep() }
+    // Ao ganhar o foco, a caixa dá um passo em frente e assenta; ao perdê-lo, recua um nadinha.
+    var focused by remember { mutableStateOf(false) }
+    val step = remember { Animatable(1f) }
+    val animations by rememberUpdatedState(LocalVisualEffects.current.animationsEnabled)
+    LaunchedEffect(Unit) {
+        snapshotFlow { focused }.drop(1).collectLatest { on ->
+            if (animations) step.animateTo(1f, CycloSprings.GelReleaseX.float, initialVelocity = if (on) FocusImpulse else -FocusImpulse / 2f)
+        }
+    }
 
-    Box(modifier = modifier.fillMaxWidth().height(CycloDimens.InputHeight)) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(CycloDimens.InputHeight)
+            .graphicsLayer {
+                scaleX = step.value
+                scaleY = step.value
+            }
+            .onFocusChanged { focused = it.hasFocus },
+    ) {
         NameFieldFill(search)
         ListeningLayer(listening = listening, shimmer = shimmer, voice = voice, sweep = sweep, zoom = zoom)
         NameFieldInput(
@@ -157,6 +184,9 @@ fun CycloNameField(
         )
     }
 }
+
+/** A força do passo da caixa ao ganhar o foco (escala por segundo; uns 2 dp na largura). */
+private const val FocusImpulse = 0.22f
 
 /** Os dois zooms da conclusão do ditado (1 = em repouso). */
 @Stable
@@ -355,6 +385,9 @@ private fun BoxScope.NameFieldInput(
     onDone: () -> Unit,
     placeholder: String,
 ) {
+    // Com a primeira letra, o texto da caixa vazia afasta-se e apaga-se; volta quando ela se esvazia.
+    val filled = animateFloatAsState(if (value.isEmpty()) 0f else 1f, CycloMotion.PlaceholderSpring, label = "filled")
+    val showPlaceholder by remember { derivedStateOf { filled.value < 1f } }
 
     CompositionLocalProvider(
         LocalTextSelectionColors provides TextSelectionColors(
@@ -394,7 +427,18 @@ private fun BoxScope.NameFieldInput(
                 Box(contentAlignment = Alignment.CenterStart) {
                     // Uma linha, como o que se escreve: com letra muito grande acaba em "…" (antes partia
                     // em duas e a segunda ficava cortada pela caixa de 54 dp).
-                    if (value.isEmpty()) BasicText(text = placeholder, style = CycloType.InputHint, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { sweep.typed = it.getLineRight(0) })
+                    if (showPlaceholder || value.isEmpty()) {
+                        BasicText(
+                            text = placeholder, style = CycloType.InputHint, maxLines = 1, overflow = TextOverflow.Ellipsis, 
+                            onTextLayout = { if (value.isEmpty()) sweep.typed = it.getLineRight(0) },
+                            modifier = Modifier
+                                .then(if (value.isEmpty()) Modifier else Modifier.clearAndSetSemantics { })
+                                .graphicsLayer {
+                                    alpha = 1f - filled.value.coerceIn(0f, 1f)
+                                    translationX = 12.dp.toPx() * filled.value
+                                },
+                        )
+                    }
                     innerTextField()
                 }
             },

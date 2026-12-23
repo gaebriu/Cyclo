@@ -18,8 +18,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -35,12 +37,14 @@ import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.ui.components.CycloProgressBar
 import com.gaebriu.cyclo.ui.components.CycloRoundButton
 import com.gaebriu.cyclo.ui.components.GearMorph
+import com.gaebriu.cyclo.ui.components.GearPressTurn
 import com.gaebriu.cyclo.ui.components.MorphGlyph
 import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.components.PressState
 import com.gaebriu.cyclo.ui.components.drawGlyph
 import com.gaebriu.cyclo.ui.components.lerpStrokes
 import com.gaebriu.cyclo.ui.components.plusToClose
+import com.gaebriu.cyclo.ui.components.withPressGesture
 import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.screens.ButtonGap
@@ -233,13 +237,21 @@ private fun LeadingIcon(chrome: CoverChrome) {
         val c = chrome.cover().coerceIn(0f, 1f)
         val top = chrome.top
         val cross = smoothStep(c, 0f, 0.7f)
-        scale(density, density, Offset.Zero) {
-            if (cross < 1f || top == null) {
-                gear.draw(this, cross, CycloColors.TextPrimary)
-            } else {
-                // Aberta numa subpágina, o botão é a seta: passa primeiro a X.
-                lerpStrokes(top.close.strokes, top.back.strokes, top.toBack() * smoothStep(c, 0.7f, 1f), strokes)
-                drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary)
+        val toBack = if (top == null) 0f else top.toBack() * smoothStep(c, 0.7f, 1f)
+        val points = if (top == null) Offset.Zero else lerp(top.close.points, top.back.points, toBack)
+        val press = chrome.leading.amount
+        // Carregada, a roda dentada roda um pouco; já X, recolhe-se.
+        rotate(GearPressTurn * press * (1f - cross)) {
+            withPressGesture(press * cross, points) {
+                scale(density, density, Offset.Zero) {
+                    if (cross < 1f || top == null) {
+                        gear.draw(this, cross, CycloColors.TextPrimary)
+                    } else {
+                        // Aberta numa subpágina, o botão é a seta: passa primeiro a X.
+                        lerpStrokes(top.close.strokes, top.back.strokes, toBack, strokes)
+                        drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary)
+                    }
+                }
             }
         }
     }
@@ -255,12 +267,16 @@ private fun TrailingIcon(chrome: CoverChrome) {
         // Aberta a partir do menu do "+", a passagem começa no X em que ele estava.
         val adding = chrome.main?.adding?.invoke() ?: 0f
         plusToClose(if (editor == null) maxOf(adding, c) else adding, plus)
-        scale(density, density, Offset.Zero) {
-            if (editor == null) {
-                drawGlyph(plus, plus, 0f, CycloColors.TextPrimary)
-            } else {
-                lerpStrokes(MorphGlyphs.Up.strokes, MorphGlyphs.Check.strokes, editor.toDone(), strokes)
-                drawGlyph(plus, strokes, c, CycloColors.TextPrimary)
+        val toDone = editor?.toDone?.invoke() ?: 0f
+        val points = if (editor == null) Offset.Zero else MorphGlyphs.Up.points * (c * (1f - toDone))
+        withPressGesture(chrome.trailing.amount, points) {
+            scale(density, density, Offset.Zero) {
+                if (editor == null) {
+                    drawGlyph(plus, plus, 0f, CycloColors.TextPrimary)
+                } else {
+                    lerpStrokes(MorphGlyphs.Up.strokes, MorphGlyphs.Check.strokes, toDone, strokes)
+                    drawGlyph(plus, strokes, c, CycloColors.TextPrimary)
+                }
             }
         }
     }

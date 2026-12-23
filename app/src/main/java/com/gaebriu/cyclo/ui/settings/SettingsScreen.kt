@@ -141,6 +141,7 @@ import com.gaebriu.cyclo.ui.main.LocalCoverChrome
 import com.gaebriu.cyclo.ui.main.PublishTopChrome
 import com.gaebriu.cyclo.ui.main.TopChromeState
 import com.gaebriu.cyclo.ui.main.coverChromeHidden
+import com.gaebriu.cyclo.ui.components.PressState
 import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.scroll.cycloVerticalScroll
 import com.gaebriu.cyclo.ui.theme.CycloColors
@@ -502,7 +503,6 @@ fun SettingsScreen(
             // As páginas estão lado a lado: a subpágina empurra a principal, e o News empurra o About.
             SettingsPageFrame(
                 title = stringResource(R.string.settings_title),
-                buttonIcon = CycloAppIconPaths.CloseLarge,
                 buttonDescription = stringResource(R.string.close),
                 onButton = onClose,
                 chrome = chrome,
@@ -539,7 +539,6 @@ fun SettingsScreen(
                         SettingsPage.About -> stringResource(R.string.settings_version_by, rememberVersionLabel())
                         else -> null
                     },
-                    buttonIcon = CycloAppIconPaths.ArrowBack,
                     buttonDescription = stringResource(R.string.back),
                     onButton = { goTo(-1, 0f) },
                     chrome = chrome,
@@ -661,7 +660,6 @@ fun SettingsScreen(
                     // "What’s new in Cyclo 3.2.9": o mesmo rótulo da versão do About.
                     title = stringResource(R.string.news_title, stringResource(R.string.settings_version, rememberVersionLabel())),
                     headerGap = NewsHeaderToContent,
-                    buttonIcon = CycloAppIconPaths.ArrowBack,
                     buttonDescription = stringResource(R.string.back),
                     onButton = { showNews(false, 0f) },
                     chrome = chrome,
@@ -696,6 +694,7 @@ fun SettingsScreen(
                     from = MorphGlyphs.CloseToBack,
                     to = MorphGlyphs.Back,
                     progress = { if (effects.animationsEnabled) slideNow() else if (page < 0) 0f else 1f },
+                    press = it,
                 )
             }
         }
@@ -805,7 +804,6 @@ fun SettingsScreen(
 @Composable
 internal fun SettingsPageFrame(
     title: String,
-    buttonIcon: String,
     buttonDescription: String,
     onButton: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
@@ -860,7 +858,7 @@ internal fun SettingsPageFrame(
             CompositionLocalProvider(LocalBackdrop provides Backdrop.of(content0)) {
                 MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
                 SettingsPageButton(buttonDescription, onButton, chrome) {
-                    CycloIcon(path = buttonIcon, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
+                    MorphIcon(from = MorphGlyphs.CloseToBack, to = MorphGlyphs.Back, progress = { 0f }, press = it)
                 }
             }
         }
@@ -873,8 +871,9 @@ private fun SettingsPageButton(
     description: String,
     onClick: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
-    icon: @Composable () -> Unit,
+    icon: @Composable (PressState) -> Unit,
 ) {
+    val press = LocalCoverChrome.current?.leading ?: rememberPressState()
     val bottomInset = maxOf(
         CycloDimens.MinBottomInset,
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
@@ -884,9 +883,8 @@ private fun SettingsPageButton(
             contentDescription = description,
             onClick = onClick,
             modifier = Modifier.chromeHidden(chrome),
-            press = LocalCoverChrome.current?.leading ?: rememberPressState(),
-            icon = icon,
-        )
+            press = press,
+        ) { icon(press) }
     }
 }
 

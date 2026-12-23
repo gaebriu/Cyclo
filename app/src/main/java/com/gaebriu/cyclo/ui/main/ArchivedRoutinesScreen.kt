@@ -87,7 +87,6 @@ fun ArchivedRoutinesScreen(
     ) {
         SettingsPageFrame(
             title = stringResource(R.string.archive_title),
-            buttonIcon = CycloAppIconPaths.CloseLarge,
             buttonDescription = stringResource(R.string.close),
             onButton = onClose,
             chrome = chrome,
