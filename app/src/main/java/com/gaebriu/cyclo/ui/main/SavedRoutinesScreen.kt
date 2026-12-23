@@ -55,6 +55,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.CompositionLocalProvider
+import com.gaebriu.cyclo.ui.effects.CardExitOverlay
 import com.gaebriu.cyclo.ui.effects.LocalBackdrop
 import com.gaebriu.cyclo.ui.effects.backdropSource
 import com.gaebriu.cyclo.ui.effects.rememberBackdropLayer
@@ -165,6 +166,7 @@ fun SavedRoutinesScreen(
     val menuBackdrop = LocalBackdrop.current + content
 
     Box(modifier = modifier.fillMaxSize().onGloballyPositioned { motion.overlay = it }) {
+        CardExitOverlay(motion.filtered, Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
