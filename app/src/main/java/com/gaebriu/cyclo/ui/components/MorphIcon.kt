@@ -1,0 +1,77 @@
+﻿package com.gaebriu.cyclo.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
+import com.gaebriu.cyclo.ui.theme.CycloColors
+
+/**
+ * Um ícone feito de três traços de pontas redondas (grelha de 24): é assim que uma seta passa a visto
+ * ou um X a seta, com os mesmos traços a mudar de sítio. [path] é o desenho exato do Figma, que se
+ * usa com o ícone parado.
+ *
+ * @param strokes x1, y1, x2, y2 de cada traço. O mesmo índice é o mesmo traço nos dois ícones, por
+ *        isso o X existe em duas ordens ([CloseToDown], [CloseToBack]), iguais à vista.
+ */
+class MorphGlyph(val path: String, val strokes: FloatArray)
+
+object MorphGlyphs {
+    /** arrow_upward: haste, ponta esquerda e ponta direita. */
+    val Up = MorphGlyph(CycloAppIconPaths.ArrowUpward, floatArrayOf(12f, 19.16f, 12f, 5.4f, 12f, 5.4f, 5.39f, 12.02f, 12f, 5.4f, 18.61f, 12.02f))
+    val Down = MorphGlyph(CycloAppIconPaths.ArrowDownward, floatArrayOf(12f, 4.84f, 12f, 18.6f, 12f, 18.6f, 5.39f, 11.98f, 12f, 18.6f, 18.61f, 11.98f))
+    val Back = MorphGlyph(CycloAppIconPaths.ArrowBack, floatArrayOf(19.16f, 12f, 5.4f, 12f, 5.4f, 12f, 12.02f, 5.39f, 5.4f, 12f, 12.02f, 18.61f))
+
+    /** check: a haste da seta deita-se no braço comprido e a ponta esquerda desce para o curto. */
+    val Check = MorphGlyph(CycloAppIconPaths.CheckLarge, floatArrayOf(9.55f, 16.58f, 18.71f, 7.39f, 9.55f, 16.58f, 5.27f, 12.28f, 18.71f, 7.39f, 18.71f, 7.39f))
+
+    /** close: um braço é a haste; o outro abre-se ao meio e dá as duas pontas da seta. */
+    val CloseToDown = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(6.4f, 6.4f, 17.6f, 17.6f, 12f, 12f, 6.4f, 17.6f, 12f, 12f, 17.6f, 6.4f))
+    val CloseToBack = MorphGlyph(CycloAppIconPaths.CloseLarge, floatArrayOf(17.6f, 17.6f, 6.4f, 6.4f, 12f, 12f, 17.6f, 6.4f, 12f, 12f, 6.4f, 17.6f))
+}
+
+/** A espessura dos traços na grelha de 24. */
+internal const val GlyphStroke = 2.65f
+
+/** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */
+internal fun DrawScope.drawGlyph(from: FloatArray, to: FloatArray, t: Float, color: Color, stroke: Float = GlyphStroke) {
+    for (i in 0 until 12 step 4) {
+        drawLine(
+            color = color,
+            start = Offset(lerp(from[i], to[i], t), lerp(from[i + 1], to[i + 1], t)),
+            end = Offset(lerp(from[i + 2], to[i + 2], t), lerp(from[i + 3], to[i + 3], t)),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Um ícone de 24 dp que se transforma noutro com [progress] (0 = [from], 1 = [to]), lido só ao
+ * desenhar: segue o dedo e a mola de quem o usa, sem recompor nada.
+ */
+@Composable
+fun MorphIcon(from: MorphGlyph, to: MorphGlyph, progress: () -> Float, modifier: Modifier = Modifier, tint: Color = CycloColors.TextPrimary) {
+    val start = remember(from) { PathParser().parsePathString(from.path).toPath() }
+    val end = remember(to) { PathParser().parsePathString(to.path).toPath() }
+    Canvas(modifier.size(24.dp)) {
+        val t = progress().coerceIn(0f, 1f)
+        scale(density, density, Offset.Zero) {
+            when (t) {
+                0f -> drawPath(start, tint)
+                1f -> drawPath(end, tint)
+                else -> drawGlyph(from.strokes, to.strokes, t, tint)
+            }
+        }
+    }
+}
