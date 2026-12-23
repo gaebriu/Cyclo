@@ -6,9 +6,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,9 +33,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import com.gaebriu.cyclo.ui.main.excludeFromPageSwipe
 import com.gaebriu.cyclo.ui.theme.CycloDimens
@@ -39,22 +40,20 @@ import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
 import com.gaebriu.cyclo.ui.theme.projectedEnd
 import com.gaebriu.cyclo.ui.theme.rubberBand
-import com.gaebriu.cyclo.ui.theme.FigmaBlur
-import com.gaebriu.cyclo.ui.theme.figmaBlurPx
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Menu que aparece ancorado a um campo: parte do canto de cima à esquerda do [anchor] com zoom
- * e fade (mola), e sai do mesmo modo. Tocar fora fecha-o ([onDismiss]). Se não couber por baixo,
- * sobe o suficiente para ficar [bottomMargin] acima do fundo do ecrã; ancorado a um botão ainda mais
- * abaixo (o "+" da barra), cresce a partir do canto de baixo.
+ * Menu que sai do botão ou campo que o abriu ([anchor]) e volta para ele ([MenuMorph]). Abre para cima
+ * ou para baixo, para o lado com mais espaço, a 15 dp do botão (a medida do Figma para o "+"), sem o
+ * tapar. Se não couber nesse espaço, as opções fazem scroll. Tocar fora fecha-o ([onDismiss]), também a
+ * meio de abrir: as molas continuam de onde estão.
  *
  * Tem de estar num sítio que ocupe o ecrã todo. As coordenadas do [anchor] são as da janela; o
  * menu desconta onde o próprio host está (ex.: por baixo de uma barra de estado mais alta).
  *
- * @param alignEnd o menu alinha pela direita do [anchor] (e cresce a partir do canto de cima à
- *                 direita), para os botões encostados à direita do ecrã.
+ * @param bottomMargin o que fica livre no fundo do ecrã (a barra); com o teclado aberto conta ele.
+ * @param alignEnd o menu alinha pela direita do [anchor], para os botões encostados à direita do ecrã.
  */
 @Composable
 fun AnchoredMenuHost(
@@ -67,23 +66,27 @@ fun AnchoredMenuHost(
     content: @Composable () -> Unit,
 ) {
     val effects = LocalVisualEffects.current
-    // Largura (e opacidade) e altura têm molas próprias: a abrir, o menu escorre do campo (a altura
-    // chega um pouco depois da largura e assenta com um ressalto pequeno, como um líquido); a
-    // fechar, recolhe primeiro na altura, depressa e sem ressalto.
+    // Os lados e a borda de longe têm molas próprias: a abrir, o menu escorre do botão (a borda de
+    // longe chega um pouco depois e assenta com um ressalto pequeno); a fechar, recolhe ela primeiro.
     val progress = remember { Animatable(0f) }
     val progressY = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         val target = if (visible) 1f else 0f
-        launch { progressY.animateTo(target, if (visible) CycloSprings.MenuPour.float else CycloSprings.MenuRetract.float) }
-        // A abrir, uma mola com um ressalto muito leve; a fechar, mais rápida e sem ressalto.
+        launch { progressY.animateTo(target, if (visible) CycloSprings.MenuPour.precise else CycloSprings.MenuRetract.precise) }
         progress.animateTo(target, if (visible) CycloMotion.MenuOpenSpring else CycloMotion.MenuCloseSpring)
     }
     // Onde o host está na janela, para passar o [anchor] para as coordenadas dele.
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
-    // De que altura do menu ele cresce: 0 = o topo, 1 = o fundo (a âncora fica por baixo dele).
-    val pivotY = remember { mutableFloatStateOf(0f) }
     // Já saiu por completo: não existe.
     if (!visible && progress.value <= 0f && progressY.value <= 0f) return
+
+    val morph = remember(effects.animationsEnabled) {
+        MenuMorph({ progress.value }, { progressY.value }, animated = effects.animationsEnabled)
+    }
+    // O lado escolhe-se ao abrir e não muda até o menu sair.
+    val side = remember { arrayOfNulls<Boolean>(1) }
+    val ime = WindowInsets.ime
+    val statusBars = WindowInsets.statusBars
 
     // Aberto, o ecrã todo é do menu: arrastar na horizontal não muda de página por baixo dele
     // (antes, um dedo a deslizar no menu do Feed levava a página para as rotinas guardadas).
@@ -101,38 +104,30 @@ fun AnchoredMenuHost(
         )
         Layout(
             modifier = Modifier.fillMaxSize(),
-            content = {
-                Box(
-                    modifier = Modifier.graphicsLayer {
-                        // A mola pode passar um pouco de 1: o zoom acompanha (ressalto subtil), o
-                        // fade e o desfoque não.
-                        val raw = progress.value
-                        val p = raw.coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, pivotY.floatValue)
-                        alpha = p
-                        if (effects.animationsEnabled) {
-                            scaleX = lerp(CycloMotion.MenuStartScale, 1f, raw.coerceAtLeast(0f))
-                            scaleY = lerp(MenuStartScaleY, 1f, progressY.value.coerceAtLeast(0f))
-                            // Ligeiro desfoque a abrir e a fechar (6 a 0), como os textos a aparecer.
-                            val sigma = figmaBlurPx(FigmaBlur.MenuReveal) * (1f - p)
-                            renderEffect = if (effects.blurEnabled && sigma > 0.5f) {
-                                BlurEffect(sigma, sigma, TileMode.Decal)
-                            } else {
-                                null
-                            }
-                        }
-                    },
-                ) { content() }
-            },
+            content = { CompositionLocalProvider(LocalMenuMorph provides morph, content = content) },
         ) { measurables, constraints ->
-            val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val gap = CycloDimens.Spacing.toPx()
+            val rect = anchor().translate(-hostOrigin)
+            val highest = (statusBars.getTop(this) - hostOrigin.y).coerceAtLeast(0f)
+            val lowest = constraints.maxHeight - maxOf(bottomMargin.toPx(), ime.getBottom(this) + gap)
+            val roomAbove = rect.top - gap - highest
+            val roomBelow = lowest - rect.bottom - gap
+            val above = side[0] ?: (roomAbove > roomBelow).also { side[0] = it }
+            val room = (if (above) roomAbove else roomBelow).toInt().coerceIn(0, constraints.maxHeight)
+            val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = room))
             layout(constraints.maxWidth, constraints.maxHeight) {
-                val rect = anchor().translate(-hostOrigin)
-                val lowest = constraints.maxHeight - bottomMargin.roundToPx() - placeable.height
-                val x = if (alignEnd) rect.right.roundToInt() - placeable.width else rect.left.roundToInt()
-                val y = rect.top.roundToInt().coerceAtMost(lowest).coerceAtLeast(0)
-                pivotY.floatValue = ((rect.top - y) / placeable.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                placeable.place(x = x.coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0)), y = y)
+                val wanted = if (alignEnd) rect.right - placeable.width else rect.left
+                val x = wanted.roundToInt().coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
+                val y = (if (above) minOf(rect.top - gap, lowest) - placeable.height else rect.bottom + gap)
+                    .roundToInt().coerceAtLeast(highest.toInt())
+                // De onde o menu sai: um botão, inteiro; um campo ou uma linha, só a ponta por onde alinha.
+                val width = if (rect.width < placeable.width / 2f) minOf(rect.width, rect.height) else minOf(rect.width, placeable.width.toFloat())
+                val left = if (alignEnd && rect.width >= placeable.width / 2f) rect.right - width else rect.left
+                morph.above = above
+                val origin = Rect(left, rect.top, left + width, rect.bottom)
+                morph.origin = origin.translate(-x.toFloat(), -y.toFloat())
+                morph.button = (if (rect.width < placeable.width / 2f) origin else rect).translate(-x.toFloat(), -y.toFloat())
+                placeable.place(x = x, y = y)
             }
         }
     }
@@ -255,9 +250,6 @@ fun BottomSheetHost(
         ) { content() }
     }
 }
-
-/** Altura de que os menus partem (a largura parte de [CycloMotion.MenuStartScale]): escorrem do campo. */
-private const val MenuStartScaleY = 0.8f
 
 /**
  * Quanto da resistência de uma folha puxada para cima (ou do ressalto ao abrir) é esticar em vez

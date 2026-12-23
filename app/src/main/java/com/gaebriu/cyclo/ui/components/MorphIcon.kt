@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.theme.CycloColors
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Um ícone feito de três traços de pontas redondas (grelha de 24): é assim que uma seta passa a visto
@@ -49,6 +52,34 @@ internal const val GlyphStroke = 2.65f
 /** Os traços a meio caminho ([t]) entre [from] e [to], em [out]. */
 internal fun lerpStrokes(from: FloatArray, to: FloatArray, t: Float, out: FloatArray) {
     for (i in out.indices) out[i] = lerp(from[i], to[i], t)
+}
+
+/** O "+" a rodar até ser o X ([t] = 1), em [out]: os braços crescem até ao tamanho dos do X do Figma. */
+internal fun plusToClose(t: Float, out: FloatArray) {
+    val angle = t * PI.toFloat() / 4f
+    val length = lerp(1f, CloseArm / PlusArm, t)
+    val c = cos(angle) * length
+    val s = sin(angle) * length
+    for (i in out.indices step 2) {
+        val x = MorphGlyphs.Plus.strokes[i] - 12f
+        val y = MorphGlyphs.Plus.strokes[i + 1] - 12f
+        out[i] = 12f + x * c - y * s
+        out[i + 1] = 12f + x * s + y * c
+    }
+}
+
+/** Do centro à ponta de cada braço do "+" e do X. */
+private const val PlusArm = 6.16f
+private const val CloseArm = 7.92f
+
+/** O ícone do "+" da barra: X enquanto o menu dele está aberto. */
+@Composable
+fun PlusToCloseIcon(progress: () -> Float) {
+    val strokes = remember { FloatArray(12) }
+    Canvas(Modifier.size(24.dp)) {
+        plusToClose(progress(), strokes)
+        scale(density, density, Offset.Zero) { drawGlyph(strokes, strokes, 0f, CycloColors.TextPrimary) }
+    }
 }
 
 /** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */

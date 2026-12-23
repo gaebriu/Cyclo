@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -41,6 +40,7 @@ import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.components.PressState
 import com.gaebriu.cyclo.ui.components.drawGlyph
 import com.gaebriu.cyclo.ui.components.lerpStrokes
+import com.gaebriu.cyclo.ui.components.plusToClose
 import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.screens.ButtonGap
@@ -56,6 +56,8 @@ class MainChromeState(
     val onSelect: (MainTab) -> Unit,
     val onSettings: () -> Unit,
     val onAdd: () -> Unit,
+    /** De 0 (o "+") a 1 (o X, com o menu dele aberto). */
+    val adding: () -> Float,
 )
 
 /**
@@ -246,15 +248,19 @@ private fun LeadingIcon(chrome: CoverChrome) {
 @Composable
 private fun TrailingIcon(chrome: CoverChrome) {
     val strokes = remember { FloatArray(12) }
+    val plus = remember { FloatArray(12) }
     Canvas(Modifier.size(24.dp)) {
         val c = chrome.cover().coerceIn(0f, 1f)
         val editor = chrome.top?.editor
+        // Aberta a partir do menu do "+", a passagem começa no X em que ele estava.
+        val adding = chrome.main?.adding?.invoke() ?: 0f
+        plusToClose(if (editor == null) maxOf(adding, c) else adding, plus)
         scale(density, density, Offset.Zero) {
             if (editor == null) {
-                rotate(45f * c, Offset(12f, 12f)) { drawGlyph(MorphGlyphs.Plus.strokes, MorphGlyphs.Plus.strokes, 0f, CycloColors.TextPrimary) }
+                drawGlyph(plus, plus, 0f, CycloColors.TextPrimary)
             } else {
                 lerpStrokes(MorphGlyphs.Up.strokes, MorphGlyphs.Check.strokes, editor.toDone(), strokes)
-                drawGlyph(MorphGlyphs.Plus.strokes, strokes, c, CycloColors.TextPrimary)
+                drawGlyph(plus, strokes, c, CycloColors.TextPrimary)
             }
         }
     }

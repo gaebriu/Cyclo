@@ -58,6 +58,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.Constraints
+import com.gaebriu.cyclo.ui.components.PlusToCloseIcon
 import com.gaebriu.cyclo.ui.components.rememberPressState
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import androidx.compose.ui.graphics.nativePaint
@@ -258,6 +259,7 @@ fun MainBottomBar(
     onSettings: () -> Unit,
     addLabel: String,
     onAdd: () -> Unit,
+    adding: () -> Float,
     modifier: Modifier = Modifier,
     addModifier: Modifier = Modifier,
     navigation: @Composable () -> Unit,
@@ -275,7 +277,9 @@ fun MainBottomBar(
             ) {
                 CycloRoundButton(iconPath = CycloAppIconPaths.SettingsLarge, contentDescription = settingsLabel, onClick = onSettings, press = chrome?.leading ?: rememberPressState())
                 navigation()
-                CycloRoundButton(iconPath = CycloAppIconPaths.AddLarge, contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = chrome?.trailing ?: rememberPressState())
+                CycloRoundButton(contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = chrome?.trailing ?: rememberPressState()) {
+                    PlusToCloseIcon(adding)
+                }
             }
         }
     }
