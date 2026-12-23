@@ -152,7 +152,7 @@ private const val LastPage = SavedPage
  *   da Beta 2.0: a pré-visualização mostra a página que vem mesmo); no Feed, sai da app.
  * - O brilho do topo segue a hora do aparelho ([skyColorsAt]) e, ao mudar de página, volta a
  *   crescer e a acender.
- * - A pesquisa (search-box, sempre à vista com duas rotinas ou mais) limpa-se ao mudar de página.
+ * - A pesquisa (search-box, com duas rotinas ou mais, a andar com a lista) limpa-se ao mudar de página.
  * - Sem animações no sistema, as páginas trocam com um fade (sem deslizar).
  * - Cyclo 3.1: o Feed e a Tracking são uma só experiência (Feed 2066:259): a barra de navegação
  *   tem só os dois botões (177 dp) e já não há opção para os separar.

@@ -23,15 +23,14 @@ import com.gaebriu.cyclo.ui.effects.ProvideVisualEffects
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
 import com.gaebriu.cyclo.ui.main.SavedRoutinesScreen
 import com.gaebriu.cyclo.ui.routine.RepeatOption
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Saved routines: a caixa de pesquisa fica presa ao topo enquanto a lista anda por baixo dela, e
- * escrever com a lista lá em baixo leva-a de volta ao topo (os resultados começam em cima).
+ * Saved routines: a caixa de pesquisa anda com a lista, como uma rotina, e escrever com a lista lá em
+ * baixo leva-a de volta ao topo (a caixa e os resultados ficam à vista).
  */
 @RunWith(AndroidJUnit4::class)
 class SavedSearchClimbTest {
@@ -39,7 +38,7 @@ class SavedSearchClimbTest {
     val rule = createComposeRule()
 
     @Test
-    fun theSearchBoxStaysAndTypingClimbsToTheTop() {
+    fun theSearchBoxScrollsAwayAndTypingClimbsToTheTop() {
         var query by mutableStateOf("")
         val routines = (1L..12L).map { Routine(it, "Routine $it", 7, 0, RepeatOption.Everyday, 0, true, 0L) }
         rule.setContent {
@@ -65,18 +64,18 @@ class SavedSearchClimbTest {
             }
         }
         val hint = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.saved_search_placeholder)
-        val fixed = rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top
+        val start = rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top
         // Até ao fundo.
         repeat(4) {
             rule.onNodeWithTag("root").performTouchInput { swipeUp(durationMillis = 300) }
             rule.waitForIdle()
         }
         assertTrue(rule.onNodeWithText("Routine 1").getUnclippedBoundsInRoot().top < 0.dp)
-        assertEquals("a caixa não anda com a lista", fixed, rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top)
+        assertTrue("a caixa anda com a lista", rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top < 0.dp)
         query = "Routine"
         rule.mainClock.advanceTimeBy(2_500)
         rule.waitForIdle()
         val first = rule.onNodeWithText("Routine 1").getUnclippedBoundsInRoot()
-        assertTrue("a primeira rotina logo por baixo da caixa: ${first.top}", first.top > fixed && first.top < fixed + 120.dp)
+        assertTrue("a primeira rotina logo por baixo da caixa: ${first.top}", first.top > start && first.top < start + 120.dp)
     }
 }
