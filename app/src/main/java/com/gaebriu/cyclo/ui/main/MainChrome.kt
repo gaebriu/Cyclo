@@ -335,7 +335,21 @@ fun MainNavigationBar(
                 // A meio caminho entre dois separadores, a pílula estica-se na largura e afina na
                 // altura (uma gota a passar de um lado para o outro); nos separadores tem a forma do
                 // Figma. Segue a mesma posição contínua (dedo, toque, voltar), separador a separador.
-                val drop = if (effects.animationsEnabled) stretch() else 0f
+                if (!effects.animationsEnabled) {
+                    // Sem deslizar: apaga-se num separador e acende-se no outro.
+                    MainTab.entries.indices.forEach { tab ->
+                        drawRoundRect(
+                            color = CycloColors.TextSecondary,
+                            alpha = 0.39f * 0.39f * iconAmount(tab),
+                            topLeft = Offset(IndicatorInset.toPx() + IndicatorPitch.toPx() * tab, IndicatorInset.toPx()),
+                            size = Size(IndicatorWidth.toPx(), IndicatorHeight.toPx()),
+                            cornerRadius = CornerRadius(NavigationBarRadius.toPx()),
+                            blendMode = blend,
+                        )
+                    }
+                    return@drawBehind
+                }
+                val drop = stretch()
                 val width = IndicatorWidth.toPx() * (1f + IndicatorStretchX * drop)
                 val height = IndicatorHeight.toPx() * (1f - IndicatorSquashY * drop)
                 val left = x + (IndicatorWidth.toPx() - width) / 2f

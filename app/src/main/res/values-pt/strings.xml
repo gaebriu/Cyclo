@@ -112,7 +112,10 @@
     <string name="language_portuguese">Português</string>
     <string name="settings_interface">Aparência</string>
     <string name="settings_advanced_textures">Texturas avançadas</string>
-    <string name="settings_advanced_textures_description">Dá mais detalhe aos visuais. Desliga para tudo correr mais fluido</string>
+    <string name="settings_advanced_textures_description">Dá mais detalhe aos visuais. Desliga se sentires o Cyclo lento</string>
+    <string name="settings_pause_battery_saver">Pausar na poupança de bateria</string>
+    <string name="settings_reduce_motion">Reduzir movimento</string>
+    <string name="settings_reduce_motion_description">Torna as animações mais simples</string>
     <string name="settings_data">Dados</string>
     <string name="settings_export_data">Exportar os meus dados</string>
     <string name="settings_restore_data">Restaurar os meus dados</string>
@@ -225,6 +228,9 @@
     <string name="prompt_backup_title">Mantém o teu progresso seguro</string>
     <string name="prompt_backup_text">Guardamos uma cópia dos teus dados para os restaurares quando quiseres</string>
     <string name="prompt_backup_turn_on">Ligar cópias automáticas</string>
+    <string name="prompt_slow_title">O Cyclo está lento?</string>
+    <string name="prompt_slow_text">Desliga as texturas avançadas para tudo correr mais fluido</string>
+    <string name="prompt_slow_turn_off">Desligar texturas avançadas</string>
     <string name="prompt_position">%1$d de %2$d</string>
     <!-- action-menu-log-sleep e o sleep-quality-meter -->
     <string name="sleep_sheet_title">Como dormiste?</string>
@@ -256,8 +262,8 @@
     <string name="prompt_dismissed_update">Só voltamos a mostrar isto na próxima atualização</string>
     <string name="settings_news">Novidades</string>
     <string name="news_title">Novidades do %1$s</string>
-    <string name="news_major_ui">Grandes melhorias na interface</string>
-    <string name="news_quality_of_life">Melhorias no uso diário</string>
+    <string name="news_battery_saver">As texturas avançadas agora ficam em pausa na poupança de bateria. Esta opção já vem ligada</string>
+    <string name="news_reduce_motion">Agora podes reduzir o movimento em Aparência</string>
     <string name="news_previously">Em versões anteriores:</string>
     <string name="news_alarms">Agora podes criar alarmes a partir das rotinas</string>
     <string name="news_archive">Agora podes arquivar rotinas</string>

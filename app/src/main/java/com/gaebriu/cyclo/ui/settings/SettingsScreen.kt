@@ -1,5 +1,7 @@
 ﻿package com.gaebriu.cyclo.ui.settings
 
+import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
+import androidx.compose.ui.draw.drawBehind
 import com.gaebriu.cyclo.ui.components.CycloRoundButton
 import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.components.MorphIcon
@@ -38,6 +40,7 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -148,7 +151,6 @@ import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloSprings
-import androidx.compose.animation.core.snap
 import com.gaebriu.cyclo.ui.theme.CycloType
 import com.gaebriu.cyclo.ui.time.LocalTimeFormat
 import kotlinx.coroutines.CancellationException
@@ -159,9 +161,6 @@ import kotlin.math.abs
 /** Do título ao texto por baixo dele (Sleep profile e About), e do cabeçalho ao conteúdo. */
 private val TitleToDescription = 15.dp
 private val HeaderToContent = 24.dp
-
-/** No News, do título às novidades (o título a 63 dp, a primeira a 120). */
-private val NewsHeaderToContent = 27.dp
 private val RowGap = 15.dp
 
 /** No Sleep profile, as linhas ficam a 14 dp umas das outras. */
@@ -278,13 +277,16 @@ fun SettingsScreen(
     onOpenGitHub: () -> Unit,
     onSetLanguage: (AppLanguage) -> Unit,
     onSetAdvancedTextures: (Boolean) -> Unit,
+    onSetPauseInBatterySaver: (Boolean) -> Unit,
+    onSetReduceMotion: (Boolean) -> Unit,
     onClose: () -> Unit,
     update: UpdateUi? = null,
     onUpdateOpen: () -> Unit = {},
     onUpdateDismiss: () -> Unit = {},
-    /** Os prompts do topo (Cyclo 3.2.3, [PromptRules.settings]): new-update-group e keep-your-progress-safe. */
+    /** Os prompts do topo (Cyclo 3.2.3, [PromptRules.settings]): new-update-group, keep-your-progress-safe e cyclo-running-slow. */
     prompts: List<CycloPrompt> = emptyList(),
     onBackupTurnOn: () -> Unit = {},
+    onTexturesTurnOff: () -> Unit = {},
     onPromptDismiss: (CycloPrompt) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -517,7 +519,7 @@ fun SettingsScreen(
                 scroll = mainScroll,
                 ownChrome = false,
             ) {
-                SettingsPrompts(prompts, update, onUpdateOpen, onUpdateDismiss, onBackupTurnOn, onPromptDismiss)
+                SettingsPrompts(prompts, update, onUpdateOpen, onUpdateDismiss, onBackupTurnOn, onTexturesTurnOff, onPromptDismiss)
                 SettingsPage.entries.forEachIndexed { index, entry ->
                     if (index > 0) Spacer(Modifier.height(RowGap))
                     SettingsNavRow(
@@ -623,14 +625,34 @@ fun SettingsScreen(
                             )
                         }
                         SettingsPage.Interface -> {
-                            SwitchRow(
-                                label = stringResource(R.string.settings_advanced_textures),
-                                on = data.advancedTextures,
-                                onToggle = { onSetAdvancedTextures(!data.advancedTextures) },
-                                // Durante a passagem do desenho, esta linha fica fora da fotografia (sem fantasma).
-                                modifier = Modifier.keepLiveDuringCrossfade(),
-                            )
+                            // Durante a passagem do desenho, as duas linhas ficam fora da fotografia (sem fantasma).
+                            Column(Modifier.keepLiveDuringCrossfade()) {
+                                SwitchRow(
+                                    label = stringResource(R.string.settings_advanced_textures),
+                                    on = data.advancedTextures,
+                                    onToggle = { onSetAdvancedTextures(!data.advancedTextures) },
+                                )
+                                // Line 2 (8146:66): 15 dp de pontas redondas a ligar as duas linhas, 27 dp entre elas.
+                                Box(
+                                    Modifier
+                                        .padding(start = 14.dp, top = 5.dp, bottom = 5.dp)
+                                        .size(width = 2.dp, height = 17.dp)
+                                        .background(CycloColors.TextSecondary.copy(alpha = 0.24f), CircleShape),
+                                )
+                                SwitchRow(
+                                    label = stringResource(R.string.settings_pause_battery_saver),
+                                    on = data.pauseInBatterySaver,
+                                    onToggle = { onSetPauseInBatterySaver(!data.pauseInBatterySaver) },
+                                )
+                            }
                             Description(stringResource(R.string.settings_advanced_textures_description), labelStyle)
+                            Spacer(Modifier.height(RowGap))
+                            SwitchRow(
+                                label = stringResource(R.string.settings_reduce_motion),
+                                on = data.reduceMotion,
+                                onToggle = { onSetReduceMotion(!data.reduceMotion) },
+                            )
+                            Description(stringResource(R.string.settings_reduce_motion_description), labelStyle)
                         }
                         SettingsPage.Data -> {
                             // automatic-backups (6031:72, Cyclo 3.1) e, 15 dp abaixo, exportar e repor.
@@ -659,7 +681,6 @@ fun SettingsScreen(
                 SettingsPageFrame(
                     // "What’s new in Cyclo 3.2.9": o mesmo rótulo da versão do About.
                     title = stringResource(R.string.news_title, stringResource(R.string.settings_version, rememberVersionLabel())),
-                    headerGap = NewsHeaderToContent,
                     buttonDescription = stringResource(R.string.back),
                     onButton = { showNews(false, 0f) },
                     chrome = chrome,
@@ -693,7 +714,7 @@ fun SettingsScreen(
                 MorphIcon(
                     from = MorphGlyphs.CloseToBack,
                     to = MorphGlyphs.Back,
-                    progress = { if (effects.animationsEnabled) slideNow() else if (page < 0) 0f else 1f },
+                    progress = slideNow,
                     press = it,
                 )
             }
@@ -798,7 +819,7 @@ fun SettingsScreen(
 /**
  * Uma página das definições (a principal e cada subpágina têm o mesmo esqueleto do Figma): fundo
  * #010101 opaco, o título a 63 dp (com [description] 15 dp por baixo), o conteúdo com scroll 24 dp
- * depois ([headerGap]), as faixas das bordas e, em baixo ao centro, o botão redondo de 72 dp
+ * depois ([HeaderToContent]), as faixas das bordas e, em baixo ao centro, o botão redondo de 72 dp
  * (close-b na principal, back-b nas subpáginas).
  */
 @Composable
@@ -811,7 +832,6 @@ internal fun SettingsPageFrame(
     textShadow: Shadow,
     modifier: Modifier = Modifier,
     description: String? = null,
-    headerGap: Dp = HeaderToContent,
     scroll: ScrollState = rememberScrollState(),
     // Cyclo 3.2.9: nas definições, as faixas e o botão ficam numa camada fixa por cima de todas as
     // páginas (SettingsScreen); só o Arquivo, sozinho, os desenha aqui.
@@ -850,7 +870,7 @@ internal fun SettingsPageFrame(
                 Spacer(Modifier.height(TitleToDescription))
                 BasicText(text = description, style = CycloType.SectionLabel.copy(shadow = textShadow))
             }
-            Spacer(Modifier.height(headerGap))
+            Spacer(Modifier.height(HeaderToContent))
             content()
         }
 
@@ -937,6 +957,7 @@ private fun SettingsPrompts(
     onUpdateOpen: () -> Unit,
     onUpdateDismiss: () -> Unit,
     onBackupTurnOn: () -> Unit,
+    onTexturesTurnOff: () -> Unit,
     onPromptDismiss: (CycloPrompt) -> Unit,
 ) {
     val animationsEnabled = LocalVisualEffects.current.animationsEnabled
@@ -977,6 +998,16 @@ private fun SettingsPrompts(
                 onButton = onBackupTurnOn,
                 closeDescription = stringResource(R.string.sleep_prompt_close),
                 onClose = { onPromptDismiss(CycloPrompt.KeepProgressSafe) },
+                chrome = promptChrome,
+            )
+            CycloPrompt.RunningSlow -> PromptCard(
+                icon = CycloAppIconPaths.Speed,
+                title = stringResource(R.string.prompt_slow_title),
+                text = stringResource(R.string.prompt_slow_text),
+                buttonText = stringResource(R.string.prompt_slow_turn_off),
+                onButton = onTexturesTurnOff,
+                closeDescription = stringResource(R.string.sleep_prompt_close),
+                onClose = { onPromptDismiss(CycloPrompt.RunningSlow) },
                 chrome = promptChrome,
             )
             else -> Unit
@@ -1119,11 +1150,10 @@ private fun AgeRow(
     onDone: (Int) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val effects = LocalVisualEffects.current
     Crossfade(
         targetState = editing,
         // Cyclo 3.2.3: a mola dos fades (antes uma curva fixa de 220 ms), como o resto da app.
-        animationSpec = if (effects.animationsEnabled) CycloSprings.Gentle.float else snap(),
+        animationSpec = CycloSprings.Gentle.float,
         label = "age",
     ) { isEditing ->
         if (isEditing) {
@@ -1141,7 +1171,8 @@ private fun AgeRow(
 /**
  * tap-to-write-box-age: 345 x 48, raio 15, #101011 com desfoque de fundo; o texto a 15 dp da
  * esquerda e o visto (24 dp, #A3A2A7) a 15 dp da direita, com zona de toque de 48 dp.
- * Um valor fora de 5–100 faz a caixa abanar com o háptico de erro, e fica por guardar.
+ * Um valor fora de 5–100 faz a caixa abanar com o háptico de erro, e fica por guardar. Sem animações
+ * completas, em vez de abanar, clareia por um instante.
  */
 @Composable
 private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Unit) {
@@ -1153,6 +1184,7 @@ private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Un
     var text by remember { mutableStateOf(initial?.toString().orEmpty()) }
     var hadFocus by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
+    val flash = remember { Animatable(0f) }
     val ageLabel = stringResource(R.string.settings_age)
     val saveLabel = stringResource(R.string.settings_age_done)
     val invalidText = stringResource(R.string.settings_age_invalid)
@@ -1167,7 +1199,14 @@ private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Un
             CycloHaptics.reject(view)
             // Para o TalkBack, o porquê (a caixa só abana).
             view.announceForAccessibility(invalidText)
-            if (effects.animationsEnabled) scope.launch { shake.playRejectShake() }
+            scope.launch {
+                if (effects.animationsEnabled) {
+                    shake.playRejectShake()
+                } else {
+                    flash.animateTo(1f, CycloSprings.LightIn.float)
+                    flash.animateTo(0f, CycloSprings.LightOut.float)
+                }
+            }
         }
     }
 
@@ -1181,7 +1220,11 @@ private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Un
             .fillMaxWidth()
             .heightIn(min = CycloDimens.RowHeight)
             .graphicsLayer { translationX = shake.value.dp.toPx() }
-            .cycloCard(shadowColor = null),
+            .cycloCard(shadowColor = null)
+            .drawBehind {
+                val shape = smoothRoundRectPath(size.width, size.height, CycloDimens.InputRadius.toPx())
+                if (flash.value > 0f) drawPath(shape, CycloColors.TextPrimary, alpha = 0.15f * flash.value.coerceAtMost(1f))
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicTextField(
@@ -1243,29 +1286,29 @@ private const val AgeCheckPath =
     "M9.55 14.6695L17.7708 6.449C18.0366 6.183 18.3499 6.05 18.7108 6.05C19.0718 6.05 19.3852 6.183 19.651 6.449C19.917 6.71483 20.05 7.03 20.05 7.3945C20.05 7.759 19.917 8.07425 19.651 8.34025L10.4902 17.512C10.2242 17.778 9.91083 17.911 9.55 17.911C9.18917 17.911 8.87575 17.778 8.60975 17.512L4.338 13.2402C4.072 12.9742 3.94083 12.659 3.9445 12.2945C3.94817 11.93 4.083 11.6148 4.349 11.349C4.61483 11.083 4.93 10.95 5.2945 10.95C5.659 10.95 5.97425 11.083 6.24025 11.349L9.55 14.6695Z"
 
 /**
- * As novidades (Settings - News, 8140:26): as desta versão com o "mood", uma linha (345 x 2 dp, #A3A2A7
- * a 24 %), "Previously added:" e as anteriores com o "add".
+ * As novidades (Settings - News, 8003:114): as desta versão, uma linha (345 x 2 dp, #A3A2A7 a 24 %),
+ * "Previously added:" e as anteriores.
  */
 @Composable
 private fun NewsList() {
-    NewsItem(CycloAppIconPaths.Mood, R.string.news_major_ui)
+    NewsItem(R.string.news_battery_saver)
     Spacer(Modifier.height(15.dp))
-    NewsItem(CycloAppIconPaths.Mood, R.string.news_quality_of_life)
+    NewsItem(R.string.news_reduce_motion)
     Spacer(Modifier.height(14.dp))
     Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
     Spacer(Modifier.height(14.dp))
     BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
     Spacer(Modifier.height(15.dp))
-    NewsItem(CycloAppIconPaths.AddSmall, R.string.news_alarms)
+    NewsItem(R.string.news_alarms)
     Spacer(Modifier.height(15.dp))
-    NewsItem(CycloAppIconPaths.AddSmall, R.string.news_archive)
+    NewsItem(R.string.news_archive)
 }
 
-/** Uma novidade: o ícone de 15 dp #A3A2A7 e, 6 dp depois, o texto. */
+/** Uma novidade: o "add" de 15 dp #A3A2A7, ao centro da altura do texto, e 6 dp depois o texto. */
 @Composable
-private fun NewsItem(icon: String, @StringRes text: Int) {
-    Row(verticalAlignment = Alignment.Top) {
-        CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+private fun NewsItem(@StringRes text: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CycloIcon(path = CycloAppIconPaths.AddSmall, size = 15.dp, tint = CycloColors.TextSecondary)
         Spacer(Modifier.width(6.dp))
         BasicText(text = stringResource(text), style = CycloType.CardValue)
     }

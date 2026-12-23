@@ -85,6 +85,7 @@ private fun Offset.rotateAround(pivot: Offset, degrees: Float): Offset {
  *        [rotation] e [scale]. O holofote abre de 90 % à volta do círculo e acende com a luz.
  *        Beta-3.2: com a página à vista ([IconMotion.breathing]), o holofote respira muito devagar
  *        (luz 92–100 %, ±1,5 % de tamanho, 6,5 s): só propriedades da camada, nada se redesenha.
+ *        Sem animações completas só a luz varia, no mesmo tamanho.
  *        O Figma tirou o grão (Noise) dos holofotes no Cyclo 3.
  */
 @Composable
@@ -100,7 +101,7 @@ fun IntroIconHeader(
     val spotlight: ImageBitmap = ImageBitmap.imageResource(R.drawable.fx_spotlight)
     // O relógio da respiração (s), só enquanto a página está à vista e a app à frente.
     val breath = remember { mutableFloatStateOf(0f) }
-    val breathing = motion?.breathing?.value == true && effects.animationsEnabled
+    val breathing = motion?.breathing?.value == true
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(breathing, lifecycle) {
         if (!breathing) {
@@ -133,7 +134,7 @@ fun IntroIconHeader(
                             // Entra devagar (1,5 s) para não saltar quando a página assenta.
                             val b = smoothStep(t, 0f, 1.5f) * sin(2f * PI.toFloat() * t / BreathPeriodS)
                             alpha = l * (0.96f + 0.04f * b)
-                            val s = lerp(SpotlightFromScale, 1f, l) * (1f + 0.015f * b)
+                            val s = if (effects.animationsEnabled) lerp(SpotlightFromScale, 1f, l) * (1f + 0.015f * b) else 1f
                             scaleX = s
                             scaleY = s
                             compositingStrategy = CompositingStrategy.ModulateAlpha

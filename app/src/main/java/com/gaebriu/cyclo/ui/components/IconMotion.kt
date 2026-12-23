@@ -79,13 +79,15 @@ class IconMotion(val style: IconMotionStyle, private val scope: CoroutineScope, 
 
     private fun channels() = listOf(rotation, scaleX, scaleY, lift)
 
-    fun enter() {
+    /** @param full falso: só a luz do holofote acende; o ícone fica no lugar. */
+    fun enter(full: Boolean = true) {
         settling = false
         val run = ++generation
         scope.launch {
             light.snapTo(0f)
             light.animateTo(1f, CycloSprings.IconLight.float)
         }
+        if (!full) return
         // O ícone chega um pouco depois da luz: é ela que o revela.
         fun later(ms: Long, block: suspend () -> Unit) = scope.launch {
             delay(ms)

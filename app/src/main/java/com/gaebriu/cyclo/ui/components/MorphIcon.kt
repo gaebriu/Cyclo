@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -97,6 +98,10 @@ private const val CloseArm = 7.92f
 /** O ícone do "+" da barra: X enquanto o menu dele está aberto. */
 @Composable
 fun PlusToCloseIcon(progress: () -> Float, press: PressState) {
+    if (!LocalVisualEffects.current.animationsEnabled) {
+        MorphIcon(MorphGlyphs.Plus, MorphGlyphs.CloseToDown, progress, press)
+        return
+    }
     val strokes = remember { FloatArray(12) }
     Canvas(Modifier.size(24.dp)) {
         plusToClose(progress(), strokes)
@@ -148,12 +153,14 @@ fun PlayPauseIcon(progress: () -> Float, tint: Color = CycloColors.TextPrimary) 
     val play = remember { PathParser().parsePathString(CycloAppIconPaths.Play).toPath() }
     val pause = remember { PathParser().parsePathString(CycloAppIconPaths.Pause).toPath() }
     val between = remember { Path() }
+    val morphs = LocalVisualEffects.current.animationsEnabled
     Canvas(Modifier.size(15.dp)) {
         val t = progress().coerceIn(0f, 1f)
         scale(density, density, Offset.Zero) {
-            when (t) {
-                0f -> drawPath(play, tint)
-                1f -> drawPath(pause, tint)
+            when {
+                t == 0f -> drawPath(play, tint)
+                t == 1f -> drawPath(pause, tint)
+                !morphs -> crossfadePaths(play, pause, t, tint)
                 else -> {
                     between.rewind()
                     for (i in PlayHalves.indices step 2) {
@@ -168,6 +175,12 @@ fun PlayPauseIcon(progress: () -> Float, tint: Color = CycloColors.TextPrimary) 
             }
         }
     }
+}
+
+/** Sem animações completas, um desenho dá lugar ao outro no mesmo sítio, sem os traços se mexerem. */
+internal fun DrawScope.crossfadePaths(from: Path, to: Path, t: Float, tint: Color) {
+    drawPath(from, tint, alpha = 1f - t)
+    drawPath(to, tint, alpha = t)
 }
 
 /** Os traços a meio caminho ([t]) entre dois ícones; as unidades são as da grelha (escalar por fora). */
@@ -191,13 +204,15 @@ internal fun DrawScope.drawGlyph(from: FloatArray, to: FloatArray, t: Float, col
 fun MorphIcon(from: MorphGlyph, to: MorphGlyph, progress: () -> Float, press: PressState, modifier: Modifier = Modifier, tint: Color = CycloColors.TextPrimary) {
     val start = remember(from) { PathParser().parsePathString(from.path).toPath() }
     val end = remember(to) { PathParser().parsePathString(to.path).toPath() }
+    val morphs = LocalVisualEffects.current.animationsEnabled
     Canvas(modifier.size(24.dp)) {
         val t = progress().coerceIn(0f, 1f)
         withPressGesture(press.amount, lerp(from.points, to.points, t)) {
             scale(density, density, Offset.Zero) {
-                when (t) {
-                    0f -> drawPath(start, tint)
-                    1f -> drawPath(end, tint)
+                when {
+                    t == 0f -> drawPath(start, tint)
+                    t == 1f -> drawPath(end, tint)
+                    !morphs -> crossfadePaths(start, end, t, tint)
                     else -> drawGlyph(from.strokes, to.strokes, t, tint)
                 }
             }

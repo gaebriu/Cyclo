@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import com.gaebriu.cyclo.ui.theme.smoothStep
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -138,8 +139,9 @@ fun CycloNameField(
     )
     val shimmer = rememberListeningShimmer(listening)
     val zoom = rememberCompletionZoom(isListening, completionKey)
-    val voice = rememberVoiceLevel(active = isListening && LocalVisualEffects.current.animationsEnabled, target = volume)
+    val voice = rememberVoiceLevel(active = isListening, target = volume)
     val sweep = remember { TextSweep() }
+    sweep.fades = !LocalVisualEffects.current.animationsEnabled
     // Ao ganhar o foco, a caixa dá um passo em frente e assenta; ao perdê-lo, recua um nadinha.
     var focused by remember { mutableStateOf(false) }
     val step = remember { Animatable(1f) }
@@ -179,6 +181,7 @@ fun CycloNameField(
             micVisible = micVisible,
             listening = listening,
             zoom = zoom,
+            morphs = !sweep.fades,
             onMicClick = onMicClick,
             onSwitchToKeyboard = onSwitchToKeyboard,
         )
@@ -227,7 +230,7 @@ private fun rememberCompletionZoom(isListening: Boolean, completionKey: Int): Co
 
 /**
  * Fase (0 a 1) dos gradientes animados. Só corre, e só gasta, enquanto a caixa está a ouvir;
- * sem animações no sistema fica parada.
+ * sem animações completas fica parada (só a luz da borda segue a voz).
  */
 @Composable
 private fun rememberListeningShimmer(listening: State<Float>): State<Float> {
@@ -309,7 +312,10 @@ private fun BoxScope.ListeningLayer(
             modifier = Modifier
                 .matchParentSize()
                 // Numa camada só dele: o brilho a correr não redesenha os fios de luz.
-                .graphicsLayer { compositingStrategy = sweep.strategy(listening.value) }
+                .graphicsLayer {
+                    compositingStrategy = sweep.strategy(listening.value)
+                    if (sweep.fades) alpha = smoothStep(listening.value, 0.4f, 1f)
+                }
                 .drawBehind {
                     val amount = listening.value.coerceIn(0f, 1f)
                     if (amount > 0f) {
@@ -356,12 +362,15 @@ private class TextSweep {
     var label = 0f
     var typed = 0f
 
+    /** Sem animações completas não há linha: um texto apaga-se e o outro acende-se. */
+    var fades by mutableStateOf(false)
+
     /** Só é preciso uma camada à parte enquanto a linha passa. */
-    fun strategy(amount: Float) = if (amount > 0f && amount < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    fun strategy(amount: Float) = if (!fades && amount > 0f && amount < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
 
     /** Apaga do que já está desenhado o lado da linha que é do outro texto. [start]: onde o texto começa. */
     fun cut(scope: DrawScope, amount: Float, start: Float, entering: Boolean) = with(scope) {
-        if (amount <= 0f || amount >= 1f) return
+        if (fades || amount <= 0f || amount >= 1f) return
         val soft = SweepSoftness.toPx()
         val edge = start + lerp(maxOf(label, typed) + soft, 0f, amount)
         val colors = if (entering) arrayOf(0f to Color.Transparent, 1f to Color.Black) else arrayOf(0f to Color.Black, 1f to Color.Transparent)
@@ -412,6 +421,7 @@ private fun BoxScope.NameFieldInput(
                 .focusRequester(focusRequester)
                 .graphicsLayer {
                     compositingStrategy = sweep.strategy(listening.value)
+                    if (sweep.fades) alpha = 1f - smoothStep(listening.value, 0f, 0.6f)
                     scaleX = zoom.typing.value
                     scaleY = zoom.typing.value
                 }
@@ -435,7 +445,7 @@ private fun BoxScope.NameFieldInput(
                                 .then(if (value.isEmpty()) Modifier else Modifier.clearAndSetSemantics { })
                                 .graphicsLayer {
                                     alpha = 1f - filled.value.coerceIn(0f, 1f)
-                                    translationX = 12.dp.toPx() * filled.value
+                                    if (!sweep.fades) translationX = 12.dp.toPx() * filled.value
                                 },
                         )
                     }
@@ -459,6 +469,7 @@ private fun BoxScope.NameFieldAction(
     micVisible: Boolean,
     listening: State<Float>,
     zoom: CompletionZoom,
+    morphs: Boolean,
     onMicClick: () -> Unit,
     onSwitchToKeyboard: () -> Unit,
 ) {
@@ -495,9 +506,10 @@ private fun BoxScope.NameFieldAction(
         ) {
             val amount = listening.value.coerceIn(0f, 1f)
             scale(density, density, Offset.Zero) {
-                when (amount) {
-                    0f -> drawPath(mic, CycloColors.TextSecondary)
-                    1f -> drawPath(close, CycloColors.TextSecondary)
+                when {
+                    amount == 0f -> drawPath(mic, CycloColors.TextSecondary)
+                    amount == 1f -> drawPath(close, CycloColors.TextSecondary)
+                    !morphs -> crossfadePaths(mic, close, amount, CycloColors.TextSecondary)
                     else -> drawMicToClose(amount, CycloColors.TextSecondary, cradle)
                 }
             }

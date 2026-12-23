@@ -97,7 +97,9 @@ import com.gaebriu.cyclo.update.CycloUpdates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.gaebriu.cyclo.ui.time.ProvideTimeFormat
+import com.gaebriu.cyclo.ui.effects.MeasureRendering
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
+import com.gaebriu.cyclo.ui.effects.rememberPowerSaveMode
 import com.gaebriu.cyclo.ui.main.FeedRevealItems
 import com.gaebriu.cyclo.ui.main.MainActions
 import com.gaebriu.cyclo.ui.main.MainScreen
@@ -160,7 +162,8 @@ fun CycloApp(viewModel: CycloViewModel) {
     /** Os dados completos (com o registo e o histórico), lidos sem os seguir: callbacks e efeitos. */
     fun latestData() = viewModel.data.value ?: data
     val message by viewModel.message.collectAsState()
-    val effects = LocalVisualEffects.current
+    // "Reduce motion": o mesmo que as animações do sistema desligadas (basta uma das duas).
+    val effects = LocalVisualEffects.current.let { if (data.reduceMotion) it.copy(animationsEnabled = false) else it }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
 
@@ -303,9 +306,11 @@ fun CycloApp(viewModel: CycloViewModel) {
             // nasce numa mola e os blocos só começam quando ele já vai a [FeedRevealGlowStart],
             // entrando sobre a luz a crescer. Antes eram dois relógios lançados juntos.
             // Um toque nos dois primeiros fotogramas já mandou o brilho ao fim (ver hurryReveal).
-            if (!revealHurried) launch { glow.animateTo(1f, CycloSprings.FeedGlow.float) }
-            snapshotFlow { glow.value }.first { it >= CycloMotion.FeedRevealGlowStart }
-            reveal.play()
+            val full = effects.animationsEnabled
+            if (!revealHurried) launch { glow.animateTo(1f, (if (full) CycloSprings.FeedGlow else CycloSprings.Reveal).float) }
+            // Sem as animações completas, a luz e os blocos aparecem num só fade.
+            if (full) snapshotFlow { glow.value }.first { it >= CycloMotion.FeedRevealGlowStart }
+            reveal.play(stagger = full)
         }
     }
     // Cyclo 3.2.6: um toque a meio da entrada (scroll, menu, mini-menu) acaba-a depressa. Enquanto
@@ -507,14 +512,19 @@ fun CycloApp(viewModel: CycloViewModel) {
     val updateUi = availableUpdate
         ?.takeIf { it.tag != updateDismissedTag }
         ?.let { UpdateUi(it.tag, hasApk = it.apkUrl != null) }
-    // Os prompts do topo das definições (o new-update-group e o keep-your-progress-safe).
+    // As texturas que se devem desenhar agora: a escolha do utilizador, menos a pausa da poupança de bateria.
+    val powerSave by rememberPowerSaveMode()
+    val texturesActive = data.advancedTextures && !(data.pauseInBatterySaver && powerSave)
+    val slowVerdict by viewModel.slowRendering.verdict.collectAsState()
+    val runningSlow by rememberUpdatedState(slowVerdict == true && texturesActive)
+    // Os prompts do topo das definições (o new-update-group, o keep-your-progress-safe e o cyclo-running-slow).
     // O keep-your-progress-safe conta os dias com registos: lê os dados completos num estado derivado,
     // que só muda o ecrã quando a lista de prompts muda (e só é lido com as definições abertas).
     val updateShown by rememberUpdatedState(updateUi != null)
     val latestPromptMemory by rememberUpdatedState(promptMemory)
     val settingsPrompts by remember {
         derivedStateOf(structuralEqualityPolicy()) {
-            allData.value?.let { PromptRules.settings(updateShown, it, latestPromptMemory, com.gaebriu.cyclo.BuildConfig.VERSION_CODE) }.orEmpty()
+            allData.value?.let { PromptRules.settings(updateShown, it, latestPromptMemory, com.gaebriu.cyclo.BuildConfig.VERSION_CODE, runningSlow) }.orEmpty()
         }
     }
 
@@ -531,12 +541,27 @@ fun CycloApp(viewModel: CycloViewModel) {
     val crossfade = remember { ScreenCrossfade() }
     // O desenho que está a valer. O interruptor segue a preferência guardada; o desenho muda por
     // baixo da fotografia do ecrã, e o interruptor fica fora dela (keepLive): continua a deslizar, vivo.
-    var appliedTextures by remember { mutableStateOf(data.advancedTextures) }
-    LaunchedEffect(data.advancedTextures) {
-        val target = data.advancedTextures
+    var appliedTextures by remember { mutableStateOf(texturesActive) }
+    // O botão do cyclo-running-slow: o cartão acaba de sair antes da fotografia (senão ficava lá um fantasma).
+    var slowPromptLeaving by remember { mutableStateOf(false) }
+    LaunchedEffect(texturesActive) {
+        val target = texturesActive
+        // A poupança de bateria também tira o cartão, se ele estiver à vista.
+        val pausedUnderPrompt = powerSave && slowVerdict == true && overlay == OverlaySettings
+        // O que se mediu era com as texturas: sem elas (ou em pausa), recomeça do zero.
+        if (!target) viewModel.slowRendering.reset()
         if (target == appliedTextures) return@LaunchedEffect
+        if (slowPromptLeaving || pausedUnderPrompt) {
+            slowPromptLeaving = false
+            delay((PromptLeaveMs * motionScale(context)).toLong())
+        }
         crossfade.run(screens, keepLive = true) { appliedTextures = target }
     }
+    MeasureRendering(
+        viewModel.slowRendering,
+        enabled = texturesActive && appliedTextures && !crossfade.running &&
+            promptMemory.slowDismissedVersion < com.gaebriu.cyclo.BuildConfig.VERSION_CODE,
+    )
     val appEffects = remember(effects, appliedTextures) { effects.copy(advancedTextures = appliedTextures) }
 
     // A língua dos textos que se veem: a mudança de língua espera por ela antes de desvanecer.
@@ -544,7 +569,7 @@ fun CycloApp(viewModel: CycloViewModel) {
     fun changeLanguage(language: com.gaebriu.cyclo.ui.i18n.AppLanguage) {
         scope.launch {
             // Primeiro o menu acaba de fechar; a fotografia é do ecrã das definições parado.
-            if (effects.animationsEnabled) delay((MenuCloseSettleMs * animatorScale(context)).toLong())
+            delay((MenuCloseSettleMs * motionScale(context)).toLong())
             val before = localeTag
             crossfade.run(
                 screens,
@@ -699,6 +724,8 @@ fun CycloApp(viewModel: CycloViewModel) {
                         },
                         onSetLanguage = ::changeLanguage,
                         onSetAdvancedTextures = viewModel::setAdvancedTextures,
+                        onSetPauseInBatterySaver = viewModel::setPauseInBatterySaver,
+                        onSetReduceMotion = viewModel::setReduceMotion,
                         onClose = { closeOverlay() },
                         update = updateUi,
                         onUpdateOpen = {
@@ -710,6 +737,11 @@ fun CycloApp(viewModel: CycloViewModel) {
                         prompts = settingsPrompts,
                         // "Turn on automatic backups": o mesmo do interruptor (Settings → Data).
                         onBackupTurnOn = { viewModel.setAutoBackup(true) },
+                        // "Turn off advanced textures": o mesmo do interruptor (Settings → Appearance).
+                        onTexturesTurnOff = {
+                            slowPromptLeaving = true
+                            viewModel.setAdvancedTextures(false)
+                        },
                         onPromptDismiss = viewModel::dismissPrompt,
                     )
                 } else {
@@ -834,9 +866,12 @@ private const val OpenedCheckMs = 60_000L
 /** Quanto um menu das definições leva a fechar antes da fotografia da mudança de língua. */
 private const val MenuCloseSettleMs = 320L
 
-/** A escala de animações do sistema: as esperas acompanham as molas, que também escalam. */
-private fun animatorScale(context: android.content.Context): Float =
-    android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+/** A escala das animações da app (ver MotionScale): as esperas acompanham as molas, que também escalam. */
+private fun motionScale(context: android.content.Context): Float =
+    com.gaebriu.cyclo.ui.effects.animatorScale(context.contentResolver).let { if (it > 0f) it else 1f }
+
+/** O tempo de um prompt sair do lugar ([CycloSprings.CardCollapse]). */
+private const val PromptLeaveMs = 450L
 
 /** Se a língua nova não chegar a tempo (não devia), a fotografia desvanece na mesma. */
 private const val LanguageChangeTimeoutMs = 1_500L

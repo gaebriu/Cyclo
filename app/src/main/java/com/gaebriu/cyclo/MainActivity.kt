@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import com.gaebriu.cyclo.widget.BedtimeWidgets
+import android.view.animation.AlphaAnimation
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -13,6 +14,8 @@ import androidx.activity.viewModels
 import com.gaebriu.cyclo.data.CycloViewModel
 import com.gaebriu.cyclo.reminder.LogSleepReminder
 import com.gaebriu.cyclo.ui.CycloApp
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import com.gaebriu.cyclo.ui.effects.MotionScale
 import com.gaebriu.cyclo.ui.effects.ProvideVisualEffects
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 
@@ -26,6 +29,7 @@ import com.gaebriu.cyclo.ui.theme.CycloMotion
  */
 class MainActivity : ComponentActivity() {
     private val viewModel: CycloViewModel by viewModels()
+    private val motion by lazy { MotionScale(contentResolver) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,8 +40,20 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
 
         // Ecrã de abertura (#010101, ver Theme.Cyclo): sai com um fade subtil para o primeiro ecrã.
-        // O ViewPropertyAnimator respeita a escala de animações do sistema (desligadas = sai logo).
+        // O ViewPropertyAnimator respeita a escala de animações do sistema (desligadas = sai logo);
+        // com ela a 0, o mesmo fade é uma Animation de vista, que não depende dela.
         splashScreen.setOnExitAnimationListener { splash ->
+            if (!motion.systemEnabled) {
+                splash.startAnimation(
+                    AlphaAnimation(1f, 0f).apply {
+                        duration = CycloMotion.SplashFadeDurationMs
+                        interpolator = DecelerateInterpolator()
+                        fillAfter = true
+                    },
+                )
+                splash.postDelayed(splash::remove, CycloMotion.SplashFadeDurationMs)
+                return@setOnExitAnimationListener
+            }
             splash.animate()
                 .alpha(0f)
                 .setDuration(CycloMotion.SplashFadeDurationMs)
@@ -52,11 +68,18 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         lastLocales = resources.configuration.locales
 
-        setContent {
-            ProvideVisualEffects {
+        // O Compose com o relógio da app ([MotionScale]) em vez do da janela, que pára com a escala a 0.
+        motion.start()
+        setContent(parent = window.decorView.createLifecycleAwareWindowRecomposer(motion, lifecycle)) {
+            ProvideVisualEffects(motion) {
                 CycloApp(viewModel)
             }
         }
+    }
+
+    override fun onDestroy() {
+        motion.stop()
+        super.onDestroy()
     }
 
     /**

@@ -256,6 +256,16 @@ data class CycloData(
      * omissão. Preferência do aparelho: não vai nas cópias.
      */
     val advancedTextures: Boolean = true,
+    /**
+     * "Pause in battery saver" (Cyclo 3.4.1): com a poupança de bateria do telemóvel, as texturas
+     * avançadas ficam em pausa, sem mudar [advancedTextures]. Preferência do aparelho: não vai nas cópias.
+     */
+    val pauseInBatterySaver: Boolean = true,
+    /**
+     * "Reduce motion" (Cyclo 3.4.1): troca as animações pelas versões reduzidas. Desligado de omissão.
+     * Preferência do aparelho: não vai nas cópias.
+     */
+    val reduceMotion: Boolean = false,
     /** Idade (5 a 100); null = ainda por escrever ("Tap to write"). */
     val age: Int? = null,
     val chronotype: Chronotype = Chronotype.Hummingbird,

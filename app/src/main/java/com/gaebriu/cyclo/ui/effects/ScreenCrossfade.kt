@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,9 @@ import androidx.compose.runtime.withFrameNanos
 class ScreenCrossfade {
     internal var image by mutableStateOf<ImageBitmap?>(null)
     internal val alpha = Animatable(0f)
+
+    /** A fotografia está por cima do ecrã. */
+    val running: Boolean get() = image != null
 
     /** Onde está o controlo que fica fora da fotografia (ver [keepLiveDuringCrossfade]). */
     internal var liveArea: Rect? = null
@@ -110,6 +114,8 @@ val LocalScreenCrossfade = staticCompositionLocalOf<ScreenCrossfade?> { null }
 fun Modifier.keepLiveDuringCrossfade(): Modifier = composed {
     val state = LocalScreenCrossfade.current
     val margin = with(LocalDensity.current) { LiveAreaMargin.toPx() }
+    // Fora do ecrã deixa de haver zona viva: a passagem também começa noutros ecrãs (poupança de bateria).
+    DisposableEffect(state) { onDispose { state?.liveArea = null } }
     if (state == null) this else onGloballyPositioned { state.liveArea = it.boundsInRoot().inflate(margin) }
 }
 

@@ -98,16 +98,12 @@ fun Modifier.cycloVerticalScroll(state: ScrollState, alwaysBounce: Boolean = fal
 /**
  * Sobe a página até ao topo com a mola das páginas ([CycloSprings.Page]) e volta quando ela já está
  * a chegar (a [near] px do topo: a cauda da mola, os últimos píxeis, não atrasa quem espera), ou
- * quando o dedo a interrompe. Sem animações, salta. É o movimento da release-1.1 (o aviso de
+ * quando o dedo a interrompe. É o movimento da release-1.1 (o aviso de
  * atualização a aparecer depois de ligar as betas), partilhado: a pesquisa das rotinas guardadas
  * usa-o para trazer a caixa à vista antes de ela abrir.
  */
-suspend fun ScrollState.climbToTop(scope: CoroutineScope, animationsEnabled: Boolean, near: Int) {
+suspend fun ScrollState.climbToTop(scope: CoroutineScope, near: Int) {
     if (value <= 0) return
-    if (!animationsEnabled) {
-        scrollTo(0)
-        return
-    }
     // A subida corre em [scope] (continua depois de quem espera seguir em frente).
     val arrived = CompletableDeferred<Unit>()
     scope.launch {

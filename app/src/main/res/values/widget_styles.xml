@@ -10,6 +10,12 @@
         <item name="android:importantForAccessibility">no</item>
     </style>
 
+    <!-- Com "Reduce motion": a mesma hora, só com um fade. -->
+    <style name="CycloWidgetSlotCalm" parent="CycloWidgetSlot">
+        <item name="android:inAnimation">@android:anim/fade_in</item>
+        <item name="android:outAnimation">@android:anim/fade_out</item>
+    </style>
+
     <style name="CycloWidgetSlotText">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>

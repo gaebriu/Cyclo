@@ -129,7 +129,7 @@ fun SavedRoutinesScreen(
     val filtering = hasSearch && query.isNotBlank()
     val climbNear = with(density) { ClimbNearTop.roundToPx() }
     LaunchedEffect(filtering) {
-        if (filtering) scroll.climbToTop(scope, effects.animationsEnabled, climbNear)
+        if (filtering) scroll.climbToTop(scope, climbNear)
     }
     // Ficou só uma rotina com uma pesquisa escrita: a caixa sai e a pesquisa com ela.
     LaunchedEffect(hasSearch) {
@@ -146,10 +146,10 @@ fun SavedRoutinesScreen(
     // Uma letra a mais ou a menos: os cartões que deixam de contar recolhem e os que voltam entram.
     val reappearing = remember { HashSet<Long>() }
     val onSearch: (String) -> Unit = { text ->
-        if (hasSearch && effects.animationsEnabled) {
+        if (hasSearch) {
             val next = (if (text.isBlank()) routines else routineSearch.find(text)).map { it.id }
             val shown = visible.map { it.id }
-            motion.filterOut(shown - next.toSet(), density)
+            motion.filterOut(shown - next.toSet(), effects.animationsEnabled, density)
             reappearing += next - shown.toSet()
         }
         onQueryChange(text)
@@ -300,11 +300,12 @@ fun SavedRoutinesScreen(
 @Composable
 private fun SavedEmptyState(reveal: StaggeredReveal, onShown: () -> Unit, inView: Boolean) {
     val latestOnShown by rememberUpdatedState(onShown)
+    val animations = LocalVisualEffects.current.animationsEnabled
     // Composta fora de vista (Cyclo 3.1, as páginas ficam compostas): a entrada espera que se veja.
     LaunchedEffect(inView) {
         if (!inView) return@LaunchedEffect
         latestOnShown()
-        reveal.play()
+        reveal.play(stagger = animations)
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
