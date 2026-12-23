@@ -32,10 +32,11 @@ import kotlin.math.roundToInt
 private class EdgeStep(val sigmaFraction: Float, val rampStart: Float, val rampEnd: Float)
 
 /**
- * Resolução da cópia do fundo usada nas faixas (1/2). O resultado é desfocado (pelo menos meio
- * desfoque do Figma onde se vê), por isso a resolução mais baixa não se nota.
+ * Resolução da cópia do fundo usada nas faixas (1/4). O resultado é desfocado (pelo menos meio
+ * desfoque do Figma, 39, onde se vê), por isso a resolução mais baixa não se nota. A 1/2, com o
+ * desfoque 39, as faixas eram o que mais pesava ao passar de página (17 ms de render contra 3).
  */
-private const val EdgeCopyScale = 0.5f
+private const val EdgeCopyScale = 0.25f
 
 /** Dois degraus: metade do desfoque na primeira metade da faixa, o desfoque todo na segunda. */
 private val EdgeSteps = listOf(
@@ -85,7 +86,7 @@ private class EdgeStepLayer(val layer: GraphicsLayer) {
  * Cyclo 3.2.9: o desfoque progressivo nativo do Compose 1.13 (Modifier.blur com BlurRadiusSpec) foi
  * analisado e não se usa: faz duas passagens de RuntimeShader à resolução inteira, com um ciclo de
  * amostras do tamanho do raio por píxel (o mesmo tipo de shader que já pesou demais aqui), enquanto
- * este usa o desfoque do sistema sobre uma cópia a meia resolução.
+ * este usa o desfoque do sistema sobre uma cópia a um quarto da resolução.
 
  *
  * O desfoque progressivo faz-se com cópias do fundo ([LocalBackdrop]) desfocadas pelo desfoque do
@@ -119,7 +120,7 @@ fun ProgressiveBlurEdge(
     val first = rememberGraphicsLayer()
     val second = rememberGraphicsLayer()
     val steps = remember(first, second) { listOf(EdgeStepLayer(first), EdgeStepLayer(second)) }
-    // O fundo por baixo da faixa, desenhado UMA vez por frame a meia resolução (camada própria,
+    // O fundo por baixo da faixa, desenhado UMA vez por frame a um quarto da resolução (camada própria,
     // partilhada pelos degraus). Antes cada degrau voltava a desenhar tudo à resolução inteira.
     val copy = rememberGraphicsLayer()
     remember(copy) { copy.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen }

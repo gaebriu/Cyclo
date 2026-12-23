@@ -627,8 +627,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                     // Depois de uma atualização: a saudação do Introduction 0 e, no fim dela, o ecrã
                     // desce e o Feed aparece com a sua entrada. Voltar salta a espera.
                     Introduction0Screen(
-                        onGetStarted = {},
-                        showButtons = false,
+                        standalone = true,
                         onRevealed = {
                             scope.launch {
                                 delay(CycloMotion.AllSetHoldMs)

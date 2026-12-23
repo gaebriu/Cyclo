@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
@@ -197,14 +198,17 @@ fun FeedTopGlow(
  * @param topExtra quanto a barra de estado do aparelho é mais alta do que os 24 dp do Figma: a
  *                 faixa de cima cresce o mesmo, para acabar no mesmo sítio em relação ao conteúdo.
  * @param bottomAmount de 0 a 1: quanto se vê da faixa de baixo (ex.: some no fim do scroll).
- * @param bottomHeight a altura da faixa de baixo (94 dp com o indicador do Introduction 1).
+ * @param topAmount de 0 a 1: quanto se vê da faixa de cima (o Introduction 0 não a tem).
+ * @param bottomHeight a altura da faixa de baixo, lida só ao medir (na introdução cresce de 94 para
+ *                     120 dp com os botões).
  */
 @Composable
 fun MainEdgeFades(
     modifier: Modifier = Modifier,
     topExtra: Dp = 0.dp,
     bottomAmount: () -> Float = { 1f },
-    bottomHeight: Dp = BottomFadeHeight,
+    topAmount: () -> Float = { 1f },
+    bottomHeight: () -> Dp = { BottomFadeHeight },
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         ProgressiveBlurEdge(
@@ -212,13 +216,20 @@ fun MainEdgeFades(
             height = TopFadeHeight + topExtra,
             figmaBlur = FigmaBlur.EdgeProgressive,
             shade = CycloColors.Background,
+            amount = topAmount,
         )
         ProgressiveBlurEdge(
             top = false,
-            height = bottomHeight,
+            height = BottomFadeHeight,
             figmaBlur = FigmaBlur.EdgeProgressive,
             shade = CycloColors.Background,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .layout { measurable, constraints ->
+                    val height = bottomHeight().roundToPx()
+                    val band = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(band.width, band.height) { band.place(0, 0) }
+                },
             amount = bottomAmount,
         )
     }

@@ -77,6 +77,12 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
         /** O dedo começou a levar as páginas: pára as molas. Falso = agora não se navega. */
         fun begin(): Boolean
 
+        /**
+         * As páginas estão a andar e um toque a [fromBottom] px do fundo agarra-as já, sem esperar que o
+         * dedo se mexa (e sem chegar ao que está nelas). Falso: o toque é de quem está por baixo.
+         */
+        fun catches(fromBottom: Float): Boolean = false
+
         /** O dedo já levou as páginas [pages] desde o início do gesto. */
         fun drag(pages: Float)
 
@@ -154,6 +160,32 @@ class IntroSwipe(private val target: Target, private val downOnly: Boolean = fal
         return this
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .nestedScroll(connection)
+            // Agarrar as páginas a meio do caminho: antes dos filhos (passagem Initial), que senão
+            // ficavam com o toque.
+            .pointerInput(this@IntroSwipe) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (active || !target.catches(size.height - down.position.y) || !start()) return@awaitEachGesture
+                    down.consume()
+                    val tracker = VelocityTracker()
+                    tracker.addPointerInputChange(down)
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            end(0f)
+                            break
+                        }
+                        val dy = change.positionChange().y
+                        if (dy != 0f) move(dy)
+                        tracker.addPointerInputChange(change)
+                        change.consume()
+                        if (!change.pressed) {
+                            end(tracker.calculateVelocity().y)
+                            break
+                        }
+                    }
+                }
+            }
             .pointerInput(this@IntroSwipe) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
