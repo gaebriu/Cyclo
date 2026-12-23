@@ -33,7 +33,7 @@ import java.time.temporal.ChronoUnit
 data class SkyColors(val top: Color, val base: Color)
 
 /** Onde começa cada faixa do brilho, em minutos do dia (ver [skyColorsAt]). */
-private val SkyStarts = intArrayOf(0, 4 * 60, 5 * 60 + 30, 7 * 60, 9 * 60, 11 * 60 + 30, 14 * 60, 16 * 60 + 30, 19 * 60, 21 * 60)
+private val SkyStarts = intArrayOf(0, 5 * 60 + 30, 7 * 60, 11 * 60 + 30, 16 * 60 + 30, 19 * 60, 21 * 60)
 
 /** Onde começa cada saudação do Feed, em minutos do dia (ver [greetingAt]). */
 private val GreetingStarts = intArrayOf(5 * 60, 12 * 60, 18 * 60)
@@ -44,13 +44,10 @@ private val GreetingStarts = intArrayOf(5 * 60, 12 * 60, 18 * 60)
  * do Accent, base ao nível das cores Mood).
  */
 fun skyColorsAt(hour: Int, minute: Int): SkyColors = when (hour * 60 + minute) {
-    in 0 until 4 * 60 -> SkyColors(Color(0xFF04051A), Color(0xFF1B155B)) // Star River (noite funda)
-    in 4 * 60 until 5 * 60 + 30 -> SkyColors(Color(0xFF0F0537), Color(0xFF824892)) // Violet Daybreak
+    in 0 until 5 * 60 + 30 -> SkyColors(Color(0xFF04051A), Color(0xFF1B155B)) // Star River (noite funda)
     in 5 * 60 + 30 until 7 * 60 -> SkyColors(Color(0xFF300C3A), Color(0xFFD17F6F)) // Peach Sunrise
-    in 7 * 60 until 9 * 60 -> SkyColors(Color(0xFF3F1540), Color(0xFF5CAFA9)) // Sakura Pond
-    in 9 * 60 until 11 * 60 + 30 -> SkyColors(Color(0xFF213566), Color(0xFF67A8CA)) // Lagoon Morning
-    in 11 * 60 + 30 until 14 * 60 -> SkyColors(Color(0xFF541B36), Color(0xFFD99E52)) // Sunflower Noon
-    in 14 * 60 until 16 * 60 + 30 -> SkyColors(Color(0xFF003A44), Color(0xFF88B27E)) // Bamboo Light
+    in 7 * 60 until 11 * 60 + 30 -> SkyColors(Color(0xFF213566), Color(0xFF67A8CA)) // Lagoon Morning
+    in 11 * 60 + 30 until 16 * 60 + 30 -> SkyColors(Color(0xFF003A44), Color(0xFF88B27E)) // Bamboo Light
     in 16 * 60 + 30 until 19 * 60 -> SkyColors(Color(0xFF431238), Color(0xFFD47C73)) // Camellia Dusk
     in 19 * 60 until 21 * 60 -> SkyColors(Color(0xFF251144), Color(0xFFAF578B)) // Orchid Twilight
     else -> SkyColors(Color(0xFF0C0F26), Color(0xFF645A8E)) // Star River, 21:00–00:00
@@ -72,8 +69,7 @@ fun dayPhaseAt(time: LocalDateTime): DayPhase = DayPhase(skyColorsAt(time.hour, 
 
 /**
  * O próximo momento em que a fase do dia muda depois de [now]: a próxima fronteira das faixas do
- * brilho ou da saudação (00:00, 04:00, 05:00, 05:30, 07:00, 09:00, 11:30, 12:00, 14:00, 16:30, 18:00,
- * 19:00, 21:00).
+ * brilho ou da saudação (00:00, 05:00, 05:30, 07:00, 11:30, 12:00, 16:30, 18:00, 19:00, 21:00).
  */
 fun nextDayPhaseChange(now: ZonedDateTime): ZonedDateTime {
     val minute = now.hour * 60 + now.minute
