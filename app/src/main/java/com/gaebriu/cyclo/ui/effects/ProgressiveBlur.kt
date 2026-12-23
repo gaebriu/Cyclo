@@ -86,6 +86,8 @@ fun ProgressiveBlurEdge(
                     .drawBehind {
                         sampler.moves
                         val self = sampler.coordinates?.takeIf { it.isAttached } ?: return@drawBehind
+                        // Fundo opaco: numa camada transparente, o texto nítido via-se por baixo do desfocado (bloom).
+                        drawRect(CycloColors.Background)
                         scale(BlurScale, BlurScale, pivot = Offset.Zero) { drawLayers(backdrop, self) }
                     },
             )
