@@ -25,7 +25,18 @@
         <ImageView android:id="@+id/widget_you_variant" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
         <ImageView android:id="@+id/widget_image" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface" android:importantForAccessibility="yes" />
 
-        <!-- edit-routine-b: secondaryContainer com o lápis em onSecondaryContainer. -->
+        <!-- Os botões do cartão (até dois, Cyclo 3.4.2): secondaryContainer com o ícone em onSecondaryContainer. -->
+        <FrameLayout
+            android:id="@+id/widget_action"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone">
+
+            <ImageView android:id="@+id/widget_action_fill" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_secondary_container" />
+            <ImageView android:id="@+id/widget_action_icon" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_secondary_container" />
+        </FrameLayout>
+
         <FrameLayout
             android:id="@+id/widget_edit"
             android:layout_width="48dp"

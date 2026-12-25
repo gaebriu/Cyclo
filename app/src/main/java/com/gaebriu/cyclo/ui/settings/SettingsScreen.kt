@@ -2,6 +2,7 @@
 
 import com.gaebriu.cyclo.ui.components.smoothRoundRectPath
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import com.gaebriu.cyclo.ui.components.CycloRoundButton
 import com.gaebriu.cyclo.ui.components.MorphGlyphs
 import com.gaebriu.cyclo.ui.components.MorphIcon
@@ -12,7 +13,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -48,6 +48,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalResources
+import com.gaebriu.cyclo.data.CardAction
+import com.gaebriu.cyclo.data.CardButtonSlots
+import com.gaebriu.cyclo.ui.components.BarHeight
+import com.gaebriu.cyclo.ui.components.playRejectShake
+import com.gaebriu.cyclo.ui.main.LocalPageSwipeExclusions
+import com.gaebriu.cyclo.ui.main.PageSwipeExclusions
+import com.gaebriu.cyclo.ui.main.label
+import com.gaebriu.cyclo.ui.theme.rubberBand
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -172,6 +183,9 @@ private val FormatRowHeight = 48.dp
 /** As linhas com o círculo e o ícone (a página principal, Export, Restore, What's new, GitHub). */
 private val NavRowHeight = 54.dp
 
+/** card-buttons-b (8151:174): 345 x 49. */
+private val CardButtonsRowHeight = 49.dp
+
 /** Do fim de um grupo ao seguinte (ex.: o new-update-group antes das linhas). */
 private val SectionGap = 24.dp
 
@@ -205,7 +219,7 @@ private const val HorizontalDominance = 1.2f
 private enum class SettingsMenu { None, Chronotype, FallAsleep, TimeFormat, Language }
 
 /**
- * As subpáginas (Cyclo 3.1, 6013:224…533): o nome (o título da subpágina e o da linha na página
+ * As subpáginas (Cyclo 3.1, 6013:224…533; Routines 8151:155 na 3.4.2): o nome (o título da subpágina e o da linha na página
  * principal), a cor do círculo e o ícone (16 dp).
  */
 private enum class SettingsPage(
@@ -214,6 +228,7 @@ private enum class SettingsPage(
     val icon: String,
 ) {
     SleepProfile(R.string.settings_sleep_profile, Color(0xFF4A3C99), CycloAppIconPaths.PersonRow),
+    Routines(R.string.settings_routines, Color(0xFF0E7C8C), CycloAppIconPaths.BookmarkRow),
     Reminders(R.string.settings_reminders, Color(0xFFB5473B), CycloAppIconPaths.NotificationsRow),
     FormatLanguage(R.string.settings_format_language, Color(0xFF3E5FC4), CycloAppIconPaths.GlobeRow),
     Interface(R.string.settings_interface, Color(0xFFA93D7C), CycloAppIconPaths.PaletteRow),
@@ -222,10 +237,10 @@ private enum class SettingsPage(
 }
 
 /**
- * Definições (Cyclo 3.1, Settings 6012:34): uma página principal com as seis linhas e, por cima, a
+ * Definições (Cyclo 3.1, Settings 6012:34): uma página principal com as sete linhas e, por cima, a
  * subpágina de cada uma.
  *
- * Linhas: Sleep profile, Reminders, Format & Language, Interface, Data, About.
+ * Linhas: Sleep profile, Routines, Reminders, Format & Language, Interface, Data, About.
  *
  * **Navegação (como no iOS).** Uma só posição contínua ([slide]: 0 = página principal, 1 = a
  * subpágina): tocar numa linha faz a subpágina entrar da direita, por cima da principal, que recua um
@@ -242,6 +257,8 @@ private enum class SettingsPage(
  * **Conteúdo.**
  * - Sleep profile: a idade (escreve-se na linha: o visto guarda; fora de 5–100 a caixa abana com um
  *   háptico de erro), o cronótipo e o tempo a adormecer (action-menu do Componentes 3).
+ * - Routines (Cyclo 3.4.2): "Card buttons" (uma página abaixo, [CardButtonsEditor]) e "Remove one-time
+ *   routines".
  * - Reminders: "Bedtime", "Log sleep" e "Hydration" (pedem a autorização de notificações).
  * - Format & Language: o formato das horas e a língua (muda logo a língua da app toda).
  * - Interface: "Advanced textures".
@@ -279,6 +296,13 @@ fun SettingsScreen(
     onSetAdvancedTextures: (Boolean) -> Unit,
     onSetPauseInBatterySaver: (Boolean) -> Unit,
     onSetReduceMotion: (Boolean) -> Unit,
+    onSetCardButtons: (List<CardAction>) -> Unit,
+    onSetRemoveOneTime: (Boolean) -> Unit,
+    /** Uma recusa dos Card buttons (cartão cheio, lugar por preencher). */
+    onCardButtonsRefused: (text: String) -> Unit,
+    /** "Defaults restored", com o que o "Undo" faz; e a mesma mensagem a sair, porque um botão mudou. */
+    onCardButtonsRestored: (text: String, undo: () -> Unit) -> Unit,
+    onCardButtonsChanged: () -> Unit,
     onClose: () -> Unit,
     update: UpdateUi? = null,
     onUpdateOpen: () -> Unit = {},
@@ -316,27 +340,28 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableIntStateOf(-1) }
     var shownPage by remember { mutableIntStateOf(page) }
     val slide = remember { PagePosition(if (page >= 0) 1f else 0f, scope) }
-    // Cyclo 3.2.9: Settings - News (8003:114), um nível abaixo do About, com a sua própria posição
-    // ([newsSlide]: 0 = About, 1 = News); o dedo e o voltar do Android mexem nela primeiro.
-    var newsOpen by rememberSaveable { mutableStateOf(false) }
-    var newsShown by remember { mutableStateOf(newsOpen) }
-    val newsSlide = remember { PagePosition(if (newsOpen) 1f else 0f, scope) }
+    // O segundo nível, com a sua própria posição ([detailSlide]: 0 = a subpágina, 1 = a página abaixo
+    // dela): Settings - News (8003:114, Cyclo 3.2.9) no About e Settings - Card buttons (8165:118, Cyclo
+    // 3.4.2) nas Routines. O dedo e o voltar do Android mexem nela primeiro.
+    var detailOpen by rememberSaveable { mutableStateOf(false) }
+    var detailShown by remember { mutableStateOf(detailOpen) }
+    val detailSlide = remember { PagePosition(if (detailOpen) 1f else 0f, scope) }
     val slideNow: () -> Float = { slide.value }
-    val newsNow: () -> Float = { newsSlide.value }
-    val moving by remember { derivedStateOf { slide.dragging || slide.running || newsSlide.dragging || newsSlide.running } }
+    val detailNow: () -> Float = { detailSlide.value }
+    val moving by remember { derivedStateOf { slide.dragging || slide.running || detailSlide.dragging || detailSlide.running } }
     // As páginas que já saíram deixam de existir quando a mola assenta.
     LaunchedEffect(Unit) {
         snapshotFlow { slide.value <= 0f && page < 0 && !slide.dragging }.collect { if (it) shownPage = -1 }
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { newsSlide.value <= 0f && !newsOpen && !newsSlide.dragging }.collect { if (it) newsShown = false }
+        snapshotFlow { detailSlide.value <= 0f && !detailOpen && !detailSlide.dragging }.collect { if (it) detailShown = false }
     }
     val pageSpring = if (effects.animationsEnabled) CycloSprings.Page.precise else CycloMotion.FadeSpring
-    // O scroll de cada página (vive aqui: a faixa fixa de baixo lê-o). O da subpágina e o do News
+    // O scroll de cada página (vive aqui: a faixa fixa de baixo lê-o). O da subpágina e o do segundo nível
     // voltam ao topo sempre que a página volta a entrar.
     val mainScroll = rememberScrollState()
     val subScroll = remember(shownPage >= 0) { ScrollState(0) }
-    val newsScroll = remember(newsShown) { ScrollState(0) }
+    val detailScroll = remember(detailShown) { ScrollState(0) }
 
     /** Leva as páginas para a subpágina [target] (-1 = a principal), a partir de onde estão. */
     fun goTo(target: Int, velocity: Float = slide.velocity) {
@@ -349,11 +374,51 @@ fun SettingsScreen(
         slide.springTo(if (target >= 0) 1f else 0f, pageSpring, velocity)
     }
 
-    /** Abre ([open]) ou fecha o Settings - News, a partir de onde está. */
-    fun showNews(open: Boolean, velocity: Float = newsSlide.velocity) {
-        newsOpen = open
-        if (open) newsShown = true
-        newsSlide.springTo(if (open) 1f else 0f, pageSpring, velocity)
+    // Settings - Card buttons: os botões na página (ver CardButtonsState).
+    val cardButtons = remember { CardButtonsState(data.cardButtons).also { if (detailOpen) it.open(data.cardButtons) } }
+    val fullText = stringResource(R.string.card_buttons_full)
+    val fillText = stringResource(R.string.card_buttons_fill)
+    val restoredText = stringResource(R.string.card_buttons_restored)
+    val resources = LocalResources.current
+    SideEffect {
+        cardButtons.view = view
+        cardButtons.animations = effects.animationsEnabled
+        cardButtons.onSave = onSetCardButtons
+        cardButtons.onFull = { onCardButtonsRefused(fullText) }
+        cardButtons.onRestored = { undo -> onCardButtonsRestored(restoredText, undo) }
+        cardButtons.onChanged = onCardButtonsChanged
+        cardButtons.announce = { action ->
+            val name = resources.getString(action.label)
+            val slot = cardButtons.slots.indexOf(action)
+            view.announceForAccessibility(
+                if (slot < 0) resources.getString(R.string.card_buttons_now_in_menu, name)
+                else resources.getString(R.string.card_buttons_now_on_card, name, slot + 1, CardButtonSlots),
+            )
+        }
+    }
+    LaunchedEffect(data.cardButtons) { cardButtons.onData(data.cardButtons) }
+    DisposableEffect(cardButtons) { onDispose { cardButtons.close() } }
+
+    /** Com um lugar por preencher não se sai dos Card buttons: a página cede um pouco e volta. */
+    fun held() = detailOpen && page == SettingsPage.Routines.ordinal && cardButtons.incomplete
+    val latestRefused by rememberUpdatedState(onCardButtonsRefused)
+    val latestFillText by rememberUpdatedState(fillText)
+
+    /** Quantas saídas se recusaram: a cada uma o botão de voltar abana, como a caixa da idade. */
+    var refusals by remember { mutableIntStateOf(0) }
+    fun refuseLeave() {
+        refusals++
+        latestRefused(latestFillText)
+    }
+
+    /** Abre ([open]) ou fecha o segundo nível, a partir de onde está. */
+    fun showDetail(open: Boolean, velocity: Float = detailSlide.velocity) {
+        if (page == SettingsPage.Routines.ordinal) {
+            if (!open) cardButtons.close() else if (!detailOpen) cardButtons.open(data.cardButtons)
+        }
+        detailOpen = open
+        if (open) detailShown = true
+        detailSlide.springTo(if (open) 1f else 0f, pageSpring, velocity)
     }
 
     val overlayOpen = menu != SettingsMenu.None || githubOpen || ageEditing
@@ -364,7 +429,8 @@ fun SettingsScreen(
         {
             when {
                 page < 0 -> latestOnClose()
-                newsOpen -> showNews(false)
+                held() -> refuseLeave()
+                detailOpen -> showDetail(false)
                 else -> goTo(-1)
             }
         }
@@ -376,13 +442,31 @@ fun SettingsScreen(
     val latestOverlayOpen by rememberUpdatedState(overlayOpen)
     val dismissSwipe = remember(coverDrag) {
         IntroSwipe(object : IntroSwipe.Target {
+            private var holding = false
+            private var pulled = 0f
+
             override fun begin(): Boolean =
                 // Quando o dedo leva a página, o botão fica à vista e transforma-se com ela.
-                (coverDrag != null && !latestOverlayOpen && !slide.dragging && !newsSlide.dragging && coverDrag.start()).also { if (it) chrome.show() }
+                (coverDrag != null && !latestOverlayOpen && !slide.dragging && !detailSlide.dragging && coverDrag.start()).also {
+                    if (it) chrome.show()
+                    holding = held()
+                    pulled = 0f
+                }
 
-            override fun drag(pages: Float) = coverDrag?.drag((-pages).coerceAtLeast(0f)) ?: Unit
+            override fun drag(pages: Float) {
+                pulled = (-pages).coerceAtLeast(0f)
+                coverDrag?.drag(if (holding) heldBack(pulled) else pulled)
+            }
 
-            override fun release(pagesPerSecond: Float) = coverDrag?.release(-pagesPerSecond) ?: Unit
+            override fun release(pagesPerSecond: Float) {
+                if (!holding) {
+                    coverDrag?.release(-pagesPerSecond)
+                    return
+                }
+                // Volta sempre a subir (parada, a menos de metade do ecrã).
+                coverDrag?.release(0f)
+                if (wantsToLeave(pulled, -pagesPerSecond)) refuseLeave()
+            }
         }, downOnly = true)
     }
 
@@ -390,18 +474,23 @@ fun SettingsScreen(
     // páginas, [CycloMotion.PageBackReach]) e, ao largar, a mola acaba o caminho ou volta.
     PredictiveBackHandler(enabled = page >= 0 && !overlayOpen) { progress ->
         val gesture = BackGestureVelocity()
-        val news = newsOpen
-        val target = if (news) newsSlide else slide
+        val detail = detailOpen
+        val holding = held()
+        val target = if (detail) detailSlide else slide
         try {
             target.grab()
             progress.collect { event ->
                 gesture.add(event.progress)
-                target.moveTo(1f - event.progress * CycloMotion.PageBackReach)
+                val back = event.progress * CycloMotion.PageBackReach
+                target.moveTo(1f - if (holding) heldBack(back) else back)
             }
             val velocity = -gesture.progressPerSecond * CycloMotion.PageBackReach
-            if (news) showNews(false, velocity) else goTo(-1, velocity)
+            if (holding) {
+                target.springTo(1f, pageSpring, 0f)
+                refuseLeave()
+            } else if (detail) showDetail(false, velocity) else goTo(-1, velocity)
         } catch (e: CancellationException) {
-            target.springTo(1f, pageSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
+            target.springTo(1f, pageSpring, if (holding) 0f else -gesture.progressPerSecond * CycloMotion.PageBackReach)
         }
     }
 
@@ -411,13 +500,20 @@ fun SettingsScreen(
     val gestureInsets = WindowInsets.systemGestures
     val layoutDirection = LocalLayoutDirection.current
     val latestPage by rememberUpdatedState(page)
-    val latestNewsOpen by rememberUpdatedState(newsOpen)
+    val latestDetailOpen by rememberUpdatedState(detailOpen)
+    // Os botões do cartão arrastam-se: um gesto que comece neles não volta atrás nem esconde o botão.
+    val exclusions = remember { PageSwipeExclusions() }
+    val root = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val excluded: (Offset) -> Boolean = remember {
+        { at -> root[0]?.takeIf { it.isAttached }?.let { exclusions.contains(it.localToWindow(at)) } == true }
+    }
     val backSwipe = Modifier.pointerInput(effects.animationsEnabled) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (excluded(down.position)) return@awaitEachGesture
             val width = size.width.toFloat()
             // Também a meio de fechar: a subpágina agarra-se e volta para trás.
-            val between = slide.running || newsSlide.running
+            val between = slide.running || detailSlide.running
             if ((latestPage < 0 && !between) || latestOverlayOpen || width <= 0f) return@awaitEachGesture
             val left = gestureInsets.getLeft(this@pointerInput, layoutDirection)
             val right = gestureInsets.getRight(this@pointerInput, layoutDirection)
@@ -440,15 +536,18 @@ fun SettingsScreen(
                     if (final.changes.any { it.isConsumed }) return@awaitEachGesture
                 }
             }
-            val news = latestNewsOpen || newsSlide.running
-            val target = if (news) newsSlide else slide
+            val detail = latestDetailOpen || detailSlide.running
+            val holding = held()
+            var pulled = 0f
+            val target = if (detail) detailSlide else slide
             val shownIndex = shownPage
             val from = target.value
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(claimed)
             target.grab()
             fun follow(x: Float) {
-                target.moveTo((from - (x - down.position.x) / width).coerceIn(0f, 1f))
+                pulled = ((x - down.position.x) / width).coerceAtLeast(0f)
+                target.moveTo((from - if (holding) heldBack(pulled) else (x - down.position.x) / width).coerceIn(0f, 1f))
             }
             follow(claimed.position.x)
             var completed = true
@@ -466,8 +565,13 @@ fun SettingsScreen(
             }
             // Velocidade em páginas por segundo, positiva para fechar (o dedo para a direita).
             val velocity = if (completed) tracker.calculateVelocity().x / width else 0f
+            if (holding) {
+                target.springTo(1f, pageSpring, 0f)
+                if (completed && wantsToLeave(pulled, velocity)) refuseLeave()
+                return@awaitEachGesture
+            }
             val close = introSwipeDecision(1f - target.value, velocity) > 0
-            if (news) showNews(!close, -velocity) else goTo(if (close) -1 else shownIndex, -velocity)
+            if (detail) showDetail(!close, -velocity) else goTo(if (close) -1 else shownIndex, -velocity)
         }
     }
 
@@ -492,7 +596,8 @@ fun SettingsScreen(
             .preferredFrameRate(if (moving) FrameRateCategory.High else FrameRateCategory.Default)
             // Não deixa os toques passarem para o Feed, por baixo.
             .pointerInput(Unit) { detectTapGestures { } }
-            .trackChromeHide(chrome)
+            .onGloballyPositioned { root[0] = it }
+            .trackChromeHide(chrome, ignores = excluded)
             .then(with(dismissSwipe) { Modifier.introSwipe() })
             .then(backSwipe),
     ) {
@@ -502,7 +607,7 @@ fun SettingsScreen(
         val pages = rememberBackdropLayer()
         Box(modifier = Modifier.fillMaxSize().backdropSource(screen)) {
         Box(modifier = Modifier.fillMaxSize().backdropSource(pages)) {
-            // As páginas estão lado a lado: a subpágina empurra a principal, e o News empurra o About.
+            // As páginas estão lado a lado: a subpágina empurra a principal, e o segundo nível empurra a subpágina.
             SettingsPageFrame(
                 title = stringResource(R.string.settings_title),
                 buttonDescription = stringResource(R.string.close),
@@ -544,12 +649,12 @@ fun SettingsScreen(
                     buttonDescription = stringResource(R.string.back),
                     onButton = { goTo(-1, 0f) },
                     chrome = chrome,
-                    active = page == current && !newsOpen,
+                    active = page == current && !detailOpen,
                     textShadow = textShadow,
                     modifier = Modifier.graphicsLayer {
                         val s = slideNow()
-                        val n = newsNow()
-                        // Com o News todo por cima, o About não se desenha.
+                        val n = detailNow()
+                        // Com o segundo nível todo por cima, a subpágina não se desenha.
                         if (n >= 1f) alpha = 0f
                         else if (effects.animationsEnabled) translationX = (1f - s - n) * size.width
                         else alpha = s
@@ -583,6 +688,22 @@ fun SettingsScreen(
                                 arrow = true,
                                 onClickAt = openMenu(SettingsMenu.FallAsleep),
                             )
+                        }
+                        SettingsPage.Routines -> {
+                            // card-buttons-b (8151:174) e, 15 dp abaixo, delete-one-time-routines-b (8151:193).
+                            SettingsNavRow(
+                                stringResource(R.string.settings_card_buttons),
+                                Color(0xFF0F6A94),
+                                CycloAppIconPaths.MoreRow,
+                                minHeight = CardButtonsRowHeight,
+                            ) { showDetail(true) }
+                            Spacer(Modifier.height(RowGap))
+                            SwitchRow(
+                                label = stringResource(R.string.settings_remove_one_time),
+                                on = data.removeOneTime,
+                                onToggle = { onSetRemoveOneTime(!data.removeOneTime) },
+                            )
+                            Description(stringResource(R.string.settings_remove_one_time_description), labelStyle)
                         }
                         SettingsPage.Reminders -> {
                             SwitchRow(
@@ -663,13 +784,13 @@ fun SettingsScreen(
                             )
                             Description(stringResource(R.string.settings_auto_backup_description), labelStyle)
                             Spacer(Modifier.height(RowGap))
-                            SettingsNavRow(stringResource(R.string.settings_export_data), Color(0xFF1F7A4D), CycloAppIconPaths.UploadRow, onExport)
+                            SettingsNavRow(stringResource(R.string.settings_export_data), Color(0xFF1F7A4D), CycloAppIconPaths.UploadRow, onClick = onExport)
                             Spacer(Modifier.height(RowGap))
-                            SettingsNavRow(stringResource(R.string.settings_restore_data), Color(0xFF1F637A), CycloAppIconPaths.DownloadRow, onRestore)
+                            SettingsNavRow(stringResource(R.string.settings_restore_data), Color(0xFF1F637A), CycloAppIconPaths.DownloadRow, onClick = onRestore)
                         }
                         SettingsPage.About -> {
                             // news (8003:110, Cyclo 3.2.9) por cima do GitHub, 15 dp entre os dois.
-                            SettingsNavRow(stringResource(R.string.settings_news), Color(0xFF6240A8), CycloAppIconPaths.CampaignRow) { showNews(true) }
+                            SettingsNavRow(stringResource(R.string.settings_news), Color(0xFF6240A8), CycloAppIconPaths.CampaignRow) { showDetail(true) }
                             Spacer(Modifier.height(RowGap))
                             SettingsNavRow(stringResource(R.string.settings_github), Color(0xFF6B6A72), CycloAppIconPaths.GithubRow) { githubOpen = true }
                         }
@@ -677,23 +798,47 @@ fun SettingsScreen(
                 }
             }
             // Settings - News (8003:114): entra da direita por cima do About, como as subpáginas.
-            if (newsShown && shownPage == SettingsPage.About.ordinal) {
+            if (detailShown && shownPage == SettingsPage.About.ordinal) {
                 SettingsPageFrame(
                     // "What’s new in Cyclo 3.2.9": o mesmo rótulo da versão do About.
                     title = stringResource(R.string.news_title, stringResource(R.string.settings_version, rememberVersionLabel())),
                     buttonDescription = stringResource(R.string.back),
-                    onButton = { showNews(false, 0f) },
+                    onButton = { showDetail(false, 0f) },
                     chrome = chrome,
-                    active = newsOpen,
+                    active = detailOpen,
                     textShadow = textShadow,
                     modifier = Modifier.graphicsLayer {
-                        val n = newsNow()
+                        val n = detailNow()
                         if (effects.animationsEnabled) translationX = (1f - n) * size.width else alpha = n
                     },
-                    scroll = newsScroll,
+                    scroll = detailScroll,
                     ownChrome = false,
                 ) {
                     NewsList()
+                }
+            }
+            // Settings - Card buttons (8165:118): o mesmo, por cima das Routines.
+            if (detailShown && shownPage == SettingsPage.Routines.ordinal) {
+                SettingsPageFrame(
+                    title = stringResource(R.string.settings_card_buttons),
+                    buttonDescription = stringResource(R.string.back),
+                    onButton = onButton,
+                    chrome = chrome,
+                    active = detailOpen,
+                    textShadow = textShadow,
+                    modifier = Modifier.graphicsLayer {
+                        val n = detailNow()
+                        if (effects.animationsEnabled) translationX = (1f - n) * size.width else alpha = n
+                    },
+                    scroll = detailScroll,
+                    ownChrome = false,
+                    help = { CardButtonsHelp(labelStyle) },
+                ) {
+                    CompositionLocalProvider(LocalPageSwipeExclusions provides exclusions) {
+                        CardButtonsEditor(cardButtons, labelStyle)
+                    }
+                    // Com uma mensagem à vista, o "Restore defaults" ainda se consegue trazer para cima dela.
+                    Spacer(Modifier.height(BarHeight + CycloDimens.Spacing))
                 }
             }
         }
@@ -710,6 +855,9 @@ fun SettingsScreen(
                 description = stringResource(if (closes) R.string.close else R.string.back),
                 onClick = onButton,
                 chrome = chrome,
+                // Com um lugar vazio o toque é uma recusa, e a mensagem já toca a dela.
+                haptic = !held(),
+                refusals = refusals,
             ) {
                 MorphIcon(
                     from = MorphGlyphs.CloseToBack,
@@ -832,6 +980,8 @@ internal fun SettingsPageFrame(
     textShadow: Shadow,
     modifier: Modifier = Modifier,
     description: String? = null,
+    /** Mais texto entre o título e o conteúdo (Card buttons). */
+    help: @Composable ColumnScope.() -> Unit = {},
     scroll: ScrollState = rememberScrollState(),
     // Cyclo 3.2.9: nas definições, as faixas e o botão ficam numa camada fixa por cima de todas as
     // páginas (SettingsScreen); só o Arquivo, sozinho, os desenha aqui.
@@ -870,6 +1020,7 @@ internal fun SettingsPageFrame(
                 Spacer(Modifier.height(TitleToDescription))
                 BasicText(text = description, style = CycloType.SectionLabel.copy(shadow = textShadow))
             }
+            help()
             Spacer(Modifier.height(HeaderToContent))
             content()
         }
@@ -891,9 +1042,24 @@ private fun SettingsPageButton(
     description: String,
     onClick: () -> Unit,
     chrome: com.gaebriu.cyclo.ui.effects.ChromeHide,
+    haptic: Boolean = true,
+    refusals: Int = 0,
     icon: @Composable (PressState) -> Unit,
 ) {
     val press = LocalCoverChrome.current?.leading ?: rememberPressState()
+    // A recusa da caixa da idade ([AgeInputBox]): abana ou, com Reduce motion, acende. O háptico é o da mensagem.
+    val shake = remember { Animatable(0f) }
+    val flash = remember { Animatable(0f) }
+    val animations = LocalVisualEffects.current.animationsEnabled
+    LaunchedEffect(refusals) {
+        if (refusals == 0) return@LaunchedEffect
+        if (animations) {
+            shake.playRejectShake()
+        } else {
+            flash.animateTo(1f, CycloSprings.LightIn.float)
+            flash.animateTo(0f, CycloSprings.LightOut.float)
+        }
+    }
     val bottomInset = maxOf(
         CycloDimens.MinBottomInset,
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
@@ -902,8 +1068,15 @@ private fun SettingsPageButton(
         CycloRoundButton(
             contentDescription = description,
             onClick = onClick,
-            modifier = Modifier.chromeHidden(chrome),
+            modifier = Modifier
+                .chromeHidden(chrome)
+                .graphicsLayer { translationX = shake.value.dp.toPx() }
+                .drawWithContent {
+                    drawContent()
+                    if (flash.value > 0f) drawCircle(CycloColors.TextPrimary, alpha = 0.15f * flash.value.coerceAtMost(1f))
+                },
             press = press,
+            haptic = haptic,
         ) { icon(press) }
     }
 }
@@ -913,12 +1086,12 @@ private fun SettingsPageButton(
  * de 24 dp na cor dela, com o ícone de 16 dp #FCFCFE, e o nome a 54 dp da esquerda.
  */
 @Composable
-private fun SettingsNavRow(label: String, color: Color, icon: String, onClick: () -> Unit) {
+private fun SettingsNavRow(label: String, color: Color, icon: String, minHeight: Dp = NavRowHeight, onClick: () -> Unit) {
     val path = remember(icon) { PathParser().parsePathString(icon).toPath() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = NavRowHeight)
+            .heightIn(min = minHeight)
             .cycloPressable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .cycloCard(shadowColor = null, veil = true),
@@ -1266,20 +1439,15 @@ private fun AgeInputBox(initial: Int?, onDone: (Int) -> Unit, onCancel: () -> Un
     }
 }
 
-/**
- * A recusa da caixa da idade (tap-to-write-box-age: um valor fora de 5–100): um abanão horizontal
- * curto que vai morrendo (dp). O háptico ([CycloHaptics.reject]) toca quem chama.
- *
- * Cyclo 3.2.3: um empurrão numa mola ([CycloSprings.Shake]) em vez de cinco pontos marcados: os mesmos
- * ~8 dp para a esquerda primeiro e ~0,35 s, mas cada oscilação nasce da anterior (morre como uma
- * coisa física, sem a esquina de cada ponto). Um segundo toque a meio continua do sítio onde está.
- */
-private suspend fun Animatable<Float, AnimationVector1D>.playRejectShake() {
-    animateTo(0f, CycloSprings.Shake.float, initialVelocity = -ShakeKickDpPerSecond)
-}
+/** Presa por um lugar vazio, a página cede só um pouco ao dedo que a puxou [pulled] (em ecrãs). */
+private fun heldBack(pulled: Float): Float = rubberBand(pulled, 1f, HeldResistance)
 
-/** O empurrão do abanão (dp/s): dá ~8 dp no primeiro balanço, como antes. */
-private const val ShakeKickDpPerSecond = 600f
+/** Quem puxou a página [pulled] ecrãs, a [velocity] ecrãs/s, queria sair (um toque tremido não). */
+private fun wantsToLeave(pulled: Float, velocity: Float): Boolean =
+    pulled > HeldIntent || introSwipeDecision(pulled.coerceIn(0f, 1f), velocity) > 0
+
+private const val HeldResistance = 0.2f
+private const val HeldIntent = 0.12f
 
 /** O visto da caixa da idade (check, 24 x 24), do SVG do Componentes 3. */
 private const val AgeCheckPath =
@@ -1291,17 +1459,19 @@ private const val AgeCheckPath =
  */
 @Composable
 private fun NewsList() {
-    NewsItem(R.string.news_battery_saver)
+    NewsItem(R.string.news_card_buttons)
     Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_reduce_motion)
+    NewsItem(R.string.news_one_time)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_clock_feed)
     Spacer(Modifier.height(14.dp))
     Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
     Spacer(Modifier.height(14.dp))
     BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
     Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_alarms)
+    NewsItem(R.string.news_battery_saver)
     Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_archive)
+    NewsItem(R.string.news_reduce_motion)
 }
 
 /** Uma novidade: o "add" de 15 dp #A3A2A7, ao centro da altura do texto, e 6 dp depois o texto. */

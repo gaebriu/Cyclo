@@ -188,6 +188,7 @@ fun FeedScreen(
     wakeRim: Color,
     onEditRoutine: (Routine) -> Unit,
     onAddWakeWidget: () -> Unit,
+    onAddToClock: (Routine) -> Unit,
     onCaffeineChange: (Int) -> Unit,
     onWaterChange: (Int) -> Unit,
     onToggleFactor: (SleepFactor) -> Unit,
@@ -450,14 +451,16 @@ fun FeedScreen(
             val logSleep = stringResource(R.string.sleep_prompt_log)
             val edit = stringResource(R.string.action_edit)
             val addWidget = stringResource(R.string.action_add_widget)
+            val toClock = stringResource(R.string.routine_add_to_clock)
             CycloActionMenu(
-                // action-menu (w/ log sleep) (Componentes 2, 80:727): Log sleep, Edit, Add as a widget;
-                // action-menu (Componentes, 6065:171): Edit, Add as a widget.
-                items = remember(withLogSleep, logSleep, edit, addWidget) {
+                // action-menu (w/ log sleep) (8165:26) e action-menu (6065:171), Cyclo 3.4.2: (Rate your
+                // sleep), Edit, Add widget, Add to clock app, pela mesma ordem nos dois.
+                items = remember(withLogSleep, logSleep, edit, addWidget, toClock) {
                     listOfNotNull(
                         ActionMenuItem(logSleep).takeIf { withLogSleep },
                         ActionMenuItem(edit),
                         ActionMenuItem(addWidget),
+                        ActionMenuItem(toClock),
                     )
                 },
                 selectedIndex = -1,
@@ -468,7 +471,8 @@ fun FeedScreen(
                         -1 -> onLogSleep()
                         0 -> onEditRoutine(routine)
                         // O Wake Time Widget: a mesma hora de acordar e as mesmas horas do Feed.
-                        else -> onAddWakeWidget()
+                        1 -> onAddWakeWidget()
+                        else -> onAddToClock(routine)
                     }
                 },
             )
