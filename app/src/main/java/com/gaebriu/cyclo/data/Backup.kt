@@ -59,6 +59,10 @@ import java.time.format.DateTimeParseException
  *
  * Cyclo 3.2.9: "archived" (as rotinas arquivadas, no formato de "routines"), opcional: sem ele o
  * arquivo fica vazio ao repor. A versão do formato continua a 2.
+ *
+ * Cyclo 3.4.2: "settings.cardButtons" (os nomes dos dois botões do cartão) e
+ * "settings.removeOneTimeRoutines", opcionais. Sem eles, ou com valores que não fazem sentido, ficam os
+ * de omissão ao repor (nunca recusam a cópia). A versão do formato continua a 2.
  */
 
 const val BackupFormatVersion = 2
@@ -83,6 +87,9 @@ data class BackupContents(
     val history: List<DailyLog>? = null,
     /** As rotinas arquivadas (Cyclo 3.2.9; null = a cópia não as traz, o arquivo fica vazio). */
     val archived: List<Routine>? = null,
+    /** Os botões do cartão e "Remove one-time routines" (Cyclo 3.4.2; sem eles na cópia, os de omissão). */
+    val cardButtons: List<CardAction> = DefaultCardButtons,
+    val removeOneTime: Boolean = false,
 )
 
 /** Porque é que uma cópia não pode ser reposta. */
@@ -107,6 +114,8 @@ fun buildBackupJson(data: CycloData, exportedAt: Instant, appVersion: String): S
         .put("fallAsleep", data.fallAsleep.name)
         .put("feedOrder", JSONArray(data.feedOrder.map { it.name }))
         .put("trackingOrder", JSONArray(data.trackingOrder.map { it.name }))
+        .put("cardButtons", JSONArray(data.cardButtons.map { it.name }))
+        .put("removeOneTimeRoutines", data.removeOneTime)
     val content = JSONObject()
         .put("onboarded", data.onboarded)
         .put("routines", routinesToJson(data.routines))
@@ -188,6 +197,10 @@ fun parseBackup(text: String): BackupParseResult {
                 },
                 history = history,
                 archived = archived,
+                cardButtons = parseCardButtons(
+                    settings.optJSONArray("cardButtons")?.let { array -> List(array.length()) { array.optString(it) } }.orEmpty(),
+                ),
+                removeOneTime = settings.optBoolean("removeOneTimeRoutines", false),
             ),
         )
     } catch (e: JSONException) {

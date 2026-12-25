@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.data.Routine
@@ -103,11 +102,7 @@ fun Introduction5Page(
                 }
             }
             Spacer(Modifier.height(CycloDimens.Spacing))
-            CycloPrimaryButton(
-                text = addLabel,
-                onClick = onAddWidget,
-                style = CycloType.CardValue.copy(textAlign = TextAlign.Center),
-            )
+            CycloPrimaryButton(text = addLabel, onClick = onAddWidget)
             Spacer(Modifier.height(CycloDimens.Spacing))
         }
     }

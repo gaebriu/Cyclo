@@ -33,8 +33,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
+import com.gaebriu.cyclo.data.CardAction
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.data.RoutineSearch
+import com.gaebriu.cyclo.data.menuActions
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import com.gaebriu.cyclo.ui.components.RoutineNameInput
 import com.gaebriu.cyclo.ui.components.rememberRoutineNameInput
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
@@ -104,6 +109,8 @@ fun SavedRoutinesScreen(
     onEmptyShown: () -> Unit,
     /** A página está à vista (ou a entrar): só então o estado vazio faz a entrada dele (Cyclo 3.1). */
     inView: Boolean = true,
+    /** Os dois botões do cartão (Settings - Card buttons, Cyclo 3.4.2); os outros ficam no menu do more-b. */
+    cardButtons: List<CardAction>,
     onDelete: (Routine) -> Unit,
     onEdit: (Routine) -> Unit,
     onToggleActive: (Routine) -> Unit,
@@ -153,6 +160,19 @@ fun SavedRoutinesScreen(
             reappearing += next - shown.toSet()
         }
         onQueryChange(text)
+    }
+
+    /** O que cada botão faz. Remover e arquivar recolhem o cartão para [origin], onde se tocou. */
+    fun perform(action: CardAction, routine: Routine, origin: Density.(IntSize) -> Offset) {
+        fun leave(commit: () -> Unit) =
+            motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, origin, commit)
+        when (action) {
+            CardAction.Remove -> leave { onDelete(routine) }
+            CardAction.Edit -> onEdit(routine)
+            CardAction.AddWidget -> onAddWidget(routine)
+            CardAction.AddToClock -> onAddToClock(routine)
+            CardAction.Archive -> leave { onArchive(routine) }
+        }
     }
 
     // O menu do more-b (Cyclo 3.2.9): a rotina dele e onde se ancora.
@@ -224,21 +244,13 @@ fun SavedRoutinesScreen(
                             },
                             onMoreBounds = { moreBounds[routine.id] = it },
                         ) { active ->
-                            RoundActionButton(
-                                iconPath = CycloAppIconPaths.Delete,
-                                description = stringResource(R.string.saved_delete, routine.name),
-                                onClick = {
-                                    motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, { size ->
-                                        // A saída parte do botão de apagar (o primeiro dos três).
-                                        buttonCenter(size, 0, 3)
-                                    }) { onDelete(routine) }
-                                },
-                            )
-                            RoundActionButton(
-                                iconPath = CycloAppIconPaths.Edit,
-                                description = stringResource(R.string.saved_edit, routine.name),
-                                onClick = { onEdit(routine) },
-                            )
+                            cardButtons.forEachIndexed { index, action ->
+                                RoundActionButton(
+                                    iconPath = action.icon,
+                                    description = stringResource(action.spoken, routine.name),
+                                    onClick = { perform(action, routine) { size -> buttonCenter(size, index, cardButtons.size + 1) } },
+                                )
+                            }
                             ActiveToggleButton(
                                 active = active,
                                 isActive = routine.active,
@@ -265,25 +277,15 @@ fun SavedRoutinesScreen(
                 bottomMargin = bottomReserve,
                 alignEnd = true,
             ) {
-                val addWidget = stringResource(R.string.action_add_widget)
-                val toClock = stringResource(R.string.routine_add_to_clock)
-                val archive = stringResource(R.string.routine_archive)
+                val actions = remember(cardButtons) { menuActions(cardButtons) }
+                val labels = actions.map { stringResource(it.label) }
                 CycloActionMenu(
-                    items = remember(addWidget, toClock, archive) {
-                        listOf(ActionMenuItem(addWidget), ActionMenuItem(toClock), ActionMenuItem(archive))
-                    },
+                    items = remember(labels) { labels.map { ActionMenuItem(it) } },
                     selectedIndex = -1,
                     onItemClick = { index ->
                         menuOpen = false
                         val routine = menuRoutine ?: return@CycloActionMenu
-                        when (index) {
-                            0 -> onAddWidget(routine)
-                            1 -> onAddToClock(routine)
-                            // Arquivar sai como apagar (a mesma animação), a recolher para o more-b.
-                            else -> motion.leave(routine.id, effects.animationsEnabled, effects.textures, density, view, { size ->
-                                moreButtonCenter(size)
-                            }) { onArchive(routine) }
-                        }
+                        perform(actions[index], routine) { size -> moreButtonCenter(size) }
                     },
                 )
             }
