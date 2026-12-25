@@ -30,7 +30,14 @@
             android:layout_height="match_parent"
             android:scaleType="fitXY" />
 
-        <!-- edit-routine-b e activate/deactivate-routine-b: as zonas de toque (o desenho vai no bitmap). -->
+        <!-- Os botões do cartão (até dois, Cyclo 3.4.2) e activate/deactivate-routine-b: as zonas de toque (o desenho vai no bitmap). -->
+        <FrameLayout
+            android:id="@+id/widget_action"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|start"
+            android:visibility="gone" />
+
         <FrameLayout
             android:id="@+id/widget_edit"
             android:layout_width="48dp"

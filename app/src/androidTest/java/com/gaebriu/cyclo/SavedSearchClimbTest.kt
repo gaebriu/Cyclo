@@ -18,6 +18,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gaebriu.cyclo.data.DefaultCardButtons
 import com.gaebriu.cyclo.data.Routine
 import com.gaebriu.cyclo.ui.effects.ProvideVisualEffects
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
@@ -52,6 +53,7 @@ class SavedSearchClimbTest {
                         bottomReserve = 120.dp,
                         emptyReveal = StaggeredReveal(2, startRevealed = true),
                         onEmptyShown = {},
+                        cardButtons = DefaultCardButtons,
                         onDelete = {},
                         onEdit = {},
                         onToggleActive = {},

@@ -23,7 +23,10 @@ class BedtimeAlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                val data = CycloRepository(app).data.first()
+                val repository = CycloRepository(app)
+                // O alarme de depois da meia-noite, o arranque e as mudanças de hora passam todos por aqui.
+                runCatching { repository.sweepOneTime() }
+                val data = repository.data.first()
                 if (intent.action == BedtimeReminder.ActionRemind) {
                     val routineId = intent.getLongExtra(BedtimeReminder.ExtraRoutineId, -1L)
                     val wake = intent.getLongExtra(BedtimeReminder.ExtraWakeMillis, -1L)

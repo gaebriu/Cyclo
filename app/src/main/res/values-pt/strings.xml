@@ -8,7 +8,8 @@
     <string name="undo">Anular</string>
     <string name="try_again">Tentar de novo</string>
     <string name="error_save_failed">Não conseguimos guardar as alterações</string>
-    <string name="action_edit">Editar rotina</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_remove">Remover</string>
     <string name="action_add_widget">Adicionar widget</string>
     <string name="routine_removed">Rotina removida</string>
 
@@ -62,8 +63,11 @@
     <string name="saved_empty_text">Toca em + para criares a primeira</string>
     <string name="saved_state_on">Ligada</string>
     <string name="saved_state_off">Desligada</string>
-    <string name="saved_delete">Apagar %1$s</string>
+    <string name="saved_delete">Remover %1$s</string>
     <string name="saved_edit">Editar %1$s</string>
+    <string name="saved_add_widget">Adicionar um widget de %1$s</string>
+    <string name="saved_add_to_clock">Adicionar %1$s à app de relógio</string>
+    <string name="saved_archive">Arquivar %1$s</string>
     <string name="saved_toggle">%1$s no Feed</string>
 
     <!-- Reordenar (ações do TalkBack em cada cartão das rotinas e bloco do Feed) -->
@@ -262,9 +266,34 @@
     <string name="prompt_dismissed_update">Só voltamos a mostrar isto na próxima atualização</string>
     <string name="settings_news">Novidades</string>
     <string name="news_title">Novidades do %1$s</string>
+    <!-- Cyclo 3.4.2: Settings - Routines (8151:155) e Settings - Card buttons (8165:118) -->
+    <string name="settings_routines">Rotinas</string>
+    <string name="settings_card_buttons">Botões do cartão</string>
+    <!-- "de uma só vez" ler-se-ia como "todas ao mesmo tempo": fica o nome da opção -->
+    <string name="settings_remove_one_time">Remover rotinas \"Só uma vez\"</string>
+    <string name="settings_remove_one_time_description">As rotinas \"Só uma vez\" são removidas depois da hora de acordar</string>
+    <!-- %1$s é o ícone "⋯" do more-b -->
+    <string name="card_buttons_help">Toca num botão para o passar entre o cartão e o menu %1$s. Arrasta para mudar a ordem no cartão</string>
+    <string name="card_buttons_help_widget">Adicionar widget, Arquivar e Remover não aparecem nos widgets, mesmo que estejam no cartão</string>
+    <string name="card_buttons_on_card">No cartão</string>
+    <string name="card_buttons_in_menu">No menu</string>
+    <string name="card_buttons_restore">Repor predefinições</string>
+    <string name="card_buttons_restored">Predefinições repostas</string>
+    <string name="card_buttons_full">O cartão está cheio. Passa primeiro um botão para o menu</string>
+    <string name="card_buttons_fill">Preenche os dois lugares antes de saíres</string>
+    <!-- TalkBack: o ícone "⋯" a meio da frase, o lugar vazio, as ações de cada botão e o resultado delas -->
+    <string name="card_buttons_more_icon">mais opções</string>
+    <string name="card_buttons_empty_slot">Lugar vazio</string>
+    <string name="card_buttons_move_left">Mover para a esquerda</string>
+    <string name="card_buttons_move_right">Mover para a direita</string>
+    <string name="card_buttons_to_menu">Passar para o menu</string>
+    <string name="card_buttons_to_card">Passar para o cartão</string>
+    <string name="card_buttons_now_on_card">%1$s, no cartão, %2$d de %3$d</string>
+    <string name="card_buttons_now_in_menu">%1$s, no menu</string>
+    <string name="news_card_buttons">Agora podes personalizar os botões dos cartões das rotinas</string>
+    <string name="news_one_time">As rotinas \"Só uma vez\" agora podem ser removidas depois da hora de acordar</string>
+    <string name="news_clock_feed">Agora podes adicionar rotinas à app de relógio a partir do Feed</string>
     <string name="news_battery_saver">As texturas avançadas agora ficam em pausa na poupança de bateria. Esta opção já vem ligada</string>
     <string name="news_reduce_motion">Agora podes reduzir o movimento em Aparência</string>
     <string name="news_previously">Em versões anteriores:</string>
-    <string name="news_alarms">Agora podes criar alarmes a partir das rotinas</string>
-    <string name="news_archive">Agora podes arquivar rotinas</string>
 </resources>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Wake Time Widget (Figma 244:107, 345 x 172; ver widget/BedtimeWidgets.kt): o wake-time-container
-     do Feed. Abre a 4 x 2; ao redimensionar, o cartão escala com a proporção do Figma (nunca se
-     deforma) e fica centrado no espaço. -->
+     do Feed. Sempre 4 x 2, sem redimensionar (Cyclo 3.4.2, ver widget_bedtime_info.xml). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_wake_description"
     android:initialLayout="@layout/widget_wake_time"
@@ -9,9 +8,7 @@
     android:previewLayout="@layout/widget_wake_time_preview"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="250dp"
-    android:minResizeHeight="110dp"
-    android:resizeMode="horizontal|vertical"
+    android:resizeMode="none"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"

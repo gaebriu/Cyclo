@@ -449,6 +449,11 @@ fun CycloApp(viewModel: CycloViewModel) {
         viewModel.clockResult(com.gaebriu.cyclo.reminder.ClockApp.send(context, routine)) { sendToClock(routine) }
     }
 
+    // A mensagem "Defaults restored" dos Card buttons (Cyclo 3.4.2): sai se um botão mudar, mesmo que as
+    // definições tenham fechado e voltado a abrir entretanto.
+    var cardRestoredId by remember { mutableLongStateOf(-1L) }
+    val undoLabel = stringResource(R.string.undo)
+
     // A rotina acabada de repor do arquivo (entra com zoom nas rotinas guardadas).
     var restoredId by rememberSaveable { mutableLongStateOf(-1L) }
 
@@ -726,6 +731,11 @@ fun CycloApp(viewModel: CycloViewModel) {
                         onSetAdvancedTextures = viewModel::setAdvancedTextures,
                         onSetPauseInBatterySaver = viewModel::setPauseInBatterySaver,
                         onSetReduceMotion = viewModel::setReduceMotion,
+                        onSetCardButtons = viewModel::setCardButtons,
+                        onSetRemoveOneTime = viewModel::setRemoveOneTime,
+                        onCardButtonsRefused = { viewModel.showMessage(it, isError = true, shakes = true) },
+                        onCardButtonsRestored = { text, undo -> cardRestoredId = viewModel.showMessage(text, undoLabel, action = undo) },
+                        onCardButtonsChanged = { viewModel.dismissMessage(cardRestoredId) },
                         onClose = { closeOverlay() },
                         update = updateUi,
                         onUpdateOpen = {

@@ -7,7 +7,8 @@
     <string name="undo">Undo</string>
     <string name="try_again">Try again</string>
     <string name="error_save_failed">Couldn\'t save your changes</string>
-    <string name="action_edit">Edit routine</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_remove">Remove</string>
     <string name="action_add_widget">Add widget</string>
     <string name="routine_removed">Routine removed</string>
 
@@ -61,8 +62,11 @@
     <string name="saved_empty_text">Tap + to create your first one</string>
     <string name="saved_state_on">On</string>
     <string name="saved_state_off">Off</string>
-    <string name="saved_delete">Delete %1$s</string>
+    <string name="saved_delete">Remove %1$s</string>
     <string name="saved_edit">Edit %1$s</string>
+    <string name="saved_add_widget">Add a widget for %1$s</string>
+    <string name="saved_add_to_clock">Add %1$s to your clock app</string>
+    <string name="saved_archive">Archive %1$s</string>
     <string name="saved_toggle">%1$s on the Feed</string>
 
     <!-- Reordenar (ações do TalkBack em cada cartão das rotinas e bloco do Feed) -->
@@ -276,9 +280,33 @@
     <string name="prompt_dismissed_update">We won\'t show this until the next update</string>
     <string name="settings_news">What’s new?</string>
     <string name="news_title">What’s new in %1$s</string>
+    <!-- Cyclo 3.4.2: Settings - Routines (8151:155) e Settings - Card buttons (8165:118) -->
+    <string name="settings_routines">Routines</string>
+    <string name="settings_card_buttons">Card buttons</string>
+    <string name="settings_remove_one_time">Remove one-time routines</string>
+    <string name="settings_remove_one_time_description">Routines set to \"Only once\" are removed after they run</string>
+    <!-- %1$s é o ícone "⋯" do more-b -->
+    <string name="card_buttons_help">Tap to move buttons between the card and the %1$s menu. Drag to reorder them on the card</string>
+    <string name="card_buttons_help_widget">Add widget, Archive, and Remove don\'t appear on widgets, even when they\'re on the card</string>
+    <string name="card_buttons_on_card">On the card</string>
+    <string name="card_buttons_in_menu">In the menu</string>
+    <string name="card_buttons_restore">Restore defaults</string>
+    <string name="card_buttons_restored">Defaults restored</string>
+    <string name="card_buttons_full">The card is full. Move a button to the menu first</string>
+    <string name="card_buttons_fill">Fill both slots before you leave</string>
+    <!-- TalkBack: o ícone "⋯" a meio da frase, o lugar vazio, as ações de cada botão e o resultado delas -->
+    <string name="card_buttons_more_icon">more options</string>
+    <string name="card_buttons_empty_slot">Empty slot</string>
+    <string name="card_buttons_move_left">Move left</string>
+    <string name="card_buttons_move_right">Move right</string>
+    <string name="card_buttons_to_menu">Move to the menu</string>
+    <string name="card_buttons_to_card">Move to the card</string>
+    <string name="card_buttons_now_on_card">%1$s, on the card, %2$d of %3$d</string>
+    <string name="card_buttons_now_in_menu">%1$s, in the menu</string>
+    <string name="news_card_buttons">You can now customize the buttons on routine cards</string>
+    <string name="news_one_time">Routines set to \"Only once\" can now be removed after they run</string>
+    <string name="news_clock_feed">Routines can now be added to your clock app from the Feed</string>
     <string name="news_battery_saver">Advanced textures now pause in battery saver. This is on by default</string>
     <string name="news_reduce_motion">You can now reduce motion in Appearance</string>
     <string name="news_previously">Previously added:</string>
-    <string name="news_alarms">You can now create alarms from routines</string>
-    <string name="news_archive">Routines can now be archived</string>
 </resources>

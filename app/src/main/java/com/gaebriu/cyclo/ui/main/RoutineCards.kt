@@ -149,19 +149,7 @@ internal fun RoutineCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (preview) Modifier.drawWithCache {
-                    // Pré-visualização do widget (Figma 8131:206): #101011 e um contorno tracejado (6 de traço, 6 de espaço) de 2 dp por dentro, #A3A2A7 a 15 %.
-                    val stroke = 2.dp.toPx()
-                    val fill = smoothRoundRectPath(size.width, size.height, 15.dp.toPx())
-                    val inset = stroke / 2f
-                    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 15.dp.toPx() - inset)
-                    edge.translate(Offset(inset, inset))
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
-                    onDrawBehind {
-                        drawPath(fill, CycloColors.GlassFill)
-                        drawPath(edge, CycloColors.TextSecondary.copy(alpha = 0.15f), style = Stroke(stroke, pathEffect = dash))
-                    }
-                }
+                if (preview) Modifier.dashedPreview()
                 else Modifier.cycloCard(shadowColor = if (archived) CycloColors.GlassFill.copy(alpha = 0.24f) else null, shadowBlur = 24.dp),
             ),
         content = {
@@ -199,7 +187,7 @@ internal fun RoutineCard(
                 Spacer(Modifier.height(SeparatorGap))
                 InfoRow(CycloAppIconPaths.Sunny) { BasicText(text = time, style = CycloType.CardValue) }
                 Spacer(Modifier.height(15.dp))
-                InfoRow(CycloAppIconPaths.Autorenew) {
+                InfoRow(CycloAppIconPaths.repeat(routine.repeat)) {
                     BasicText(
                         text = repeatText.first,
                         style = CycloType.CardValue,
@@ -245,6 +233,20 @@ internal fun RoutineCard(
     }
 }
 
+/** Pré-visualização de um cartão (Figma 8131:206 e 8165:118): #101011 e um contorno tracejado (6 de traço, 6 de espaço) de 2 dp por dentro, #A3A2A7 a 15 %. */
+internal fun Modifier.dashedPreview(): Modifier = drawWithCache {
+    val stroke = 2.dp.toPx()
+    val fill = smoothRoundRectPath(size.width, size.height, 15.dp.toPx())
+    val inset = stroke / 2f
+    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 15.dp.toPx() - inset)
+    edge.translate(Offset(inset, inset))
+    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
+    onDrawBehind {
+        drawPath(fill, CycloColors.GlassFill)
+        drawPath(edge, CycloColors.TextSecondary.copy(alpha = 0.15f), style = Stroke(stroke, pathEffect = dash))
+    }
+}
+
 @Composable
 private fun InfoRow(iconPath: String, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 19.dp)) {
@@ -286,17 +288,21 @@ private fun repeatSummary(routine: Routine): Pair<AnnotatedString, String> {
  */
 @Composable
 internal fun RoundActionButton(iconPath: String, description: String, onClick: () -> Unit, accent: Boolean = false) {
+    ActionButtonFrame(description = description, onClick = onClick, role = Role.Button) { RoundActionCircle(iconPath, accent) }
+}
+
+/** O desenho do [RoundActionButton], sem o toque. */
+@Composable
+internal fun RoundActionCircle(iconPath: String, accent: Boolean = false) {
     val effects = LocalVisualEffects.current
-    ActionButtonFrame(description = description, onClick = onClick, role = Role.Button) {
-        Box(
-            modifier = Modifier.size(ActionButtonSize).drawBehind {
-                if (accent) drawCircle(CycloColors.Accent)
-                else drawCircle(CycloColors.TextSecondary.copy(alpha = 0.24f), blendMode = effects.luminosity)
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
-        }
+    Box(
+        modifier = Modifier.size(ActionButtonSize).drawBehind {
+            if (accent) drawCircle(CycloColors.Accent)
+            else drawCircle(CycloColors.TextSecondary.copy(alpha = 0.24f), blendMode = effects.luminosity)
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        CycloIcon(path = iconPath, size = 15.dp, tint = CycloColors.TextPrimary)
     }
 }
 

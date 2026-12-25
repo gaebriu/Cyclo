@@ -37,10 +37,11 @@ import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloMotion
 import com.gaebriu.cyclo.ui.theme.CycloType
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // Medidas do Figma (undo-action 8119:368, redesign 3.4: 345 x 54 dp, raio 15; o texto e o ícone de
 // "Undo" (24 dp) a 15 dp das pontas).
-private val BarHeight = CycloDimens.InputHeight
+internal val BarHeight = CycloDimens.InputHeight
 private val BarRadius = 15.dp
 private val TextInset = 15.dp
 
@@ -76,9 +77,17 @@ fun CycloMessageBar(
     if (message != null) shown = message
     val latestOnDismiss by rememberUpdatedState(onDismiss)
 
+    val shake = remember { Animatable(0f) }
+    val visibleText = remember { arrayOfNulls<String>(1) }
+
     LaunchedEffect(message?.id) {
+        // A mesma mensagem com ela já à vista: fica onde está e abana (Cyclo 3.4.2).
+        val repeated = message != null && message.shakes && message.text == visibleText[0] && progress.value > 0.5f
+        visibleText[0] = message?.text
         if (message != null) {
             if (message.isError) CycloHaptics.reject(view)
+            // Outra mensagem a meio do abanão: a barra não fica torta.
+            if (repeated && effects.animationsEnabled) launch { shake.playRejectShake() } else shake.snapTo(0f)
             progress.animateTo(1f, CycloMotion.MessageSpring)
             delay(CycloMotion.MessageDurationMs)
             latestOnDismiss(message.id)
@@ -99,6 +108,7 @@ fun CycloMessageBar(
                     val p = progress.value.coerceIn(0f, 1f)
                     alpha = p
                     if (effects.animationsEnabled) translationY = (1f - progress.value) * (size.height + 24.dp.toPx())
+                    translationX = shake.value.dp.toPx()
                 }
                 .fillMaxWidth()
                 .heightIn(min = BarHeight)
