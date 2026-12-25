@@ -38,6 +38,8 @@ class AppMessage(
     val actionLabel: String? = null,
     val action: (() -> Unit)? = null,
     val isError: Boolean = false,
+    /** Repetida com a mesma já à vista, a barra abana em vez de entrar outra vez (Cyclo 3.4.2). */
+    val shakes: Boolean = false,
 )
 
 /** Os dados da app e tudo o que os muda. As escritas que falham mostram o erro com "Try again". */
@@ -54,8 +56,10 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun string(id: Int) = getApplication<Application>().getString(id)
 
-    fun showMessage(text: String, actionLabel: String? = null, isError: Boolean = false, action: (() -> Unit)? = null) {
-        _message.value = AppMessage(++nextMessageId, text, actionLabel, action, isError)
+    /** Devolve o id, para quem a quiser tirar antes do tempo ([dismissMessage]). */
+    fun showMessage(text: String, actionLabel: String? = null, isError: Boolean = false, shakes: Boolean = false, action: (() -> Unit)? = null): Long {
+        _message.value = AppMessage(++nextMessageId, text, actionLabel, action, isError, shakes)
+        return nextMessageId
     }
 
     fun dismissMessage(id: Long) {
@@ -223,6 +227,12 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun markOpened() {
         val current = data.value ?: return
+        // Com a app à vista à meia-noite, a mudança do dia não espera pelo alarme.
+        val day = LocalDate.now()
+        if (current.removeOneTime && sweptDay != day) {
+            sweptDay = day
+            viewModelScope.launch { runCatching { repository.sweepOneTime() } }
+        }
         if (!current.onboarded) return
         // O dia da Cyclo de agora já começou sempre (começa à hora de acordar): abrir conta para ele.
         val today = cycloDay(current.routines, java.time.LocalDateTime.now())
@@ -307,6 +317,13 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
 
     /** O que se mediu do desenho nesta abertura da app (o cyclo-running-slow). */
     val slowRendering = SlowRendering()
+
+    /** O último dia em que se viram as "Only once" que já passaram (ver [markOpened]). */
+    private var sweptDay: LocalDate? = null
+
+    /** Settings → Routines (Cyclo 3.4.2). */
+    fun setCardButtons(buttons: List<CardAction>) = write { repository.setCardButtons(buttons) }
+    fun setRemoveOneTime(on: Boolean) = write { repository.setRemoveOneTime(on) }
 
     /** "Hydration" (Settings → Reminders, Cyclo 3.1). */
     fun setHydrationReminder(on: Boolean) = write { repository.setHydrationReminder(on) }

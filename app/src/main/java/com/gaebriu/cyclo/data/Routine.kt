@@ -44,12 +44,7 @@ data class Routine(
      */
     fun nextWake(now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? {
         if (!active) return null
-        if (repeat == RepeatOption.JustOnce) {
-            val anchor = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(anchorMillis), zone)
-            var wake = anchor.toLocalDate().atTime(wakeHour, wakeMinute)
-            if (!wake.isAfter(anchor)) wake = wake.plusDays(1)
-            return wake.takeIf { it.isAfter(now) }
-        }
+        if (repeat == RepeatOption.JustOnce) return onceWake(zone).takeIf { it.isAfter(now) }
         val mask = repeatMask
         if (mask == 0) return null
         // Hoje (se a hora ainda não passou) ou um dos próximos 7 dias.
@@ -59,6 +54,13 @@ data class Routine(
             if (wake.isAfter(now) && mask and date.weekdayBit() != 0) return wake
         }
         return null
+    }
+
+    /** A única hora de acordar de uma "Only once": a primeira depois de [anchorMillis]. */
+    fun onceWake(zone: ZoneId): LocalDateTime {
+        val anchor = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(anchorMillis), zone)
+        val wake = anchor.toLocalDate().atTime(wakeHour, wakeMinute)
+        return if (wake.isAfter(anchor)) wake else wake.plusDays(1)
     }
 
     companion object {
@@ -308,6 +310,13 @@ data class CycloData(
      * Preferência do aparelho: não vai nas cópias.
      */
     val autoBackup: Boolean = false,
+    /** Os dois botões do cartão das rotinas guardadas (Cyclo 3.4.2). Vão nas cópias. */
+    val cardButtons: List<CardAction> = DefaultCardButtons,
+    /**
+     * "Remove one-time routines" (Cyclo 3.4.2): as "Only once" ligadas saem quando acaba o dia em que
+     * acordaram (ver [oneTimeSweep]). Desligado de omissão. Vai nas cópias.
+     */
+    val removeOneTime: Boolean = false,
 )
 
 /** Idades aceites na caixa da idade. */

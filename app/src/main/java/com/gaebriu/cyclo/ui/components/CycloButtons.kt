@@ -47,7 +47,7 @@ fun CycloSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier =
 )
 
 @Composable
-private fun FilledButton(
+internal fun FilledButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -56,6 +56,9 @@ private fun FilledButton(
     style: TextStyle,
     color: Color,
     blend: BlendMode,
+    haptic: Boolean = true,
+    // Lida só ao desenhar: apagar o botão não recompõe quem o usa.
+    fade: () -> Float = { 1f },
 ) {
     Box(
         modifier = modifier
@@ -63,14 +66,14 @@ private fun FilledButton(
             // Com letra grande o texto pode passar a duas linhas e o botão cresce.
             .heightIn(min = height)
             // O toque (zoom out + háptico) vem ANTES de desenhar, para o desenho também encolher.
-            .cycloPressable(onClick = onClick, enabled = enabled)
+            .cycloPressable(onClick = onClick, enabled = enabled, haptic = haptic)
             .drawWithCache {
                 val shape = smoothRoundRectPath(size.width, size.height, CycloDimens.InputRadius.toPx())
-                onDrawBehind { drawPath(shape, color, blendMode = blend) }
+                onDrawBehind { drawPath(shape, color, alpha = fade(), blendMode = blend) }
             },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text = text, style = style)
+        BasicText(text = text, style = style, color = { style.color.copy(alpha = style.color.alpha * fade()) })
     }
 }
 
@@ -100,12 +103,13 @@ fun CycloRoundButton(
     accent: Boolean = false,
     enabled: Boolean = true,
     press: PressState = rememberPressState(),
+    haptic: Boolean = true,
     icon: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
             .size(CycloDimens.RoundButtonSize)
-            .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale, press = press)
+            .cycloPressable(onClick = onClick, enabled = enabled, haptic = haptic, pressedScale = CycloMotion.IconButtonPressScale, press = press)
             .semantics { this.contentDescription = contentDescription }
             .then(if (accent) Modifier.accentCircle() else Modifier.cycloGlassPill(CycloDimens.RoundButtonSize / 2)),
         contentAlignment = Alignment.Center,

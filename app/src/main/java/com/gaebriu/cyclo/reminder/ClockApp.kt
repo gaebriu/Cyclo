@@ -15,13 +15,19 @@ import com.gaebriu.cyclo.data.Routine
 object ClockApp {
     enum class Result { Sent, Missing, Failed }
 
-    fun send(context: Context, routine: Routine): Result {
+    /** O pedido à app de relógio: o da app e o do botão do Routine Widget (Cyclo 3.4.2). */
+    internal fun intent(routine: Routine): Intent {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, routine.wakeHour)
             .putExtra(AlarmClock.EXTRA_MINUTES, routine.wakeMinute)
             .putExtra(AlarmClock.EXTRA_MESSAGE, routine.name)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         alarmDays(routine.repeatMask)?.let { intent.putExtra(AlarmClock.EXTRA_DAYS, it) }
+        return intent
+    }
+
+    fun send(context: Context, routine: Routine): Result {
+        val intent = intent(routine)
         if (intent.resolveActivity(context.packageManager) == null) return Result.Missing
         return try {
             context.startActivity(intent)

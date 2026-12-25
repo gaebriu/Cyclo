@@ -42,6 +42,8 @@ class BackupTest {
             DailyLog(LocalDate.of(2026, 10, 29), opened = false),
         ),
         feedOrder = listOf(FeedSection.Feeling, FeedSection.Caffeine, FeedSection.Water, FeedSection.SleepFactors),
+        cardButtons = listOf(CardAction.AddToClock, CardAction.Edit),
+        removeOneTime = true,
     )
     private val exportedAt = Instant.parse("2026-11-02T21:00:00Z")
 
@@ -60,6 +62,34 @@ class BackupTest {
         assertEquals(exportedAt, c.exportedAt)
         assertEquals(data.feedOrder, c.feedOrder)
         assertEquals(data.trackingOrder, c.trackingOrder)
+        assertEquals(data.cardButtons, c.cardButtons)
+        assertEquals(true, c.removeOneTime)
+    }
+
+    /** Cyclo 3.4.2: campos opcionais, sem subir a versão. Sem eles ou estragados, os de omissão. */
+    @Test
+    fun cardButtonsAndOneTimeAreOptional() {
+        assertEquals(2, BackupFormatVersion)
+        fun edited(change: (org.json.JSONObject) -> Unit): BackupContents {
+            val root = org.json.JSONObject(buildBackupJson(data, exportedAt, "beta-3.4.2"))
+            change(root.getJSONObject("data").getJSONObject("settings"))
+            return valid(root.toString())
+        }
+        val old = edited {
+            it.remove("cardButtons")
+            it.remove("removeOneTimeRoutines")
+        }
+        assertEquals(DefaultCardButtons, old.cardButtons)
+        assertEquals(false, old.removeOneTime)
+        listOf(listOf("Edit", "Edit"), listOf("Edit", "Share"), listOf("Edit"), listOf("Edit", "Remove", "Archive")).forEach { names ->
+            assertEquals(DefaultCardButtons, edited { it.put("cardButtons", org.json.JSONArray(names)) }.cardButtons)
+        }
+        val broken = edited {
+            it.put("cardButtons", "Edit")
+            it.put("removeOneTimeRoutines", "maybe")
+        }
+        assertEquals(DefaultCardButtons, broken.cardButtons)
+        assertEquals(false, broken.removeOneTime)
     }
 
     /** Exportar o que se repôs dá a mesma cópia (fora a hora e a versão): nada se perde em vários ciclos. */
@@ -68,6 +98,7 @@ class BackupTest {
         fun restored(c: BackupContents) = data.copy(
             routines = c.routines, dailyLog = c.dailyLog, history = c.history!!, age = c.age,
             chronotype = c.chronotype!!, fallAsleep = c.fallAsleep!!, feedOrder = c.feedOrder!!, trackingOrder = c.trackingOrder!!,
+            cardButtons = c.cardButtons, removeOneTime = c.removeOneTime,
         )
         val first = buildBackupJson(data, exportedAt, "x")
         var json = first

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -55,10 +56,12 @@ fun rememberChromeHide(): ChromeHide {
 /**
  * Vê os gestos do contentor: um arrasto vertical, para cima ou para baixo (passado o touch slop, mais
  * vertical do que horizontal), esconde os botões até o último dedo levantar. Não consome nada.
+ * Um gesto que comece onde [ignores] (ex.: num botão que se arrasta) não conta.
  */
-fun Modifier.trackChromeHide(state: ChromeHide): Modifier = pointerInput(state) {
+fun Modifier.trackChromeHide(state: ChromeHide, ignores: (Offset) -> Boolean = { false }): Modifier = pointerInput(state) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (ignores(down.position)) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop
         var hiding = false
         while (true) {

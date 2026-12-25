@@ -38,6 +38,7 @@ object CycloSync {
         val app = context.applicationContext
         BedtimeReminder.ensureChannel(app)
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            runCatching { CycloRepository(app).sweepOneTime() }
             var lastChange = 0L
             var first = true
             CycloRepository(app).data
@@ -62,7 +63,11 @@ object CycloSync {
     fun refresh(context: Context) {
         val app = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            runCatching { apply(app, CycloRepository(app).data.first(), animateWidgets = false) }
+            runCatching {
+                val repository = CycloRepository(app)
+                repository.sweepOneTime()
+                apply(app, repository.data.first(), animateWidgets = false)
+            }
         }
     }
 

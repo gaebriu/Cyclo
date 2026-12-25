@@ -2,7 +2,6 @@
 
 import androidx.compose.runtime.Immutable
 import com.gaebriu.cyclo.ui.routine.RepeatOption
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -27,12 +26,7 @@ import kotlin.math.roundToInt
 /** Quando esta rotina acorda o utilizador no dia [date] (null = não acorda nesse dia, ou está desligada). */
 fun Routine.wakeOn(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? {
     if (!active) return null
-    if (repeat == RepeatOption.JustOnce) {
-        val anchor = LocalDateTime.ofInstant(Instant.ofEpochMilli(anchorMillis), zone)
-        var wake = anchor.toLocalDate().atTime(wakeHour, wakeMinute)
-        if (!wake.isAfter(anchor)) wake = wake.plusDays(1)
-        return wake.takeIf { it.toLocalDate() == date }
-    }
+    if (repeat == RepeatOption.JustOnce) return onceWake(zone).takeIf { it.toLocalDate() == date }
     return date.atTime(wakeHour, wakeMinute).takeIf { repeatMask and date.weekdayBit() != 0 }
 }
 

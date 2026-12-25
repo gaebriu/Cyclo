@@ -21,6 +21,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private val Context.cycloDataStore: DataStore<Preferences> by preferencesDataStore(name = "cyclo")
 
@@ -64,6 +65,15 @@ private val ReduceMotionKey = booleanPreferencesKey("reduce_motion")
 
 /** O lembrete "Hydration" (Cyclo 3.1); sem valor guardado, desligado. */
 private val HydrationReminderKey = booleanPreferencesKey("hydration_reminder")
+
+/** Os botões do cartão das rotinas (Cyclo 3.4.2): os nomes separados por vírgulas. */
+private val CardButtonsKey = stringPreferencesKey("card_buttons")
+
+/** "Remove one-time routines" (Cyclo 3.4.2); sem valor guardado, desligado. */
+private val RemoveOneTimeKey = booleanPreferencesKey("remove_one_time")
+
+/** O último dia tratado pelo [oneTimeSweep] (aaaa-mm-dd). Fica no aparelho. */
+private val OneTimeCheckedKey = stringPreferencesKey("one_time_checked")
 
 /** "Automatic backups" (Cyclo 3.1); sem valor guardado, desligado. Fica no aparelho. */
 private val AutoBackupKey = booleanPreferencesKey("auto_backup")
@@ -137,6 +147,8 @@ class CycloRepository(context: Context) {
                 trackingOrder = prefs[TrackingOrderKey]?.let(TrackingOrderMemo::of) ?: DefaultTrackingOrder,
                 history = prefs.history(),
                 lastRunVersion = prefs[LastRunVersionKey],
+                cardButtons = prefs[CardButtonsKey]?.let { parseCardButtons(it.split(',')) } ?: DefaultCardButtons,
+                removeOneTime = prefs[RemoveOneTimeKey] ?: false,
             )
         }
         // Ler e montar os dados (JSON) fora da thread principal: antes, cada escrita lia-os nela.
@@ -157,6 +169,28 @@ class CycloRepository(context: Context) {
 
     suspend fun setReduceMotion(on: Boolean) {
         store.edit { prefs -> prefs[ReduceMotionKey] = on }
+    }
+
+    suspend fun setCardButtons(buttons: List<CardAction>) {
+        store.edit { prefs -> prefs.setCardButtons(buttons) }
+    }
+
+    /** Ligar marca o dia de hoje como tratado: nada sai neste momento (ver [oneTimeSweep]). */
+    suspend fun setRemoveOneTime(on: Boolean) {
+        store.edit { prefs -> prefs.setRemoveOneTime(on) }
+    }
+
+    /** Tira as "Only once" cujo dia já acabou, se a opção estiver ligada ([oneTimeSweep]). */
+    suspend fun sweepOneTime() {
+        store.edit { prefs ->
+            if (prefs[RemoveOneTimeKey] != true) return@edit
+            val routines = prefs.routines()
+            val today = LocalDate.now()
+            val checked = prefs[OneTimeCheckedKey]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val kept = oneTimeSweep(routines, checked, today, ZoneId.systemDefault()) ?: return@edit
+            if (kept.size != routines.size) prefs.setRoutines(kept)
+            prefs[OneTimeCheckedKey] = today.toString()
+        }
     }
 
     suspend fun setHydrationReminder(on: Boolean) {
@@ -231,6 +265,9 @@ class CycloRepository(context: Context) {
             // Cyclo 3.2.2: os interruptores dos lembretes já não vêm na cópia (ficam os do aparelho).
             contents.feedOrder?.let { order -> prefs[FeedOrderKey] = normalizeFeedOrder(order).joinToString(",") { it.name } }
             contents.trackingOrder?.let { order -> prefs[TrackingOrderKey] = normalizeTrackingOrder(order).joinToString(",") { it.name } }
+            // Cyclo 3.4.2: uma cópia sem estes campos repõe os de omissão.
+            prefs.setCardButtons(contents.cardButtons)
+            prefs.setRemoveOneTime(contents.removeOneTime)
             // Cópias sem histórico (formato 1, antes da Beta 2.0) não apagam o que já há.
             contents.history?.let { prefs.setHistory(it) }
         }
@@ -257,8 +294,11 @@ class CycloRepository(context: Context) {
     /** Muda o que se escolheu numa rotina já guardada (ligada ou desligada, fica como estava). */
     suspend fun updateRoutine(id: Long, draft: RoutineDraft, nowMillis: Long) {
         store.edit { prefs ->
+            val routines = prefs.routines()
             prefs.setRoutines(
-                prefs.routines().map { if (it.id == id) draft.toRoutine(id, nowMillis).copy(active = it.active) else it },
+                // Uma "Only once" pode sair (oneTimeSweep) com o editor aberto: guardar volta a pô-la.
+                if (routines.none { it.id == id }) routines + draft.toRoutine(id, nowMillis)
+                else routines.map { if (it.id == id) draft.toRoutine(id, nowMillis).copy(active = it.active) else it },
             )
         }
     }
@@ -374,6 +414,15 @@ private fun RoutineDraft.toRoutine(id: Long, nowMillis: Long) = Routine(
     active = true,
     anchorMillis = nowMillis,
 )
+
+private fun MutablePreferences.setCardButtons(buttons: List<CardAction>) {
+    this[CardButtonsKey] = buttons.joinToString(",") { it.name }
+}
+
+private fun MutablePreferences.setRemoveOneTime(on: Boolean) {
+    this[RemoveOneTimeKey] = on
+    if (on) this[OneTimeCheckedKey] = LocalDate.now().toString() else remove(OneTimeCheckedKey)
+}
 
 private fun Preferences.routines(): List<Routine> = this[RoutinesKey]?.let(RoutinesMemo::of).orEmpty()
 
