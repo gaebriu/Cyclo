@@ -20,23 +20,26 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaebriu.cyclo.R
+import com.gaebriu.cyclo.data.CardAction
 import com.gaebriu.cyclo.data.Routine
+import com.gaebriu.cyclo.data.widgetActions
 import com.gaebriu.cyclo.ui.components.CycloPrimaryButton
 import com.gaebriu.cyclo.ui.components.IntroIconHeader
 import com.gaebriu.cyclo.ui.components.cycloPressable
-import com.gaebriu.cyclo.ui.icons.CycloAppIconPaths
 import com.gaebriu.cyclo.ui.icons.CycloHeaderIcons
 import com.gaebriu.cyclo.ui.main.ActiveToggleButton
 import com.gaebriu.cyclo.ui.main.RoundActionButton
 import com.gaebriu.cyclo.ui.main.RoutineCard
+import com.gaebriu.cyclo.ui.main.icon
 import com.gaebriu.cyclo.ui.routine.RepeatSelection
 import com.gaebriu.cyclo.ui.theme.CycloDimens
 import com.gaebriu.cyclo.ui.theme.CycloType
 
 /**
  * Introduction 5 (Cyclo 3.2.9, Figma 13:132): "Add it to your home screen?". Mostra a rotina como
- * vai ficar no widget (routine widget - preview) e o botão "Add widget" por baixo; tocar em
- * qualquer um dos dois pede ao ecrã principal para fixar o widget ([onAddWidget]).
+ * vai ficar no widget (routine widget - preview), com os mesmos botões ([widgetActions]), e o botão
+ * "Add widget" por baixo; tocar em qualquer um dos dois pede ao ecrã principal para fixar o widget
+ * ([onAddWidget]).
  *
  * Só aparece no tutorial e ao criar uma rotina; a editar uma rotina guardada o editor acaba no 4.
  */
@@ -46,6 +49,7 @@ fun Introduction5Page(
     wakeHour: Int,
     wakeMinute: Int,
     repeat: RepeatSelection,
+    cardButtons: List<CardAction>,
     modifier: Modifier = Modifier,
     iconMotion: com.gaebriu.cyclo.ui.components.IconMotion? = null,
     onAddWidget: () -> Unit = {},
@@ -97,7 +101,9 @@ fun Introduction5Page(
                     },
             ) {
                 RoutineCard(routine = routine, preview = true) {
-                    RoundActionButton(iconPath = CycloAppIconPaths.Edit, description = addLabel, onClick = onAddWidget)
+                    widgetActions(cardButtons).forEach { action ->
+                        RoundActionButton(iconPath = action.icon, description = addLabel, onClick = onAddWidget)
+                    }
                     ActiveToggleButton(active = { 1f }, isActive = true, description = addLabel, onClick = onAddWidget)
                 }
             }

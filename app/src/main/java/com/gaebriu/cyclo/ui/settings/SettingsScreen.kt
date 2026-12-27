@@ -177,6 +177,9 @@ private val RowGap = 15.dp
 /** No Sleep profile, as linhas ficam a 14 dp umas das outras. */
 private val SleepRowGap = 14.dp
 
+/** No News (Cyclo 3.4.3), o conteúdo começa mais abaixo do que nas outras páginas (34 dp em vez de 24). */
+private val NewsExtraTop = 10.dp
+
 /** As linhas do Format & Language têm 48 dp; as outras, [CycloDimens.RowHeight]. */
 private val FormatRowHeight = 48.dp
 
@@ -1459,26 +1462,31 @@ private const val AgeCheckPath =
  */
 @Composable
 private fun NewsList() {
+    Spacer(Modifier.height(NewsExtraTop))
+    NewsItem(R.string.news_quality_of_life, CycloAppIconPaths.Mood)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_bug_fixes, CycloAppIconPaths.FrameBug)
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
+    Spacer(Modifier.height(14.dp))
+    BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
+    Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_card_buttons)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_one_time)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_clock_feed)
-    Spacer(Modifier.height(14.dp))
-    Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
-    Spacer(Modifier.height(14.dp))
-    BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_battery_saver)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_reduce_motion)
 }
 
-/** Uma novidade: o "add" de 15 dp #A3A2A7, ao centro da altura do texto, e 6 dp depois o texto. */
+/** Uma novidade: o [icon] de 15 dp #A3A2A7 (o "add", se não for outro), ao centro da altura do texto, e 6 dp depois o texto. */
 @Composable
-private fun NewsItem(@StringRes text: Int) {
+private fun NewsItem(@StringRes text: Int, icon: String = CycloAppIconPaths.AddSmall) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CycloIcon(path = CycloAppIconPaths.AddSmall, size = 15.dp, tint = CycloColors.TextSecondary)
+        CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary)
         Spacer(Modifier.width(6.dp))
         BasicText(text = stringResource(text), style = CycloType.CardValue)
     }

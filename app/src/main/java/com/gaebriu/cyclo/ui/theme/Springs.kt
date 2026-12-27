@@ -163,6 +163,12 @@ object CycloSprings {
     val MoodSettle = CycloSpring(response = 0.36f, dampingFraction = 0.86f)
 
     /**
+     * A mesma bola lançada contra uma ponta com mais força do que o caminho até lá consegue travar
+     * (Cyclo 3.4.3): mais firme e sem ressalto, começa a travar logo e chega à ponta já devagar.
+     */
+    val MoodSettleEnd = CycloSpring(response = 0.3f, dampingFraction = 1f)
+
+    /**
      * A bola do medidor a crescer quando se segura e a voltar ao largar (Beta 2.2: firme, sem o
      * tremor da 0,66 de antes).
      */
@@ -180,15 +186,17 @@ object CycloSprings {
 
     /**
      * O sol do Introduction 2 a seguir as rodas da hora (Beta 2.2): vai atrás delas com algum peso
-     * (não colado ao dedo) e, quando a roda pára, chega e passa um nadinha antes de assentar.
+     * (não colado ao dedo) e, quando a roda pára, chega e passa um nadinha antes de assentar. Cyclo
+     * 3.4.3: 0,42 s (era 0,55), para a velocidade do sol se ler como a da roda e parar com ela.
      */
-    val SunFollow = CycloSpring(response = 0.55f, dampingFraction = 0.8f)
+    val SunFollow = CycloSpring(response = 0.42f, dampingFraction = 0.86f)
 
     /**
-     * A roda da hora a assentar num valor quando se larga devagar (ou com os botões do TalkBack):
-     * rápida e firme, a parte da velocidade do dedo (Beta 2.2; antes a 0,8 da rigidez média).
+     * As horas e os minutos a assentar num valor quando se largam devagar (ou com os botões do
+     * TalkBack). Cyclo 3.4.3: a mola do ScrollField do Material 3 Expressive (rigidez 400, sem
+     * ressalto), mais calma do que a de antes (0,24 s e 0,86).
      */
-    val PickerSettle = CycloSpring(response = 0.24f, dampingFraction = 0.86f)
+    val PickerSettle = fromStiffness(Spring.StiffnessMediumLow, Spring.DampingRatioNoBouncy)
 
     /**
      * A entrada do Feed (Beta 2.2): o brilho do topo a nascer, lento e sem ressalto, e cada bloco

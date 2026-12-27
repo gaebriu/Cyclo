@@ -418,6 +418,9 @@ internal class RoutineCardMotion(
     val filtered = CardExitState(graphicsContext)
     private val layers = HashMap<Long, GraphicsLayer>()
     private val cards = HashMap<Long, LayoutCoordinates>()
+
+    /** Um modificador por cartão, sempre o mesmo: recompor a lista (uma letra na pesquisa) não o redesenha. */
+    private val modifiers = HashMap<Long, Modifier>()
     var overlay: LayoutCoordinates? = null
 
     /** Os cartões a sair, à espera de saírem da lista: não se desenham (a saída desenha-os). */
@@ -436,25 +439,28 @@ internal class RoutineCardMotion(
     fun forget(current: Set<Long>) {
         layers.entries.removeAll { (id, layer) -> (id !in current).also { gone -> if (gone) graphicsContext.releaseGraphicsLayer(layer) } }
         cards.keys.retainAll(current)
+        modifiers.keys.retainAll(current)
     }
 
     /** O cartão [id] desenha-se na sua camada (que a saída usa) e fica escondido enquanto sai. */
-    fun card(id: Long): Modifier = Modifier
-        .graphicsLayer { alpha = if (id in exiting) 0f else 1f }
-        .onGloballyPositioned { cards[id] = it }
-        .drawWithContent {
-            val layer = layers.getOrPut(id) { graphicsContext.createGraphicsLayer() }
-            layer.record { this@drawWithContent.drawContent() }
-            drawLayer(layer)
-        }
+    fun card(id: Long): Modifier = modifiers.getOrPut(id) {
+        Modifier
+            .graphicsLayer { alpha = if (id in exiting) 0f else 1f }
+            .onGloballyPositioned { cards[id] = it }
+            .drawWithContent {
+                val layer = layers.getOrPut(id) { graphicsContext.createGraphicsLayer() }
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            }
+    }
 
     /** Os cartões que a pesquisa deixa de fora: recolhem no lugar enquanto os outros sobem. */
     fun filterOut(ids: Collection<Long>, animate: Boolean, density: Density) {
         ids.forEach { id ->
             val card = cards[id]?.takeIf { it.isAttached } ?: return@forEach
             val host = overlay?.takeIf { it.isAttached } ?: return@forEach
-            // A camada passa a ser da saída (um cartão que volte tem outra).
-            val layer = layers.remove(id) ?: return@forEach
+            // O cartão continua composto e a camada é dele: a saída só a desenha.
+            val layer = layers[id] ?: return@forEach
             val center = Offset(card.size.width / 2f, card.size.height / 2f)
             val exit = filtered.start(layer, card.size, host.localPositionOf(card, Offset.Zero), center, blur = false, density = density, shrink = animate)
             scope.launch {
@@ -462,7 +468,6 @@ internal class RoutineCardMotion(
                     exit.progress.animateTo(1f, CycloSprings.CardCollapse.float)
                 } finally {
                     filtered.finish(exit)
-                    graphicsContext.releaseGraphicsLayer(layer)
                 }
             }
         }
@@ -569,15 +574,15 @@ internal class ReturningCards {
 /**
  * Um cartão que volta: zoom de 90 % com opacidade, e a mola [CycloSprings.PopIn] passa um pouco do
  * tamanho final e volta (overshoot controlado), com o háptico a acompanhar. Espera por [ready] (3.2.9:
- * a reposta do arquivo só entra quando a página do arquivo já desceu). Sem [haptic], os que a pesquisa
- * volta a mostrar. Sem animações completas, só a opacidade.
+ * a reposta do arquivo só entra quando a página do arquivo já desceu). Os que a pesquisa esconde
+ * ([shown] falso) entram da mesma maneira ao voltar, sem háptico. Sem animações completas, só a opacidade.
  */
 @Composable
 internal fun PoppingIn(
     entering: Boolean,
     onStarted: () -> Unit,
     ready: () -> Boolean = { true },
-    haptic: Boolean = true,
+    shown: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val effects = LocalVisualEffects.current
@@ -585,11 +590,15 @@ internal fun PoppingIn(
     val pop = remember { Animatable(if (entering) 0f else 1f) }
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestReady by rememberUpdatedState(ready)
-    LaunchedEffect(Unit) {
-        if (pop.value < 1f) {
+    LaunchedEffect(shown) {
+        if (!shown) {
+            pop.snapTo(0f)
+        } else if (pop.value < 1f) {
             snapshotFlow { latestReady() }.first { it }
-            latestOnStarted()
-            if (haptic && effects.animationsEnabled) CycloHaptics.popIn(view)
+            if (entering) {
+                latestOnStarted()
+                if (effects.animationsEnabled) CycloHaptics.popIn(view)
+            }
             pop.animateTo(1f, (if (effects.animationsEnabled) CycloSprings.PopIn else CycloSprings.Gentle).float)
         }
     }

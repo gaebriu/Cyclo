@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import com.gaebriu.cyclo.ui.theme.rubberBand
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -69,6 +70,7 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * O medidor de pontos do Cyclo: o emotion-meter do Feed ("How are you feeling tonight?", 6020:277) e
@@ -86,6 +88,11 @@ import kotlin.math.roundToInt
  *   com a velocidade do dedo ([CycloSprings.MoodSettle]: assenta com peso, sem ressalto de
  *   brinquedo). Tocar num sítio leva a bola para o ponto mais perto. Começa sempre onde está
  *   desenhada (a meio de uma mola, se for o caso) e não salta para o dedo.
+ * - Limite (Cyclo 3.4.3): a bola fica sempre inteira dentro do medidor, também a crescer e a esticar. O
+ *   que passa das pontas (o dedo ou o ressalto da mola) aperta-se no espaço que sobra até à borda.
+ * - Pontas: a bola não bate, trava. A resistência começa no último passo ([meterEnds]), um lançamento
+ *   que passaria da ponta usa uma mola que trava mais cedo ([meterSettleSpring]) e o que ainda sobra
+ *   comprime a bola contra a borda ([MaxPress]), o contrário do esticão.
  * - Peso: a bola cresce um pouco enquanto se segura e, a andar, estica no sentido do movimento e
  *   achata (gel, como os botões; até [MaxStretch]), proporcional à velocidade a que se mexe mesmo.
  * - Háptico: um tique quando a bola DESENHADA passa ou chega a um ponto (também durante a mola e
@@ -123,7 +130,7 @@ fun CycloMeter(
     // [step] e [stored] são posições no ecrã (0 = esquerda); o valor guardado é o espelho delas.
     val stored = last - (value * last).roundToInt().coerceIn(0, last)
     var step by remember { mutableIntStateOf(stored) }
-    // A posição da bola (0 a 1; passa um pouco das pontas com a resistência e a mola).
+    // A posição da bola antes do limite das pontas (0 a 1; a mola pode passar): ver drawnPosition.
     val ball = remember { Animatable(stored / last.toFloat()) }
     // Enquanto o dedo arrasta, a bola está no dedo ([dragFinger]) mais a distância a que estava
     // dele quando o arrasto começou ([grabOffset], que se fecha sozinha em poucos fotogramas): sem
@@ -143,7 +150,8 @@ fun CycloMeter(
     )
     val stretch = remember { mutableFloatStateOf(0f) }
     // Sem animações completas, a bola assenta sem ressalto.
-    val settleSpring = if (effects.animationsEnabled) CycloMotion.MoodSettleSpring else CycloSprings.SheetClose.precise
+    fun settleSpring(from: Float, target: Float, velocity: Float) =
+        if (effects.animationsEnabled) meterSettleSpring(from, target, velocity) else CycloSprings.SheetClose.precise
     // A última escolha feita aqui (e quando): um valor guardado mais antigo que chegue depois (duas
     // escolhas seguidas) não leva a bola para trás.
     var localStep by remember { mutableIntStateOf(-1) }
@@ -161,7 +169,7 @@ fun CycloMeter(
         if (!dragging && stored != step) {
             step = stored
             latestOnStepChange(last - stored)
-            ball.animateTo(stored / last.toFloat(), settleSpring)
+            ball.animateTo(stored / last.toFloat(), settleSpring(ball.value, stored / last.toFloat(), 0f))
         }
     }
 
@@ -187,7 +195,7 @@ fun CycloMeter(
             try {
                 ball.snapTo(from)
                 dragging = false
-                ball.animateTo(target, settleSpring, initialVelocity = velocity)
+                ball.animateTo(target, settleSpring(from, target, velocity), initialVelocity = velocity)
             } finally {
                 // Também se um arrasto novo interromper a mola (grava-se depois a escolha dele).
                 onValueChange(1f - target)
@@ -197,15 +205,30 @@ fun CycloMeter(
 
     /**
      * A posição da bola enquanto o dedo arrasta: o dedo com o encaixe suave dos pontos
-     * ([meterDetent]) mais o que falta fechar da distância inicial, com resistência para lá das pontas.
+     * ([meterDetent]) mais o que falta fechar da distância inicial, com resistência nas pontas.
      */
     fun dragPosition(): Float = rubberBandFraction(meterDetent(dragFinger, last) + grabOffset)
 
-    /** Onde a bola está desenhada agora. */
-    fun drawnPosition(): Float = if (dragging) dragPosition() else ball.value
+    /** Onde o dedo ou a mola têm a bola, antes do limite das pontas. */
+    fun freePosition(): Float = if (dragging) dragPosition() else ball.value
 
     val ballInset = with(density) { 11.5.dp.toPx() }
+    val ballDiameter = with(density) { BallDiameter.toPx() }
     val trackWidth = remember { mutableFloatStateOf(0f) }
+
+    /** A forma da bola agora: esticada pela velocidade (até 1) menos o que está comprimida contra a borda. */
+    fun ballShape(): Float {
+        if (!effects.animationsEnabled) return 0f
+        val beyondDp = (abs(freePosition() - 0.5f) - 0.5f).coerceAtLeast(0f) * trackWidth.floatValue / density.density
+        return stretch.floatValue - MaxPress * rubberBand(beyondDp / HalfPressDp, 1f, 1f)
+    }
+
+    /** A largura da bola agora, já crescida e esticada ou comprimida. */
+    fun ballWidth(): Float = ballDiameter * ballScale.value * (1f + MaxStretch * ballShape())
+
+    /** Onde a bola está desenhada agora: sempre inteira dentro do medidor. */
+    fun drawnPosition(): Float =
+        rubberBandFraction(freePosition(), (ballInset - ballWidth() / 2f) / trackWidth.floatValue.coerceAtLeast(1f), 1f)
 
     // O movimento da bola, fotograma a fotograma, enquanto ela anda: a velocidade a que se mexe
     // mesmo (filtrada), que dá o esticão, e os tiques quando passa ou chega a um ponto. Parado,
@@ -299,7 +322,7 @@ fun CycloMeter(
                         ) { offset ->
                             val trackPx = (size.width - 2f * ballInset).coerceAtLeast(1f)
                             setStep((((offset.x - ballInset) / trackPx).coerceIn(0f, 1f) * last).roundToInt())
-                            settle(drawnPosition())
+                            settle(freePosition())
                         }
                     }
                     .pointerInput(Unit) {
@@ -314,7 +337,7 @@ fun CycloMeter(
                             tracker.addPointerInputChange(start)
                             // A mola anterior pára já (antes, ao acabar, devolvia a bola a meio do arrasto).
                             settleJob?.cancel()
-                            val shown = drawnPosition()
+                            val shown = freePosition()
                             val finger = rawFractionAt(start.position.x)
                             dragFinger = finger
                             // Medida a partir do dedo já com o encaixe: a bola não salta no primeiro frame.
@@ -342,10 +365,8 @@ fun CycloMeter(
                 val y = size.height / 2f
                 // Enquanto arrasta: o dedo mais o que falta fechar da distância inicial (lido aqui, a cada fotograma).
                 val center = Offset(lerp(ballInset, size.width - ballInset, drawnPosition()), y)
-                val s = stretch.floatValue
-                val scale = ballScale.value
-                val w = BallDiameter.toPx() * scale * (1f + MaxStretch * s)
-                val h = BallDiameter.toPx() * scale * (1f - MaxStretch * StretchFlatten * s)
+                val w = ballWidth()
+                val h = ballDiameter * ballScale.value * (1f - MaxStretch * StretchFlatten * ballShape())
                 drawOval(CycloColors.TextPrimary, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
             }
         }
@@ -426,6 +447,13 @@ private val BallDiameter = 16.dp
 private const val MaxStretch = 0.12f
 private const val StretchFlatten = 0.5f
 
+/**
+ * Quanto a bola se comprime contra a borda, no máximo (em esticões: 0,8 × 12 %; mais do que isto e, mais
+ * alta, já não cabia na curva da pílula), e quantos dp para lá da ponta a comprimem metade.
+ */
+private const val MaxPress = 0.8f
+private const val HalfPressDp = 8f
+
 /** A esta velocidade (dp/s) a bola já estica tudo. */
 private const val FullStretchSpeedDp = 1_400f
 
@@ -441,12 +469,15 @@ private const val MinTickIntervalMs = 35L
 
 /**
  * Para lá das pontas, a bola anda cada vez menos do que o dedo (a resistência do iOS, [rubberBand]):
- * começa com [CycloMotion.MoodRubberBand] do movimento e aproxima-se de [CycloMotion.MoodRubberBandMax]
- * sem nunca bater num limite seco.
+ * começa com [coefficient] do movimento e aproxima-se de [max] sem nunca bater num limite seco.
  */
-private fun rubberBandFraction(f: Float): Float = when {
-    f < 0f -> rubberBand(f, CycloMotion.MoodRubberBandMax, CycloMotion.MoodRubberBand)
-    f > 1f -> 1f + rubberBand(f - 1f, CycloMotion.MoodRubberBandMax, CycloMotion.MoodRubberBand)
+internal fun rubberBandFraction(
+    f: Float,
+    max: Float = CycloMotion.MoodRubberBandMax,
+    coefficient: Float = CycloMotion.MoodRubberBand,
+): Float = when {
+    f < 0f -> rubberBand(f, max, coefficient)
+    f > 1f -> 1f + rubberBand(f - 1f, max, coefficient)
     else -> f
 }
 
@@ -463,7 +494,31 @@ private fun meterDetent(f: Float, last: Int): Float {
     val u = (abs(d) / DetentReach).coerceIn(0f, 1f)
     val smooth = u * u * (3f - 2f * u)
     val eased = d * (1f - DetentPull * (1f - smooth))
-    return (nearest + eased) / last
+    return meterEnds((nearest + eased) / last, last)
+}
+
+/**
+ * As pontas começam a resistir no último passo: a bola adianta-se um nadinha ao dedo e vai travando, até
+ * chegar ao ponto da ponta já só com [CycloMotion.MoodRubberBand] do movimento, o mesmo com que continua
+ * para lá dele ([rubberBandFraction]): sem esquina. Os pontos ficam no sítio.
+ */
+internal fun meterEnds(f: Float, last: Int): Float {
+    val step = 1f / last
+    val left = minOf(f, 1f - f)
+    if (left <= 0f || left >= step) return f
+    val u = 1f - left / step
+    val ahead = step * (1f - CycloMotion.MoodRubberBand) * u * u * (1f - u)
+    return if (f < 0.5f) f - ahead else f + ahead
+}
+
+/**
+ * A mola que leva a bola largada em [from] para [target]: a normal, ou a das pontas quando [velocity] a
+ * faria passar da ponta (mais do que uma mola sem ressalto trava nesse caminho).
+ */
+internal fun meterSettleSpring(from: Float, target: Float, velocity: Float): SpringSpec<Float> {
+    val outward = if (target == 1f) velocity else if (target == 0f) -velocity else 0f
+    val brakes = sqrt(CycloSprings.MoodSettleEnd.stiffness) * (if (target == 1f) target - from else from - target)
+    return if (outward > 0f && outward > brakes) CycloMotion.MoodSettleEndSpring else CycloMotion.MoodSettleSpring
 }
 
 /** Quanto do movimento o encaixe segura junto a um ponto (0 = nada). */

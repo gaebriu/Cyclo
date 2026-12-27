@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.gaebriu.cyclo.R
+import com.gaebriu.cyclo.data.CardAction
 import com.gaebriu.cyclo.data.OnboardingReminders
 import com.gaebriu.cyclo.data.RoutineDraft
 import com.gaebriu.cyclo.data.routineNameToSave
@@ -192,11 +193,13 @@ private fun guideDelays(step: Int): List<Long> = when (step) {
  * @param onFinished tutorial: fim do Introduction 7. Editor: a rotina foi guardada.
  * @param notifications a autorização de notificações (tutorial: os interruptores do Introduction 6).
  * @param onClose editor: o close-b.
+ * @param cardButtons os botões do cartão das rotinas, para a pré-visualização do widget (Introduction 5).
  */
 @Composable
 fun IntroductionFlow(
     onSave: (draft: RoutineDraft, reminders: OnboardingReminders?, onSaved: () -> Unit, onFailed: () -> Unit) -> Unit,
     onFinished: () -> Unit,
+    cardButtons: List<CardAction>,
     modifier: Modifier = Modifier,
     mode: IntroductionMode = IntroductionMode.Tutorial,
     initial: RoutineDraft? = null,
@@ -774,7 +777,7 @@ fun IntroductionFlow(
                     wakeHour = wakeHour,
                     wakeMinute = wakeMinute,
                     repeat = repeat,
-
+                    cardButtons = cardButtons,
                     onAddWidget = onAddWidget,
                 )
             }

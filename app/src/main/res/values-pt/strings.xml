@@ -290,6 +290,8 @@
     <string name="card_buttons_to_card">Passar para o cartão</string>
     <string name="card_buttons_now_on_card">%1$s, no cartão, %2$d de %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, no menu</string>
+    <string name="news_quality_of_life">Melhorias no uso diário</string>
+    <string name="news_bug_fixes">Correções de erros</string>
     <string name="news_card_buttons">Agora podes personalizar os botões dos cartões das rotinas</string>
     <string name="news_one_time">As rotinas \"Só uma vez\" agora podem ser removidas depois da hora de acordar</string>
     <string name="news_clock_feed">Agora podes adicionar rotinas à app de relógio a partir do Feed</string>
