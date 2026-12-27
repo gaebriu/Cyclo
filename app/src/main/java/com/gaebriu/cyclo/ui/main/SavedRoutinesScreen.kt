@@ -18,12 +18,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -72,6 +79,27 @@ import com.gaebriu.cyclo.ui.components.CycloActionMenu
 
 
 // Medidas do Figma (Saved routines, frame de 393 x 852).
+/**
+ * A pesquisa das rotinas guardadas, para quem trata do voltar e dos toques fora da caixa ([MainScreen]).
+ * "Cancelar" ([cancel]) limpa o texto, fecha o teclado e volta a mostrar todas as rotinas.
+ */
+@Stable
+class SavedSearch {
+    /** A caixa está a ser escrita: tem o foco, e o teclado aberto. */
+    var focused by mutableStateOf(false)
+
+    /** Há uma pesquisa escrita e nenhuma rotina lhe responde. */
+    var noResults by mutableStateOf(false)
+
+    /** O último toque começou na caixa (com o microfone). Só muda com os toques: não é estado do Compose. */
+    var touched = false
+
+    /** A lista ainda desliza: o toque que a pára faz parte do scroll. */
+    var scrolling: () -> Boolean = { false }
+
+    var cancel: () -> Unit = {}
+}
+
 /** A search-box só existe com duas rotinas ou mais (com uma não há o que procurar). */
 private const val SearchMinRoutines = 2
 
@@ -119,6 +147,7 @@ fun SavedRoutinesScreen(
     onArchive: (Routine) -> Unit,
     onReorder: (List<Routine>) -> Unit,
     modifier: Modifier = Modifier,
+    searchState: SavedSearch = remember { SavedSearch() },
     restoredId: Long = -1L,
     covered: () -> Float = { 0f },
 ) {
@@ -150,14 +179,16 @@ fun SavedRoutinesScreen(
     val visible = remember(routineSearch, query, filtering) {
         if (!filtering) routines else routineSearch.find(query)
     }
+    SideEffect {
+        searchState.noResults = filtering && visible.isEmpty()
+        searchState.scrolling = { scroll.isScrollInProgress }
+    }
+    val visibleIds = remember(visible) { visible.mapTo(HashSet()) { it.id } }
     // Uma letra a mais ou a menos: os cartões que deixam de contar recolhem e os que voltam entram.
-    val reappearing = remember { HashSet<Long>() }
     val onSearch: (String) -> Unit = { text ->
         if (hasSearch) {
-            val next = (if (text.isBlank()) routines else routineSearch.find(text)).map { it.id }
-            val shown = visible.map { it.id }
-            motion.filterOut(shown - next.toSet(), effects.animationsEnabled, density)
-            reappearing += next - shown.toSet()
+            val next = (if (text.isBlank()) routines else routineSearch.find(text)).mapTo(HashSet()) { it.id }
+            motion.filterOut(visibleIds - next, effects.animationsEnabled, density)
         }
         onQueryChange(text)
     }
@@ -196,6 +227,7 @@ fun SavedRoutinesScreen(
         ) {
             if (search > 0f) {
                 SearchBox(
+                    state = searchState,
                     query = query,
                     onQueryChange = onSearch,
                     onEnter = { onSearchEnter(visible.isNotEmpty()) },
@@ -214,6 +246,7 @@ fun SavedRoutinesScreen(
             }
             ReorderableColumn(
                 items = visible,
+                all = routines,
                 key = { it.id },
                 onReorder = { ordered -> if (ordered.map { it.id } != routines.map { it.id }) onReorder(ordered) },
                 moveUpLabel = stringResource(R.string.reorder_move_up),
@@ -224,11 +257,10 @@ fun SavedRoutinesScreen(
             ) { routine, handle, surface ->
                 Column {
                     PoppingIn(
-                        entering = routine.id in entering || routine.id in reappearing,
-                        haptic = routine.id in entering,
+                        entering = routine.id in entering,
+                        shown = routine.id in visibleIds,
                         onStarted = {
                             entering -= routine.id
-                            reappearing -= routine.id
                             // Reposta do arquivo: vai para o fim da lista, que desce até ela.
                             if (routine.id == restoredId) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
                         },
@@ -336,6 +368,7 @@ private fun SavedEmptyState(reveal: StaggeredReveal, onShown: () -> Unit, inView
 /** search-box: a caixa de escrever e ditar, com o vidro do Figma. Com o teclado fechado, perde o foco. */
 @Composable
 private fun SearchBox(
+    state: SavedSearch,
     query: String,
     onQueryChange: (String) -> Unit,
     onEnter: () -> Unit,
@@ -345,6 +378,14 @@ private fun SearchBox(
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val input = rememberRoutineNameInput(onQueryChange)
+    SideEffect {
+        state.cancel = {
+            // A ouvir: o que o ditado ainda trouxesse voltava a escrever a pesquisa.
+            input.dictation.cancel()
+            onQueryChange("")
+            focusManager.clearFocus()
+        }
+    }
     val ime = WindowInsets.ime
     LaunchedEffect(Unit) {
         var wasOpen = false
@@ -361,6 +402,14 @@ private fun SearchBox(
         lift = false,
         search = true,
         onEnter = onEnter,
-        modifier = modifier.padding(horizontal = CycloDimens.ScreenMargin),
+        modifier = modifier
+            .padding(horizontal = CycloDimens.ScreenMargin)
+            .onFocusChanged { state.focused = it.hasFocus }
+            .pointerInput(state) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    state.touched = true
+                }
+            },
     )
 }

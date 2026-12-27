@@ -303,6 +303,8 @@
     <string name="card_buttons_to_card">Move to the card</string>
     <string name="card_buttons_now_on_card">%1$s, on the card, %2$d of %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, in the menu</string>
+    <string name="news_quality_of_life">Quality of life improvements</string>
+    <string name="news_bug_fixes">Bug fixes</string>
     <string name="news_card_buttons">You can now customize the buttons on routine cards</string>
     <string name="news_one_time">Routines set to \"Only once\" can now be removed after they run</string>
     <string name="news_clock_feed">Routines can now be added to your clock app from the Feed</string>

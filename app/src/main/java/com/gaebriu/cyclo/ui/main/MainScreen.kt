@@ -1,5 +1,8 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -153,6 +157,8 @@ private const val LastPage = SavedPage
  * - O brilho do topo segue a hora do aparelho ([skyColorsAt]) e, ao mudar de página, volta a
  *   crescer e a acender.
  * - A pesquisa (search-box, com duas rotinas ou mais, a andar com a lista) limpa-se ao mudar de página.
+ *   Com texto, voltar cancela-a em vez de sair (Cyclo 3.4.3); com o teclado aberto, voltar ou tocar fora
+ *   da caixa fecha só o teclado se houver resultados e cancela-a se não houver ([SavedSearch]).
  * - Sem animações no sistema, as páginas trocam com um fade (sem deslizar).
  * - Cyclo 3.1: o Feed e a Tracking são uma só experiência (Feed 2066:259): a barra de navegação
  *   tem só os dois botões (177 dp) e já não há opção para os separar.
@@ -212,6 +218,7 @@ fun MainScreen(
     val chromeHide = rememberChromeHide()
 
     var query by rememberSaveable { mutableStateOf("") }
+    val search = remember { SavedSearch() }
 
     // O estado vazio das rotinas guardadas entra em cascata só na primeira vez desta sessão (do
     // processo: voltar a entrar nas rotinas guardadas, rodar ou recriar a atividade não repete).
@@ -300,6 +307,18 @@ fun MainScreen(
         } catch (e: CancellationException) {
             settleTo(from, -gesture.progressPerSecond * CycloMotion.PageBackReach)
         }
+    }
+
+    // Com uma pesquisa escrita, voltar cancela-a (declarado depois do das páginas, para ter prioridade).
+    // Com o teclado aberto, o gesto é dele: fecha-o e os resultados ficam...
+    BackHandler(enabled = selected == SavedPage && query.isNotEmpty()) { search.cancel() }
+    // ...menos sem resultados: aí a app fica com o gesto antes do teclado, para um só cancelar tudo.
+    val backBeforeKeyboard = selected == SavedPage && search.focused && search.noResults
+    DisposableEffect(view, backBeforeKeyboard) {
+        val dispatcher = if (backBeforeKeyboard) view.findOnBackInvokedDispatcher() else null
+        val callback = OnBackInvokedCallback { search.cancel() }
+        dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+        onDispose { dispatcher?.unregisterOnBackInvokedCallback(callback) }
     }
 
     val searching by rememberUpdatedState(query.isNotBlank())
@@ -418,16 +437,24 @@ fun MainScreen(
         }
         bothComposed = true
     }
-    // Só observa os toques (passagem Initial, sem consumir).
+    // Só observa os toques (passagem Initial, sem consumir: os botões continuam a receber o mesmo toque).
     val touchWatch = Modifier.pointerInput(Unit) {
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             touches++
             fingerDown = true
+            // Um toque com o teclado da pesquisa aberto: arrastar não conta, nem um gesto que o sistema
+            // leva (o voltar pela borda chega já consumido).
+            search.touched = false
+            var tap = search.focused && !search.scrolling()
             try {
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.any { it.isConsumed || (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) tap = false
                 } while (event.changes.any { it.pressed })
+                if (tap && !search.touched) {
+                    if (search.noResults) search.cancel() else focusManager.clearFocus()
+                }
             } finally {
                 fingerDown = false
             }
@@ -560,6 +587,7 @@ fun MainScreen(
                                 onAddToClock = actions.onAddToClock,
                                 onArchive = actions.onArchiveRoutine,
                                 onReorder = actions.onReorderRoutines,
+                                searchState = search,
                                 restoredId = restoredId,
                                 covered = covered,
                             )

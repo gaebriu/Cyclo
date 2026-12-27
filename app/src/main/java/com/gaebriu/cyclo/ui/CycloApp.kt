@@ -633,18 +633,22 @@ fun CycloApp(viewModel: CycloViewModel) {
         // Vem DEPOIS do Feed (para ter prioridade sobre o voltar das rotinas guardadas) e ANTES do
         // editor: no primeiro passo, o gesto de voltar faz o editor descer a seguir ao dedo. Os passos
         // seguintes e os menus abertos têm os seus próprios gestos, declarados depois (com prioridade).
-        PredictiveBackHandler(enabled = pageOver && overlayOpen) { progress ->
-            // Beta 2.2: o mesmo alcance das páginas e, ao largar, a velocidade do dedo.
-            val gesture = BackGestureVelocity()
-            cover.grab()
-            try {
-                progress.collect { event ->
-                    gesture.add(event.progress)
-                    cover.moveTo(1f - event.progress * CycloMotion.PageBackReach)
+        // key: depois do tutorial ou de uma atualização, o Feed só se compõe mais tarde e registava-se depois
+        // deste gesto (ganha o último): voltar mexia nas páginas por baixo em vez de fechar o editor.
+        key(showMain) {
+            PredictiveBackHandler(enabled = pageOver && overlayOpen) { progress ->
+                // Beta 2.2: o mesmo alcance das páginas e, ao largar, a velocidade do dedo.
+                val gesture = BackGestureVelocity()
+                cover.grab()
+                try {
+                    progress.collect { event ->
+                        gesture.add(event.progress)
+                        cover.moveTo(1f - event.progress * CycloMotion.PageBackReach)
+                    }
+                    closeOverlay(-gesture.progressPerSecond * CycloMotion.PageBackReach)
+                } catch (e: CancellationException) {
+                    cover.springTo(1f, CycloMotion.ScreenRiseSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
                 }
-                closeOverlay(-gesture.progressPerSecond * CycloMotion.PageBackReach)
-            } catch (e: CancellationException) {
-                cover.springTo(1f, CycloMotion.ScreenRiseSpring, -gesture.progressPerSecond * CycloMotion.PageBackReach)
             }
         }
 
@@ -685,6 +689,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                             viewModel.addRoutine(draft, onboarding = reminders, onSaved = onSaved, onFailed = onFailed)
                         },
                         onFinished = { closeOverlay() },
+                        cardButtons = data.cardButtons,
                         onAddWidget = { pinWidget(nextRoutineId(data)) },
                         notifications = notifications,
                     )
@@ -772,6 +777,7 @@ fun CycloApp(viewModel: CycloViewModel) {
                             },
                             onFinished = { closeOverlay() },
                             onClose = { closeOverlay() },
+                            cardButtons = data.cardButtons,
                             onAddWidget = { pinWidget(editing?.id ?: nextRoutineId(data)) },
                         )
                     }

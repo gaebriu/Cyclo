@@ -210,6 +210,8 @@ fun rememberReorderState(): ReorderState = remember { ReorderState() }
  *   lugar, em cascata subtil a partir do sítio da mudança.
  * - TalkBack: cada elemento tem as ações "Mover para cima" e "Mover para baixo".
  *
+ * @param all todos os elementos, quando [items] é só uma parte (uma pesquisa): os outros ficam compostos
+ *        mas não se colocam, para voltarem sem se construírem de novo a meio da animação.
  * @param itemContent o conteúdo de cada elemento: [handle] vai na área que se pode agarrar (long
  *        press) e [surface] no cartão que se levanta (escala, sombra e gel). Podem ser o mesmo nó.
  */
@@ -225,6 +227,7 @@ fun <T> ReorderableColumn(
     enabled: Boolean = true,
     scrollState: ScrollState? = null,
     autoScrollEdges: Pair<Dp, Dp> = 160.dp to 160.dp,
+    all: List<T> = items,
     itemContent: @Composable (item: T, handle: Modifier, surface: Modifier) -> Unit,
 ) {
     val effects = LocalVisualEffects.current
@@ -234,6 +237,7 @@ fun <T> ReorderableColumn(
     val latestItems by rememberUpdatedState(items)
     val latestOnReorder by rememberUpdatedState(onReorder)
     val latestScroll by rememberUpdatedState(scrollState)
+    val latestEnabled by rememberUpdatedState(enabled)
 
     // Depois de largar, mantém-se a nova ordem até os dados a trazerem (ou até um tempo limite, se
     // a escrita falhar: aí a lista volta à ordem antiga, a deslizar).
@@ -407,21 +411,23 @@ fun <T> ReorderableColumn(
     Layout(
         modifier = modifier.onGloballyPositioned { state.columnCoordinates = it },
         content = {
-            items.forEachIndexed { index, item ->
+            all.forEach { item ->
                 val itemKey = key(item)
+                val index = itemKeys.indexOf(itemKey)
                 key(itemKey) {
                     val m = remember(itemKey) { state.motion(itemKey) }
                     val moveUp = if (index > 0) CustomAccessibilityAction(moveUpLabel) {
                         reorderTo(itemKeys, byKey, index, index - 1) { latestOnReorder(it) }
                         true
                     } else null
-                    val moveDown = if (index < items.lastIndex) CustomAccessibilityAction(moveDownLabel) {
+                    val moveDown = if (index in 0 until items.lastIndex) CustomAccessibilityAction(moveDownLabel) {
                         reorderTo(itemKeys, byKey, index, index + 1) { latestOnReorder(it) }
                         true
                     } else null
-                    val handle = if (!enabled) Modifier else Modifier.pointerInput(itemKey) {
+                    val handle = Modifier.pointerInput(itemKey) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            if (!latestEnabled) return@awaitEachGesture
                             // O cartão afunda um pouco enquanto se segura (não sobre um botão, que
                             // já tem o seu gel), depois de um instante para o scroll não o acender.
                             if (animations && !down.isConsumed && state.draggingKey == null) {
@@ -494,10 +500,12 @@ fun <T> ReorderableColumn(
     ) { measurables, constraints ->
         val childConstraints = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
         val placeables = measurables.associate { (it.layoutId ?: Unit) to it.measure(childConstraints) }
-        val keys = placeables.keys.toList()
+        // Só os de [items] se colocam; os outros esperam sem lugar.
+        val keys = itemKeys
+        val shown = keys.toHashSet()
         // A ordem mostrada: a do arrastar (com os que entretanto apareceram no fim) ou a dos dados.
         val drag = state.dragOrder
-        val order = drag?.filter { it in placeables }?.let { kept -> kept + keys.filterNot { it in kept } } ?: keys
+        val order = drag?.filter { it in shown }?.let { kept -> kept + keys.filterNot { it in kept } } ?: keys
         val width = placeables.values.maxOfOrNull { it.width }?.coerceIn(constraints.minWidth, constraints.maxWidth) ?: constraints.minWidth
         var total = 0
         val slots = HashMap<Any, Int>(order.size)
@@ -513,8 +521,15 @@ fun <T> ReorderableColumn(
         val structural = previous != order
         state.shownOrder = order
         state.motions.keys.retainAll(placeables.keys)
-        state.heights.keys.retainAll(placeables.keys)
-        if (state.draggingKey != null && state.draggingKey !in placeables) state.draggingKey = null
+        state.heights.keys.retainAll(shown)
+        state.motions.forEach { (k, m) ->
+            // Quem saiu volta a aparecer logo no lugar, e não a deslizar de onde estava.
+            if (k !in shown && !m.top.value.isNaN()) {
+                m.top.snap(Float.NaN)
+                m.slot = Float.NaN
+            }
+        }
+        if (state.draggingKey != null && state.draggingKey !in shown) state.draggingKey = null
 
         layout(width, total.coerceIn(constraints.minHeight, constraints.maxHeight)) {
             val dragged = state.draggingKey

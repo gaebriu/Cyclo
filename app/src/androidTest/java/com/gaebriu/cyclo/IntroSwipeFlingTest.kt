@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gaebriu.cyclo.data.DefaultCardButtons
 import com.gaebriu.cyclo.ui.screens.IntroductionFlow
 import com.gaebriu.cyclo.ui.screens.IntroductionMode
 import org.junit.Assert.assertEquals
@@ -44,6 +45,7 @@ class IntroSwipeFlingTest {
                 IntroductionFlow(
                     onSave = { _, _, saved, _ -> onSaved(); saved() },
                     onFinished = {},
+                    cardButtons = DefaultCardButtons,
                     mode = mode,
                 )
             }

@@ -50,6 +50,7 @@ import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.haptics.CycloHaptics
 import com.gaebriu.cyclo.ui.theme.CycloColors
 import com.gaebriu.cyclo.ui.theme.CycloType
+import com.gaebriu.cyclo.ui.theme.rubberBand
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -59,6 +60,7 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** As caixas do Figma: 78 dp a das horas, 80 as dos minutos e do AM/PM. */
 val HourPickerWidth: Dp = 78.dp
@@ -95,9 +97,12 @@ fun CycloTimeUnitPicker(
     onWheelMove: ((Float) -> Unit)? = null,
     cyclic: Boolean = true,
 ) {
-    // Cyclo 3.2.9: sem [cyclic] (o AM-PM), a roda pára nos dois extremos em vez de dar a volta.
-    val limit = (valueCount - 1).toFloat()
-    fun bound(p: Float) = if (cyclic) p else p.coerceIn(0f, limit)
+    // Cyclo 3.2.9: sem [cyclic] (o AM-PM), a roda acaba nos dois extremos em vez de dar a volta. Cyclo
+    // 3.4.3: como o scroll das páginas, passa-os com resistência ([wheelDrag]) e volta com uma mola.
+    val limit = valueCount - 1
+    val animations by rememberUpdatedState(LocalVisualEffects.current.animationsEnabled)
+    fun bound(p: Float) = if (cyclic) p else p.coerceIn(0f, limit.toFloat())
+    fun exists(number: Int) = cyclic || number in 0..limit
     val density = LocalDensity.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -106,7 +111,7 @@ fun CycloTimeUnitPicker(
     val increaseLabel = stringResource(R.string.increase)
     val decreaseLabel = stringResource(R.string.decrease)
 
-    // Posição da "roda", em unidades de valor (sem limites; o valor mostrado é o resto da divisão).
+    // Posição da "roda" tal como se vê, em unidades de valor (o valor mostrado é o resto da divisão).
     var position by remember { mutableFloatStateOf(value.toFloat()) }
     var motion by remember { mutableStateOf<Job?>(null) }
     // A roda anda sozinha (inércia ou mola): pousar o dedo agarra-a logo.
@@ -120,7 +125,11 @@ fun CycloTimeUnitPicker(
 
     // Sem animações completas, a roda assenta sem ressalto.
     val settleSpring by rememberUpdatedState(
-        (if (LocalVisualEffects.current.animationsEnabled) CycloSprings.PickerSettle else CycloSprings.SheetClose).float,
+        when {
+            !animations -> CycloSprings.SheetClose.float
+            cyclic -> WheelSpring
+            else -> WheelEndSpring
+        },
     )
 
     // A última posição avisada a [onWheelMove] (um salto de fora não conta como movimento).
@@ -129,7 +138,7 @@ fun CycloTimeUnitPicker(
 
     // Se o valor vier de fora com outro número (ex.: estado restaurado), a roda salta para lá.
     LaunchedEffect(value) {
-        if (position.roundToInt().mod(valueCount) != value) {
+        if (bound(position).roundToInt().mod(valueCount) != value) {
             position = value.toFloat()
             reported[0] = position
         }
@@ -146,9 +155,9 @@ fun CycloTimeUnitPicker(
 
     // Cada vez que o valor muda: avisa e dá um toque háptico curto.
     LaunchedEffect(valueCount) {
-        var last = position.roundToInt()
+        var last = bound(position).roundToInt()
         var lastTick = 0L
-        snapshotFlow { position.roundToInt() }.collect { current ->
+        snapshotFlow { bound(position).roundToInt() }.collect { current ->
             if (current != last) {
                 last = current
                 currentOnValueChange(current.mod(valueCount))
@@ -161,14 +170,17 @@ fun CycloTimeUnitPicker(
         }
     }
 
-    val dragState = rememberDraggableState { delta -> position = bound(position - delta / stepPx) }
+    val dragState = rememberDraggableState { delta ->
+        val step = -delta / stepPx
+        position = if (cyclic || !animations) bound(position + step) else wheelDrag(position, step, limit)
+    }
 
     fun nudge(direction: Int) {
         motion?.cancel()
         motion = scope.launch {
             animate(
                 initialValue = position,
-                targetValue = bound(position.roundToInt() + direction.toFloat()),
+                targetValue = bound(bound(position).roundToInt() + direction.toFloat()),
                 animationSpec = settleSpring,
             ) { v, _ -> position = v }
         }
@@ -212,11 +224,14 @@ fun CycloTimeUnitPicker(
                 onDragStarted = { motion?.cancel() },
                 onDragStopped = { velocity ->
                     // Dedo para cima = valores a subir; a velocidade passa de px/s para valores/s.
-                    val unitsPerSecond = -velocity / stepPx
+                    val finger = -velocity / stepPx
+                    val unitsPerSecond = if (cyclic) wheelSpeed(finger) else wheelEndSpeed(position, finger, limit)
                     motion = scope.launch {
                         gliding = true
                         try {
-                            land(position, unitsPerSecond, settleSpring, ::bound) { position = bound(it) }
+                            land(position, unitsPerSecond, settleSpring, ::bound, glides = cyclic) {
+                                position = if (animations) it else bound(it)
+                            }
                         } finally {
                             gliding = false
                         }
@@ -225,26 +240,27 @@ fun CycloTimeUnitPicker(
             ),
     ) {
         // O número atual sobe e desvanece-se; o seguinte entra por baixo. Em repouso só se vê um.
+        // Para lá de uma ponta não há seguinte: o número da ponta desloca-se sozinho, sem se apagar.
         BasicText(
-            text = label(base.mod(valueCount)),
+            text = if (exists(base)) label(base.mod(valueCount)) else "",
             style = CycloType.Picker,
             modifier = Modifier
                 .align(Alignment.Center)
                 .graphicsLayer {
                     val fraction = position - floor(position)
                     translationY = -fraction * stepPx
-                    alpha = 1f - fraction
+                    alpha = if (exists(base + 1)) 1f - fraction else 1f
                 },
         )
         BasicText(
-            text = label((base + 1).mod(valueCount)),
+            text = if (exists(base + 1)) label((base + 1).mod(valueCount)) else "",
             style = CycloType.Picker,
             modifier = Modifier
                 .align(Alignment.Center)
                 .graphicsLayer {
                     val fraction = position - floor(position)
                     translationY = (1f - fraction) * stepPx
-                    alpha = fraction
+                    alpha = if (exists(base)) fraction else 1f
                 },
         )
     }
@@ -261,14 +277,22 @@ private fun format(number: Int): String = String.format(Locale.ROOT, "%02d", num
  * valor, em tempo finito: posição = destino - d·(1 - t/T)^n, com T = n·d/v, por isso parte com a
  * velocidade do dedo e chega com a velocidade e a aceleração a zero (sem a cauda lenta de uma
  * exponencial, sem segunda fase). Largada devagar (ou com o valor mais perto para trás), uma mola
- * que parte da velocidade do dedo ([CycloSprings.PickerSettle]).
+ * que parte da velocidade do dedo ([CycloSprings.PickerSettle]). Sem [glides] (o AM-PM: só há um
+ * passo para travar) é sempre a mola.
  */
-private suspend fun land(from: Float, velocity: Float, spring: AnimationSpec<Float>, bound: (Float) -> Float, set: (Float) -> Unit) {
+private suspend fun land(
+    from: Float,
+    velocity: Float,
+    spring: AnimationSpec<Float>,
+    bound: (Float) -> Float,
+    glides: Boolean,
+    set: (Float) -> Unit,
+) {
     val projected = from + velocity / PickerFriction
     val target = bound(projected.roundToInt().toFloat())
 
     val distance = target - from
-    if (abs(velocity) > PickerGlideVelocity && abs(distance) >= 0.5f && sign(distance) == sign(velocity)) {
+    if (glides && abs(velocity) > PickerGlideVelocity && abs(distance) >= 0.5f && sign(distance) == sign(velocity)) {
         val duration = PickerGlideExponent * distance / velocity
         var start = -1L
         while (true) {
@@ -291,6 +315,61 @@ private suspend fun land(from: Float, velocity: Float, spring: AnimationSpec<Flo
         ) { v, _ -> set(v) }
     }
 }
+
+/**
+ * Onde fica a roda (em [position]) depois de o dedo andar [step]. Para lá das pontas (0 e [limit]) anda
+ * cada vez menos do que ele, como as páginas ([rubberBand]), e nunca mais do que [WheelEndReach]. Começa
+ * com o movimento inteiro (1): numa caixa tão pequena, os 0,55 das páginas liam-se como uma travagem.
+ *
+ * O resultado é o que se vê, e é daí que a mola parte ao largar. Com a mola a correr na distância do
+ * dedo, um deslize forte (várias caixas) deixava o texto parado na borda enquanto ela a desfazia.
+ */
+internal fun wheelDrag(position: Float, step: Float, limit: Int): Float {
+    val end = position.coerceIn(0f, limit.toFloat())
+    val past = pastEnd(position, limit)
+    val finger = end + sign(position - end) * WheelEndReach * past / (1f - past) + step
+    val fingerEnd = finger.coerceIn(0f, limit.toFloat())
+    return fingerEnd + rubberBand(finger - fingerEnd, WheelEndReach, 1f)
+}
+
+/**
+ * A velocidade com que a roda do AM/PM parte ao largar: a do dedo, já com a resistência se estiver para
+ * lá da ponta, e no máximo a que a faz chegar à ponta a [WheelEndMaxSpeed] (a mola trava o resto no
+ * caminho): mais do que isso atirava o texto para fora da caixa.
+ */
+internal fun wheelEndSpeed(position: Float, finger: Float, limit: Int): Float {
+    val slope = 1f - pastEnd(position, limit)
+    val left = (if (finger > 0f) limit - position else position).coerceAtLeast(0f)
+    val max = WheelEndMaxSpeed * slope + sqrt(CycloSprings.Bounce.stiffness) * left
+    return (finger * slope * slope).coerceIn(-max, max)
+}
+
+/** Quanto do [WheelEndReach] já está gasto (0 dentro das pontas; nunca chega a 1). */
+private fun pastEnd(position: Float, limit: Int): Float =
+    (abs(position - position.coerceIn(0f, limit.toFloat())) / WheelEndReach).coerceAtMost(0.95f)
+
+/**
+ * A velocidade com que as horas e os minutos partem ao largar (valores/s). Devagar é a do dedo; um
+ * deslize forte aproxima-se de [WheelMaxSpeed] sem o passar. Cyclo 3.4.3: sem este teto, um deslize com
+ * força passava 24 ou mais valores num segundo. O ScrollField do Material 3 Expressive anda um só por
+ * deslize; isto é o meio termo (até ~9).
+ */
+internal fun wheelSpeed(finger: Float): Float {
+    val x = finger / WheelMaxSpeed
+    return finger / sqrt(1f + x * x)
+}
+
+private const val WheelMaxSpeed = 24f
+private const val WheelEndMaxSpeed = 11.5f
+
+/** O máximo que a roda passa da ponta, em valores (uma caixa): o texto fica inteiro dentro dela. */
+private const val WheelEndReach = 0.3f
+
+/** [CycloSprings.PickerSettle], a acabar a menos de um píxel do valor. */
+private val WheelSpring = CycloSprings.PickerSettle.spec(0.005f)
+
+/** A mola com que as páginas voltam à ponta ([CycloSprings.Bounce]), a acabar a menos de um píxel. */
+internal val WheelEndSpring = CycloSprings.Bounce.spec(0.005f)
 
 /** O atrito da inércia da roda (por segundo): a roda anda velocidade / atrito até parar. */
 private const val PickerFriction = 2.52f

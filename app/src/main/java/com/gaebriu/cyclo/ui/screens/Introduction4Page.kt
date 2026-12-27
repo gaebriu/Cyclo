@@ -97,7 +97,7 @@ fun Introduction4Page(
                     .graphicsLayer { alpha = fade.value },
             ) {
                 CycloDropdownField(
-                    text = stringResource(repeat.option.label),
+                    text = selectedDaysHint(repeat) ?: stringResource(repeat.option.label),
                     description = stringResource(R.string.introduction_4_repeat_field),
                     onClick = { repeat.isMenuOpen = true },
                     enabled = dropdownInteractive,

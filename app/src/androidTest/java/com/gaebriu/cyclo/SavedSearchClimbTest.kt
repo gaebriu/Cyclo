@@ -24,6 +24,9 @@ import com.gaebriu.cyclo.ui.effects.ProvideVisualEffects
 import com.gaebriu.cyclo.ui.effects.StaggeredReveal
 import com.gaebriu.cyclo.ui.main.SavedRoutinesScreen
 import com.gaebriu.cyclo.ui.routine.RepeatOption
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,10 +41,43 @@ class SavedSearchClimbTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private var query by mutableStateOf("")
+
+    private fun top(i: Int) = rule.onNodeWithText("Routine $i").getUnclippedBoundsInRoot().top.value
+
     @Test
-    fun theSearchBoxScrollsAwayAndTypingClimbsToTheTop() {
-        var query by mutableStateOf("")
-        val routines = (1L..12L).map { Routine(it, "Routine $it", 7, 0, RepeatOption.Everyday, 0, true, 0L) }
+    fun theCardThatMatchesClimbsToTheFirstPlace() {
+        show(4)
+        val first = top(1)
+        query = "3"
+        rule.waitForIdle()
+        assertEquals(first, top(3), 1f)
+        for (i in listOf(1, 2, 4)) rule.onNodeWithText("Routine $i").assertIsNotDisplayed()
+    }
+
+    /**
+     * Fica a primeira, que não sai do lugar: a cascata dos que mudam de lugar conta com o relógio do
+     * sistema, e o dos testes (que começa em 0) só o alcança num emulador acabado de ligar.
+     */
+    @Test
+    fun theCardsLeftOutComeBackToTheirPlaces() {
+        show(4)
+        val places = (1..4).map { top(it) }
+        repeat(2) {
+            query = "1"
+            rule.waitForIdle()
+            for (i in 2..4) rule.onNodeWithText("Routine $i").assertIsNotDisplayed()
+            query = ""
+            rule.waitForIdle()
+            for (i in 1..4) {
+                rule.onNodeWithText("Routine $i").assertIsDisplayed()
+                assertEquals("Routine $i", places[i - 1], top(i), 1f)
+            }
+        }
+    }
+
+    private fun show(count: Long) {
+        val routines = (1L..count).map { Routine(it, "Routine $it", 7, 0, RepeatOption.Everyday, 0, true, 0L) }
         rule.setContent {
             ProvideVisualEffects {
                 Box(Modifier.fillMaxSize().background(Color(0xFF010101)).testTag("root")) {
@@ -65,6 +101,11 @@ class SavedSearchClimbTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun theSearchBoxScrollsAwayAndTypingClimbsToTheTop() {
+        show(12)
         val hint = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.saved_search_placeholder)
         val start = rule.onNodeWithText(hint).getUnclippedBoundsInRoot().top
         // Até ao fundo.

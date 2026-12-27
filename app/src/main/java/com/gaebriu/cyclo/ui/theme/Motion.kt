@@ -109,12 +109,12 @@ object CycloMotion {
 
     /**
      * O sol do Introduction 2 roda com as rodas da hora (Beta 2.2: com o movimento CONTÍNUO delas,
-     * e não um salto por valor). Graus por valor, iguais nos dois formatos (a mesma deslizada dá a
-     * mesma rotação): uma hora 15° (as 24 horas, uma volta), um minuto 6° (os 60, uma volta).
+     * e não um salto por valor). Graus por valor, iguais nos dois formatos e nas duas rodas: à mesma
+     * velocidade da roda, o sol roda à mesma velocidade. 15° por valor: as 24 horas dão uma volta.
+     * (Até à 3.4.3 um minuto valia 6°, e com os minutos o sol andava 2,5 vezes mais devagar.)
      * Sentido horário ao aumentar, anti-horário ao diminuir. O AM-PM-Slider não mexe o sol (Beta 2.3).
      */
-    const val SunDegreesPerHour = 15f
-    const val SunDegreesPerMinute = 6f
+    const val SunDegreesPerValue = 15f
 
     /**
      * Regresso do scroll à ponta depois de esticar (rubber band) e o bounce de um lançamento que
@@ -194,10 +194,17 @@ object CycloMotion {
     val CounterWidthSpring = CycloSprings.Reflow.float
 
     /**
+     * A bola acaba a menos de um píxel do ponto (fração do medidor). O 0,01 do Compose parava-a a ~3 dp
+     * e saltava o resto (ver [CycloSpring.precise]).
+     */
+    private const val MoodSettleThreshold = 0.001f
+
+    /**
      * Bola do medidor de emoções a assentar num ponto depois de a largar: parte com a velocidade do
      * dedo e assenta com um ressalto curto. PROPOSTA.
      */
-    val MoodSettleSpring = CycloSprings.MoodSettle.float
+    val MoodSettleSpring = CycloSprings.MoodSettle.spec(MoodSettleThreshold)
+    val MoodSettleEndSpring = CycloSprings.MoodSettleEnd.spec(MoodSettleThreshold)
 
     /** A bola do medidor cresce um pouco enquanto se segura (e volta com uma mola). */
     const val MoodBallHeldScale = 1.2f

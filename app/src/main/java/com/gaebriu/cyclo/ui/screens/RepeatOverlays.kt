@@ -92,12 +92,12 @@ fun RepeatOverlays(
 }
 
 /**
- * Texto por baixo de "Choose days": só com dias escolhidos (e essa opção em vigor), o resumo deles
+ * Texto por baixo de "Choose days" e no campo que abre o menu (Cyclo 3.4.3): só com dias escolhidos (e essa opção em vigor), o resumo deles
  * no plural, pela ordem do design (ex.: domingo + segunda dá "Sundays, Mondays"). Sem dias não há
  * texto (Cyclo 3.2.9: o "Choose days" repetido saiu do Figma).
  */
 @Composable
-private fun selectedDaysHint(selection: RepeatSelection): String? {
+internal fun selectedDaysHint(selection: RepeatSelection): String? {
     val separator = stringResource(R.string.days_summary_separator)
     val pluralNames = Weekday.values().map { stringResource(it.pluralName) }
     if (selection.option != RepeatOption.SelectedDays || selection.daysMask == 0) return null

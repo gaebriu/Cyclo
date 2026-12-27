@@ -184,7 +184,7 @@ fun Introduction2Page(
                                 onValueChange = {
                                     onHourChange(if (use24Hour) it else it + if (pm) 12 else 0)
                                 },
-                                onWheelMove = { turnSun(it * CycloMotion.SunDegreesPerHour) },
+                                onWheelMove = { turnSun(it * CycloMotion.SunDegreesPerValue) },
                                 label = if (use24Hour) TwoDigits else ::hour12Label,
                                 modifier = Modifier.width(hourWidth),
                             )
@@ -202,7 +202,7 @@ fun Introduction2Page(
                             valueCount = 60,
                             contentDescription = stringResource(R.string.introduction_2_minute),
                             onValueChange = { onMinuteChange(it) },
-                            onWheelMove = { turnSun(it * CycloMotion.SunDegreesPerMinute) },
+                            onWheelMove = { turnSun(it * CycloMotion.SunDegreesPerValue) },
                             manyChoices = true,
                             modifier = Modifier.width(boxWidth),
                         )
@@ -250,7 +250,7 @@ private fun hour12Label(value: Int): String = if (value == 0) "12" else String.f
 
 /** O sol cresce no máximo isto (+3 %) a rodar depressa, a partir de [SunFullSwellSpeed] graus/s. */
 private const val SunMaxSwell = 0.03f
-private const val SunFullSwellSpeed = 540f
+private const val SunFullSwellSpeed = 360f
 
 /** O primeiro passo do ciclo do sol (um fotograma a 60 Hz) e o maior (um fotograma perdido não o lança). */
 private const val FrameS = 1f / 60f
