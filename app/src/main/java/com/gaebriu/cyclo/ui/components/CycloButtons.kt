@@ -104,6 +104,8 @@ fun CycloRoundButton(
     enabled: Boolean = true,
     press: PressState = rememberPressState(),
     haptic: Boolean = true,
+    /** De 0 (roxo) a 1 (vidro), para o "+" que passa a X da caixa de descrever; null = não muda. */
+    glass: (() -> Float)? = null,
     icon: @Composable () -> Unit,
 ) {
     Box(
@@ -111,20 +113,22 @@ fun CycloRoundButton(
             .size(CycloDimens.RoundButtonSize)
             .cycloPressable(onClick = onClick, enabled = enabled, haptic = haptic, pressedScale = CycloMotion.IconButtonPressScale, press = press)
             .semantics { this.contentDescription = contentDescription }
-            .then(if (accent) Modifier.accentCircle() else Modifier.cycloGlassPill(CycloDimens.RoundButtonSize / 2)),
+            .then(if (!accent || glass != null) Modifier.cycloGlassPill(CycloDimens.RoundButtonSize / 2) else Modifier)
+            .then(if (accent) Modifier.accentCircle(glass) else Modifier),
         contentAlignment = Alignment.Center,
     ) { icon() }
 }
 
 /** O círculo roxo: #4A3C99 liso e a sombra 0, 4, desfoque 39 (preto a 24 %). */
 @Composable
-private fun Modifier.accentCircle(): Modifier {
+private fun Modifier.accentCircle(glass: (() -> Float)?): Modifier {
     val shadow = remember { ShadowCache() }
     return drawWithCache {
         val circle = roundRectPath(size.width, size.height, size.minDimension / 2f)
         onDrawBehind {
-            shadow.drawDropShadow(this, circle, 39.dp.toPx(), Color.Black.copy(alpha = 0.24f), Offset(0f, 4.dp.toPx()))
-            drawPath(circle, CycloColors.Accent)
+            // Por cima do vidro, a sombra (a mesma) já é a dele.
+            if (glass == null) shadow.drawDropShadow(this, circle, 39.dp.toPx(), Color.Black.copy(alpha = 0.24f), Offset(0f, 4.dp.toPx()))
+            drawPath(circle, CycloColors.Accent, alpha = if (glass == null) 1f else 1f - glass().coerceIn(0f, 1f))
         }
     }
 }

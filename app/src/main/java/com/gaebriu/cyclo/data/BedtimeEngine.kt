@@ -20,39 +20,47 @@ import kotlin.math.pow
  *
  * Regras (a primeira manda sempre):
  * 1. A hora de acordar da rotina é a referência fixa.
- * 2. Duração de sono para a idade (consenso da National Sleep Foundation, Hirshkowitz et al. 2015,
- *    PMC4442216; CDC "About sleep"): 3–5 anos 10–13 h, 6–12 anos 9–12 h, 13–17 anos 8–10 h, adultos
- *    7 h ou mais. Usa-se o mínimo de cada faixa.
- * 3. Pelo menos 5 ciclos estimados (5 × ~90 min = 7 h 30). Os 90 min são uma estimativa para
- *    planear (os ciclos reais variam ~70–120 min); conta-se um número inteiro de ciclos que cubra o
- *    ponto 2, nunca menos de 5.
+ * 2. Duração de sono para a idade (consensos da American Academy of Sleep Medicine: Paruthi et al. 2016,
+ *    PMID 27250809, para crianças e adolescentes; Watson et al. 2015, PMID 26039963, para adultos):
+ *    3–5 anos 10–13 h, 6–12 anos 9–12 h, 13–18 anos 8–10 h, adultos 7 h ou mais. Usa-se o mínimo de
+ *    cada faixa. Aos 18 as duas faixas sobrepõem-se: aqui conta a dos adultos.
+ * 3. Pelo menos 5 ciclos estimados (5 × 90 min = 7 h 30). Os 90 min servem só para planear: em 6064
+ *    ciclos medidos em laboratório a mediana foi 96 min, o primeiro ciclo foi sempre mais curto e a
+ *    duração variou muito de pessoa para pessoa (Cajochen et al. 2024, PMID 37914631). O que protege o
+ *    sono são os minutos planeados, não acertar no fim de um ciclo. Conta-se um número inteiro de
+ *    ciclos que cubra o ponto 2, nunca menos de 5.
  * 4. Hora de adormecer estimada = acordar − sono planeado. Hora de deitar = adormecer − latência
  *    estimada. Os fatores que dificultam o sono AUMENTAM a latência e por isso ANTECIPAM a hora de
  *    deitar: o sono planeado nunca encolhe. Nada empurra a hora de deitar para mais tarde.
  * 5. Wind-down = hora de deitar − minutos de preparação; os mesmos fatores dão mais preparação.
  *
- * Os fatores (todos em passos de 5 min, para a recomendação não oscilar):
- * - Cafeína (Gardiner et al. 2023, Sleep Med Rev 101764, meta-análise): reduz o sono total e atrasa
- *   o adormecer (~9 min em média). Para não afetar o sono, 107 mg (um café) devem ser tomados pelo
- *   menos 8,8 h antes de deitar e 217,5 mg pelo menos 13,2 h antes; doses maiores, mais horas
- *   (interpolação linear entre os dois pontos). Cada toque no "+" conta como um café de 107 mg à hora
- *   em que foi registado; várias doses somam-se com uma meia-vida de ~5 h. Se a hora de deitar cai
+ * Os fatores (todos em passos de 5 min, para a recomendação não oscilar). Os estudos citados dizem se um
+ * fator pesa e em que sentido; os minutos que cada um soma são estimativas do produto:
+ * - Cafeína (Gardiner et al. 2023, PMID 36870101, meta-análise): tira em média 45 min ao sono total e
+ *   atrasa o adormecer 9 min. Para não encurtar o sono, 107 mg (um café) devem ser tomados pelo menos
+ *   8,8 h antes de deitar e 217,5 mg pelo menos 13,2 h antes. Entre os dois pontos usa-se uma reta; para
+ *   lá deles é extrapolação. Cada toque no "+" conta como um café de 107 mg à hora em que foi registado;
+ *   várias doses somam-se com uma meia-vida de 5 h (ver [CaffeineHalfLifeHours]). Se a hora de deitar cai
  *   antes de a cafeína "limpar", a latência e a preparação sobem com a cafeína que ainda resta.
  *   Cafés sem hora (registos antigos) só dão mais preparação: sem a hora não se sabe se ainda atuam.
- * - Emoções (ativação pré-sono, stress e ruminação; revisões PMC7853203 e PubMed 40840150): "Not
- *   great" e "Bad" demoram mais a adormecer e pedem uma rotina calma mais longa. Não dão mais horas
- *   de sono, só latência e preparação.
- * - Exercício intenso (Stutz et al. 2019, Sports Med, meta-análise): à noite não piora o sono, a
- *   não ser que seja intenso e acabe a menos de ~1 h de deitar. A hora em que foi marcado é o limite
+ * - Emoções: "Not great" e "Bad" dão mais latência e uma rotina calma mais longa, nunca mais horas de
+ *   sono (estimativa do produto). A ideia de abrandar antes de dormir vem de Meneo e Baglioni 2025
+ *   (PMID 40840150), uma revisão narrativa que não dá minutos.
+ * - Exercício intenso (Stutz et al. 2019, PMID 30374942, meta-análise): à noite não piora o sono, a
+ *   não ser que seja intenso e acabe a 1 h ou menos de deitar. A hora em que foi marcado é o limite
  *   mais tarde em que acabou: marcado a menos de 1 h de deitar, conta como perto.
- * - Refeição pesada tarde: a menos de ~3 h de deitar atrasa um pouco o adormecer; dá-se tempo para a
- *   digestão.
- * - Sesta longa ou tardia: baixa a pressão de sono, adormece-se mais devagar (mais latência).
- * - Cronótipo (PubMed 33545116; Clin Transl Med 2023, ctm2.1131; luz e ritmo circadiano, NCBI
- *   NBK620865): cada tipo tem uma hora preferida para adormecer (Early bird ~22:00, Hummingbird
- *   ~23:00, Night owl ~00:30). Deitar bem antes dela custa mais (latência maior). O Night owl começa
- *   a baixar as luzes mais cedo (a luz da noite atrasa-lhe mais o relógio); o Early bird, se deitar
- *   depois da sua hora, começa a abrandar mais cedo, quando o corpo já o pede.
+ * - Refeição pesada tarde: só mais tempo para abrandar, sem latência. Comer a menos de 3 h de deitar
+ *   anda ligado a acordar mais vezes durante a noite, não a demorar mais a adormecer (Chung et al. 2020,
+ *   PMC7215804, inquérito); jantar 1 h antes de deitar deu um sono mais curto e mais interrompido do que
+ *   5 h antes (Enomoto et al. 2026, PMID 41975458, 13 mulheres jovens).
+ * - Sesta longa ou tardia: só uma preparação pequena (estimativa do produto, sem fonte).
+ * - Cronótipo: os tipos tardios deitam-se mais tarde e menos luz à noite ajuda a adiantar o relógio
+ *   (Taillard et al. 2021, PMID 33545116). As horas preferidas para adormecer (Early bird 22:00,
+ *   Hummingbird 23:00, Night owl 00:30) são um pressuposto de planeamento, sem fonte. Num adulto, ou sem
+ *   idade escrita, deitar bem antes dessa hora dá mais latência; numa criança ou num adolescente não,
+ *   porque as horas são de adulto. O Night owl começa a baixar as luzes mais cedo, em qualquer idade; o
+ *   Early bird, se deitar depois da sua hora, começa a abrandar mais cedo. Os minutos são estimativas do
+ *   produto.
  *
  * Se já não houver tempo para os ciclos todos até acordar, recomenda-se ir dormir já, sem nunca
  * baixar o número de ciclos pedido. Nada disto é conselho médico nem garante um sono reparador.
@@ -69,8 +77,15 @@ object BedtimeEngine {
     /** Um toque no "+" da cafeína: um café, 107 mg (a dose de referência de Gardiner et al. 2023). */
     const val CaffeineServingMg = 107.0
 
-    /** Meia-vida da cafeína usada para somar doses (estimativa; varia muito de pessoa para pessoa). */
+    /**
+     * Meia-vida da cafeína usada para somar doses. Estimativa do produto, próxima das 5,7 h medidas em
+     * três adultos saudáveis (Statland e Demas 1980, PMID 7361718); varia muito de pessoa para pessoa
+     * (Grzegorzewski et al. 2021, PMID 35280254).
+     */
     const val CaffeineHalfLifeHours = 5.0
+
+    /** Idade a partir da qual conta a hora preferida do cronótipo ([preferredSleepTime] é de adultos). */
+    private const val AdultAge = 18
 
     private const val RefDoseMg = 107.0
     private const val RefHours = 8.8
@@ -92,12 +107,13 @@ object BedtimeEngine {
 
     /**
      * Quantas horas antes de deitar se deve parar a cafeína, para a dose [mg]: 8,8 h para 107 mg e
-     * 13,2 h para 217,5 mg (Gardiner et al. 2023), em linha reta entre (e para lá de) os dois.
+     * 13,2 h para 217,5 mg (Gardiner et al. 2023), em linha reta entre os dois.
      */
+    // shortcut: fora de 107–217,5 mg a reta é extrapolação; trocar quando houver pontos medidos para outras doses.
     fun caffeineCutoffHours(mg: Double): Double =
         (RefHours + (mg - RefDoseMg) * (HighHours - RefHours) / (HighDoseMg - RefDoseMg)).coerceIn(0.0, 24.0)
 
-    /** Hora preferida para adormecer de cada cronótipo (estimativa para planear). */
+    /** Hora preferida para adormecer de cada cronótipo (pressuposto de planeamento, sem fonte). */
     fun preferredSleepTime(chronotype: Chronotype): LocalTime = when (chronotype) {
         Chronotype.EarlyBird -> LocalTime.of(22, 0)
         Chronotype.Hummingbird -> LocalTime.of(23, 0)
@@ -139,16 +155,16 @@ object BedtimeEngine {
         // A latência depende da hora de deitar (a cafeína e o cronótipo pesam mais quanto mais
         // cedo), e a hora de deitar da latência: duas passagens chegam (a latência só sobe ao
         // deitar mais cedo, por isso a segunda nunca desfaz a primeira).
-        val first = assess(today, chronotype, idealOnset.minusMinutes(baseLatency.toLong()), zone)
+        val first = assess(today, chronotype, age, idealOnset.minusMinutes(baseLatency.toLong()), zone)
         var latency = baseLatency + first.extraLatency
-        val second = assess(today, chronotype, idealOnset.minusMinutes(latency.toLong()), zone)
+        val second = assess(today, chronotype, age, idealOnset.minusMinutes(latency.toLong()), zone)
         latency = baseLatency + maxOf(first.extraLatency, second.extraLatency)
 
         val idealBedtime = idealOnset.minusMinutes(latency.toLong())
         val shortfall = idealBedtime.isBefore(now)
         // Sem tempo: o mais cedo possível é já (arredondado aos 5 min seguintes).
         val bedtime = if (shortfall) roundUpTo5(now) else idealBedtime
-        val final = assess(today, chronotype, bedtime, zone)
+        val final = assess(today, chronotype, age, bedtime, zone)
         val windDown = (BaseWindDownMinutes + final.extraWindDown).coerceAtMost(MaxWindDownMinutes)
 
         return BedtimePlan(
@@ -172,7 +188,7 @@ object BedtimeEngine {
     /** Uma parcela: latência a mais, preparação a mais e o motivo (para a notificação). */
     private class Effect(val reason: WindDownReason, val latency: Int, val windDown: Int)
 
-    internal fun assess(log: DailyLog?, chronotype: Chronotype, bedtime: LocalDateTime, zone: ZoneId): Assessment {
+    internal fun assess(log: DailyLog?, chronotype: Chronotype, age: Int?, bedtime: LocalDateTime, zone: ZoneId): Assessment {
         val effects = buildList {
             if (log != null) {
                 moodEffect(log)?.let(::add)
@@ -181,7 +197,7 @@ object BedtimeEngine {
                 factorEffect(log, SleepFactor.HeavyLateMeal, bedtime, zone)?.let(::add)
                 factorEffect(log, SleepFactor.LongLateNap, bedtime, zone)?.let(::add)
             }
-            chronotypeEffect(chronotype, bedtime)?.let(::add)
+            chronotypeEffect(chronotype, age, bedtime)?.let(::add)
         }.filter { it.latency > 0 || it.windDown > 0 }
         return Assessment(
             extraLatency = effects.sumOf { it.latency }.coerceAtMost(MaxExtraLatencyMinutes),
@@ -190,7 +206,7 @@ object BedtimeEngine {
         )
     }
 
-    /** "Not great" (4.º ponto do medidor) e "Bad" (5.º). Os outros três não mudam nada. */
+    /** "Not great" (4.º ponto do medidor) e "Bad" (5.º). Os outros três não mudam nada. Minutos: estimativa do produto. */
     private fun moodEffect(log: DailyLog): Effect? = when {
         log.mood >= VeryStressedMood -> Effect(WindDownReason.Stress, latency = 10, windDown = 25)
         log.mood >= StressedMood -> Effect(WindDownReason.Stress, latency = 5, windDown = 15)
@@ -201,7 +217,8 @@ object BedtimeEngine {
      * A cafeína que ainda atua em [bedtime]. As doses com hora juntam-se numa dose equivalente à
      * hora da última (as anteriores descontadas pela meia-vida); essa dose dá as horas até
      * "limpar" ([caffeineCutoffHours]). Se a hora de deitar vem antes, a latência sobe ~10 min por
-     * cada 107 mg que restam à hora de deitar (Gardiner: ~9 min em média), entre 5 e 30.
+     * cada 107 mg que restam à hora de deitar, entre 5 e 30 (estimativa do produto; em Gardiner a média
+     * é 9 min, sem separar por dose).
      */
     private fun caffeineEffect(log: DailyLog, bedtime: LocalDateTime, zone: ZoneId): Effect? {
         if (log.caffeine <= 0) return null
@@ -227,7 +244,7 @@ object BedtimeEngine {
 
     /**
      * Os três fatores do Feed. A hora em que foi marcado é o mais tarde em que pode ter acontecido;
-     * sem ela (registos antigos) conta só a preparação.
+     * sem ela (registos antigos) conta só a preparação. Os minutos são estimativas do produto.
      */
     private fun factorEffect(log: DailyLog, factor: SleepFactor, bedtime: LocalDateTime, zone: ZoneId): Effect? {
         if (factor !in log.factors) return null
@@ -242,26 +259,25 @@ object BedtimeEngine {
             }
             SleepFactor.HeavyLateMeal -> when {
                 gap == null -> Effect(WindDownReason.Meal, latency = 0, windDown = 15)
-                gap < 3 * 60 -> Effect(WindDownReason.Meal, latency = 5, windDown = 15)
+                gap < 3 * 60 -> Effect(WindDownReason.Meal, latency = 0, windDown = 15)
                 gap < 5 * 60 -> Effect(WindDownReason.Meal, latency = 0, windDown = 10)
                 else -> null
             }
             SleepFactor.LongLateNap -> when {
-                gap == null -> Effect(WindDownReason.Nap, latency = 5, windDown = 10)
-                gap < 8 * 60 -> Effect(WindDownReason.Nap, latency = 10, windDown = 10)
-                else -> Effect(WindDownReason.Nap, latency = 5, windDown = 5)
+                gap == null || gap < 8 * 60 -> Effect(WindDownReason.Nap, latency = 0, windDown = 10)
+                else -> Effect(WindDownReason.Nap, latency = 0, windDown = 5)
             }
         }
     }
 
     /**
-     * Deitar antes da hora preferida do cronótipo: +1 min de latência por cada 6 min de
-     * antecedência (até 20). Night owl: mais 15 min para baixar as luzes. Early bird a deitar depois
-     * da sua hora: +1 min de preparação por cada 3 min de atraso (até 30).
+     * Deitar antes da hora preferida do cronótipo, num adulto ou sem idade escrita: +1 min de latência
+     * por cada 6 min de antecedência (até 20). Night owl: mais 15 min para baixar as luzes. Early bird a deitar depois
+     * da sua hora: +1 min de preparação por cada 3 min de atraso (até 30). Estimativas do produto.
      */
-    private fun chronotypeEffect(chronotype: Chronotype, bedtime: LocalDateTime): Effect? {
+    private fun chronotypeEffect(chronotype: Chronotype, age: Int?, bedtime: LocalDateTime): Effect? {
         val early = minutesBeforePreferred(chronotype, bedtime)
-        val latency = if (early > 0) ceilTo5(minOf(20.0, early / 6.0)) else 0
+        val latency = if (early > 0 && (age == null || age >= AdultAge)) ceilTo5(minOf(20.0, early / 6.0)) else 0
         return when (chronotype) {
             Chronotype.NightOwl -> Effect(WindDownReason.NightOwl, latency, windDown = 15)
             Chronotype.EarlyBird -> Effect(
@@ -323,10 +339,11 @@ object BedtimeEngine {
 
     /**
      * As seis horas para adormecer do wake-time-container (6 a 1 ciclos), com o tempo para
-     * adormecer de hoje ([plan]). O Feed e o Wake Time Widget usam ambos isto.
+     * adormecer de hoje ([plan]) e as que dão menos sono do que a idade pede marcadas
+     * ([Bedtime.belowMinimum]). É o que o Wake Time Widget mostra; o Feed usa o mesmo [bedtimesFor].
      */
     fun feedBedtimes(routine: Routine, wake: LocalDateTime, now: LocalDateTime, age: Int?, chronotype: Chronotype, fallAsleep: FallAsleepTime, log: DailyLog?, logDay: LocalDate = now.toLocalDate()): List<Bedtime> =
-        bedtimesFor(routine.wakeHour, routine.wakeMinute, feedLatency(wake, now, age, chronotype, fallAsleep, log, logDay))
+        bedtimesFor(routine.wakeHour, routine.wakeMinute, feedLatency(wake, now, age, chronotype, fallAsleep, log, logDay), age)
 
     /** O tempo estimado para adormecer hoje, em minutos (o das definições mais o que o dia pede). */
     fun feedLatency(wake: LocalDateTime, now: LocalDateTime, age: Int?, chronotype: Chronotype, fallAsleep: FallAsleepTime, log: DailyLog?, logDay: LocalDate = now.toLocalDate()): Long =

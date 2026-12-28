@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Wake Time Widget (Figma 244:107, 345 x 172; ver widget/BedtimeWidgets.kt): o wake-time-container
-     do Feed. Sempre 4 x 2, sem redimensionar (Cyclo 3.4.2, ver widget_bedtime_info.xml). -->
+<!-- Wake Time Widget (Figma 8186:263, 345 x 176; ver widget/BedtimeWidgets.kt): o wake-time-container
+     do Feed. Sempre 4 x 2, sem redimensionar: só está desenhado neste tamanho. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_wake_description"
     android:initialLayout="@layout/widget_wake_time"

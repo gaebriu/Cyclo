@@ -1,14 +1,10 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.drawscope.translate
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,7 +26,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,13 +54,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.gaebriu.cyclo.ui.dictation.rememberVoiceLevel
+import com.gaebriu.cyclo.ui.dictation.VoiceMotion
+import com.gaebriu.cyclo.ui.dictation.rememberVoiceMotion
 import com.gaebriu.cyclo.R
 import com.gaebriu.cyclo.ui.effects.LocalBackdrop
 import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
@@ -100,13 +94,12 @@ private val ActionTargetEnd = 3.dp
  * (tap-to-write-while-listening-box) com uma mola:
  * - o microfone transforma-se no X, no MESMO sítio;
  * - "Tap to write" (ou o texto escrito) passa a "Listening..." letra a letra, a partir do microfone, e volta ao contrário;
- * - aparece o fio de luz do vidro em cima e em baixo, que reage à voz ([volume]): a cor de 9 a 15 % e o
- *   desfoque de 2 a 4;
- * - e o gradiente do texto corre da esquerda para a direita.
+ * - acende-se a luz da caixa que ouve ([VoiceGlass], Cyclo 3.4.4) e as barras à esquerda do texto, que seguem
+ *   a voz ([volume]).
  *
  * Quando o ditado COMPLETA ([completionKey] muda), a troca para a caixa de escrever faz um zoom
  * com mola: a de escrever entra com zoom in e a de ouvir sai com zoom out, em sincronia.
- * O háptico dessa conclusão é dado por quem usa a caixa; os botões desta caixa não têm háptico.
+ * Os hápticos (começar, parar e completar) são dados por quem usa a caixa; os botões dela não têm.
  *
  * @param micVisible falso quando o ditado não está disponível (ex.: microfone recusado): o botão some.
  * @param volume o volume da voz, de 0 a 1 (lido fora da composição).
@@ -137,9 +130,8 @@ fun CycloNameField(
         animationSpec = CycloMotion.ListeningSpring,
         label = "listening",
     )
-    val shimmer = rememberListeningShimmer(listening)
     val zoom = rememberCompletionZoom(isListening, completionKey)
-    val voice = rememberVoiceLevel(active = isListening, target = volume)
+    val voice = rememberVoiceMotion(active = isListening, volume = volume)
     val sweep = remember { TextSweep() }
     sweep.fades = !LocalVisualEffects.current.animationsEnabled
     // Ao ganhar o foco, a caixa dá um passo em frente e assenta; ao perdê-lo, recua um nadinha.
@@ -163,7 +155,7 @@ fun CycloNameField(
             .onFocusChanged { focused = it.hasFocus },
     ) {
         NameFieldFill(search)
-        ListeningLayer(listening = listening, shimmer = shimmer, voice = voice, sweep = sweep, zoom = zoom)
+        ListeningLayer(listening = listening, voice = voice, sweep = sweep, zoom = zoom)
         NameFieldInput(
             value = value,
             onValueChange = onValueChange,
@@ -229,29 +221,6 @@ private fun rememberCompletionZoom(isListening: Boolean, completionKey: Int): Co
 }
 
 /**
- * Fase (0 a 1) dos gradientes animados. Só corre, e só gasta, enquanto a caixa está a ouvir;
- * sem animações completas fica parada (só a luz da borda segue a voz).
- */
-@Composable
-private fun rememberListeningShimmer(listening: State<Float>): State<Float> {
-    val effects = LocalVisualEffects.current
-    val active by remember { derivedStateOf { listening.value > 0.001f } }
-    return if (active && effects.animationsEnabled) {
-        rememberInfiniteTransition(label = "shimmer").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(CycloMotion.ListeningShimmerMs, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "shimmerPhase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-}
-
-/**
  * Fundo da caixa (raio 15): #101011 em Luminosity sobre o que está por trás. A do nome tem a sombra
  * 0, 4, desfoque 24 (#101011 a 24 %); a da pesquisa ([search], search-box) o desfoque de fundo 39.
  */
@@ -273,21 +242,16 @@ private val FieldShadowColor = CycloColors.GlassFill.copy(alpha = 0.24f)
 
 private fun DrawScope.roundedShape(radius: Float): Path = smoothRoundRectPath(size.width, size.height, radius)
 
-/** Tudo o que só existe ao ouvir: o fio de luz do vidro e o texto "Listening...". */
+/** Tudo o que só existe ao ouvir (8119:355): o vidro com a luz, as barras e "Listening...". */
 @Composable
-private fun BoxScope.ListeningLayer(
-    listening: State<Float>,
-    shimmer: State<Float>,
-    voice: State<Float>,
-    sweep: TextSweep,
-    zoom: CompletionZoom,
-) {
+private fun BoxScope.ListeningLayer(listening: State<Float>, voice: VoiceMotion, sweep: TextSweep, zoom: CompletionZoom) {
     val textMeasurer = rememberTextMeasurer()
     val label = stringResource(R.string.introduction_3_listening)
-    val blend = LocalVisualEffects.current.luminosity
-    val rims = remember { List(4) { ShadowCache() } }
-    val layout = remember(label) { textMeasurer.measure(label, CycloType.InputHint) }
-    SideEffect { sweep.label = layout.size.width.toFloat() }
+    val layout = remember(label) { textMeasurer.measure(label, CycloType.Listening) }
+    val glass = remember { VoiceGlass() }
+    val light = remember(voice) { VoiceLight(voice) }
+    val gap = with(LocalDensity.current) { (ListeningTextStart - TextStart).toPx() }
+    SideEffect { sweep.label = gap + layout.size.width }
 
     Box(
         modifier = Modifier
@@ -299,19 +263,12 @@ private fun BoxScope.ListeningLayer(
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val amount = listening.value.coerceIn(0f, 1f)
-            if (amount > 0f) {
-                // Os dois desfoques já feitos, misturados pela voz: nada se desfoca por fotograma.
-                val shape = roundedShape(CycloDimens.InputRadius.toPx())
-                val loud = voice.value
-                val color = lerp(RimSilentAlpha, RimLoudAlpha, loud) * amount
-                drawGlassRim(this, shape, rims[0], rims[1], blend, color = CycloColors.TextSecondary.copy(alpha = color * (1f - loud)))
-                drawGlassRim(this, shape, rims[2], rims[3], blend, blur = 4.dp, color = CycloColors.TextSecondary.copy(alpha = color * loud))
-            }
+            if (amount > 0f) glass.draw(this, roundedShape(CycloDimens.InputRadius.toPx()), light, amount)
         }
         Box(
             modifier = Modifier
                 .matchParentSize()
-                // Numa camada só dele: o brilho a correr não redesenha os fios de luz.
+                // Numa camada só dele: a luz a mexer não redesenha o texto.
                 .graphicsLayer {
                     compositingStrategy = sweep.strategy(listening.value)
                     if (sweep.fades) alpha = smoothStep(listening.value, 0.4f, 1f)
@@ -319,7 +276,9 @@ private fun BoxScope.ListeningLayer(
                 .drawBehind {
                     val amount = listening.value.coerceIn(0f, 1f)
                     if (amount > 0f) {
-                        drawListeningLabel(layout, shimmer.value)
+                        val icon = ListeningIconSize.toPx()
+                        translate(TextStart.toPx(), (size.height - icon) / 2f) { drawVoiceIcon(voice, sun = 0f, breath = 0f, CycloColors.TextSecondary) }
+                        drawText(layout, topLeft = Offset(ListeningTextStart.toPx(), (size.height - layout.size.height) / 2f))
                         sweep.cut(this, amount, start = TextStart.toPx(), entering = true)
                     }
                 },
@@ -327,30 +286,9 @@ private fun BoxScope.ListeningLayer(
     }
 }
 
-/** "Listening...": gradiente (#FCFCFE, 63 % no meio, #FCFCFE) a correr da esquerda para a direita. */
-private fun DrawScope.drawListeningLabel(layout: TextLayoutResult, phase: Float) {
-    val color = CycloColors.TextPrimary
-    val left = TextStart.toPx()
-    val top = (size.height - layout.size.height) / 2f
-    val period = layout.size.width.toFloat()
-    val start = left + phase * period
-    drawText(
-        textLayoutResult = layout,
-        brush = Brush.linearGradient(
-            0f to color,
-            0.476f to color.copy(alpha = 0.63f),
-            1f to color,
-            start = Offset(start, 0f),
-            end = Offset(start + period, 0f),
-            tileMode = TileMode.Repeated,
-        ),
-        topLeft = Offset(left, top),
-    )
-}
-
-/** A cor dos fios de luz da caixa a ouvir (Figma): em silêncio e com a voz no máximo. */
-private const val RimSilentAlpha = 0.09f
-private const val RimLoudAlpha = 0.15f
+/** As barras (15 dp, em 15, 19) e "Listening..." ao lado delas (36). */
+private val ListeningIconSize = 15.dp
+private val ListeningTextStart = 36.dp
 
 /**
  * A passagem entre o que está escrito e "Listening...": uma só linha, macia, que corre pelos dois textos
@@ -460,8 +398,8 @@ private fun BoxScope.NameFieldInput(
  * O botão do canto direito: microfone ao escrever; ao ouvir, o microfone transforma-se no X no mesmo
  * sítio, que pára de ouvir e volta ao teclado.
  *
- * Tem o zoom out dos botões mas NÃO tem háptico: entrar e sair do ditado por este botão é
- * silencioso; o háptico só acontece quando o ditado completa.
+ * Tem o zoom out dos botões mas NÃO tem háptico próprio: quem usa a caixa dá um ao começar e outro ao
+ * deixar de ouvir (Cyclo 3.4.4), que podem não vir de um toque.
  */
 @Composable
 private fun BoxScope.NameFieldAction(

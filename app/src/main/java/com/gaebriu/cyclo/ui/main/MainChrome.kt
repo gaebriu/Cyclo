@@ -1,5 +1,11 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.res.stringResource
+import com.gaebriu.cyclo.R
+import androidx.compose.ui.unit.times
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -253,31 +259,55 @@ fun MainEdgeFades(
  * A fila de baixo do ecrã principal (navigation-bar, redesign 3.4, 345 x 72 dp): a roda dentada
  * (hamburger-menu-b, abre as definições), a [MainNavigationBar] e o "+" roxo (new-routine-b). Num
  * ecrã mais estreito encolhe tudo na mesma proporção (pela densidade: uma escala desalinhava o vidro).
+ *
+ * Com a caixa de descrever aberta ([describe], Cyclo 3.4.4) fica só o X, ao centro (8186:1060): é o "+", que
+ * já era um X com o menu aberto, a viajar para lá e a passar a vidro. Como ao abrir uma página
+ * ([CoverChromeLayer]), a barra é apertada entre os dois botões e a roda dentada entra atrás do X. Se
+ * falhar, o "Try again" sai de trás dele e ficam os dois lado a lado (8186:1081).
  */
 @Composable
-fun MainBottomBar(
+internal fun MainBottomBar(
     settingsLabel: String,
     onSettings: () -> Unit,
     addLabel: String,
     onAdd: () -> Unit,
     adding: () -> Float,
+    describe: DescribeRoutineState,
     modifier: Modifier = Modifier,
     addModifier: Modifier = Modifier,
-    navigation: @Composable () -> Unit,
+    navigation: @Composable (fold: () -> Float) -> Unit,
 ) {
     val density = LocalDensity.current
     val fit = bottomBarFit()
     val chrome = LocalCoverChrome.current
+    val moves = LocalVisualEffects.current.animationsEnabled
+    val open: () -> Float = { describe.open().coerceIn(0f, 1f) }
+    // Sem animações completas nada viaja: a meio do fade, está já no outro sítio.
+    val travel: (Float) -> Float = { if (moves) it else if (it < 0.5f) 0f else 1f }
+    val blink: (Float) -> Float = { if (moves) 1f else kotlin.math.abs(2f * it - 1f).coerceIn(0f, 1f) }
+    val describing by remember(describe) { derivedStateOf { describe.isOpen || describe.open() > 0f } }
+    val failed by remember(describe) { derivedStateOf { describe.split() > 0f } }
     // O [modifier] fica na densidade normal: a margem de baixo não encolhe.
-    Box(modifier = modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
+            if (failed) RetryButton(describe, fit)
             Row(
                 modifier = Modifier.width(BottomBarWidth),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val settingsPress = chrome?.leading ?: rememberPressState()
-                CycloRoundButton(contentDescription = settingsLabel, onClick = onSettings, press = settingsPress) {
+                CycloRoundButton(
+                    contentDescription = settingsLabel,
+                    onClick = onSettings,
+                    press = settingsPress,
+                    enabled = !describe.isOpen,
+                    modifier = Modifier.leaving(open) { d ->
+                        if (moves) translationX = SideFromCenter.toPx() * d
+                        scaleX = if (moves) lerp(1f, 0.7f, smoothStep(d, 0.6f, 1f)) else 1f
+                        alpha = if (moves) 1f - smoothStep(d, 0.88f, 0.98f) else 1f - d
+                    },
+                ) {
                     CycloIcon(
                         path = CycloAppIconPaths.SettingsLarge,
                         size = 24.dp,
@@ -286,15 +316,93 @@ fun MainBottomBar(
                         modifier = Modifier.graphicsLayer { rotationZ = GearPressTurn * settingsPress.amount },
                     )
                 }
-                navigation()
+                Box(
+                    Modifier.leaving(open) { d ->
+                        scaleX = if (moves) (squeezedBar(d) / NavigationBarHeight).coerceIn(0f, 1f) else 1f
+                        alpha = if (moves) (scaleX * 4f).coerceAtMost(1f) else 1f - d
+                    },
+                ) {
+                    navigation { if (moves) ((NavigationBarWidth - squeezedBar(open())) / (NavigationBarWidth - NavigationBarHeight)).coerceIn(0f, 1f) else 0f }
+                }
                 val addPress = chrome?.trailing ?: rememberPressState()
-                CycloRoundButton(contentDescription = addLabel, onClick = onAdd, accent = true, modifier = addModifier, press = addPress) {
-                    PlusToCloseIcon(adding, addPress)
+                // Onde o menu se ancora: não anda com o X.
+                Box(addModifier) {
+                    CycloRoundButton(
+                        contentDescription = addLabel,
+                        onClick = onAdd,
+                        accent = true,
+                        glass = if (describing) open else null,
+                        press = addPress,
+                        modifier = Modifier.graphicsLayer {
+                            val d = open()
+                            val s = describe.split()
+                            translationX = -SideFromCenter.toPx() * travel(d) - RetryFromCenter.toPx() / fit * travel(s)
+                            scaleX = lerp(1f, 1f / fit, travel(d))
+                            scaleY = scaleX
+                            alpha = blink(d) * blink(s)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        },
+                    ) {
+                        PlusToCloseIcon(adding, addPress)
+                    }
                 }
             }
         }
     }
 }
+
+/** Do centro do ecrã a cada um dos dois botões de quando falha (113 e 209, com 24 dp entre eles). */
+private val RetryFromCenter = 48.dp
+
+/** A largura da barra apertada entre os dois botões, com a caixa de descrever a [open] do caminho. */
+private fun squeezedBar(open: Float): Dp = (NavigationBarWidth - SideFromCenter * 2f * open).coerceAtLeast(0.dp)
+
+/** Sai de cena com [open] ([look] diz como); a 1 nem se coloca: não apanha toques nem o leitor de ecrã. */
+private fun Modifier.leaving(open: () -> Float, look: GraphicsLayerScope.(Float) -> Unit) = this
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { if (open() < 1f) placeable.place(0, 0) }
+    }
+    .graphicsLayer {
+        look(open())
+        scaleY = scaleX
+        // ModulateAlpha: a sombra sai do botão; uma camada fora do ecrã cortava-a.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+
+/** "Try again" (8186:1056): sai de trás do X e o ícone desenrola-se até ao lugar. */
+@Composable
+private fun RetryButton(describe: DescribeRoutineState, fit: Float) {
+    val moves = LocalVisualEffects.current.animationsEnabled
+    val press = rememberPressState()
+    CycloRoundButton(
+        contentDescription = stringResource(R.string.try_again),
+        onClick = describe::start,
+        accent = true,
+        enabled = describe.flow.phase == DescribePhase.Failed,
+        press = press,
+        modifier = Modifier.graphicsLayer {
+            val s = describe.split()
+            translationX = RetryFromCenter.toPx() / fit * if (moves) s else 1f
+            scaleX = (if (moves) lerp(0.7f, 1f, s) else 1f) / fit
+            scaleY = scaleX
+            // Ao fechar, sai com a fila.
+            alpha = (if (moves) (s * 4f).coerceIn(0f, 1f) else s.coerceIn(0f, 1f)) * smoothStep(describe.open(), 0.2f, 0.8f)
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
+    ) {
+        CycloIcon(
+            path = CycloAppIconPaths.Replay,
+            size = 24.dp,
+            tint = CycloColors.TextPrimary,
+            luminosity = false,
+            modifier = Modifier.graphicsLayer { rotationZ = (if (moves) 140f * (1f - describe.split()) else 0f) - RetryPressTurn * press.amount },
+        )
+    }
+}
+
+/** Carregado, o "Try again" recua um pouco, como quem dá corda. */
+private const val RetryPressTurn = 28f
 
 /**
  * Barra de navegação (navigation-bar do Feed, 2066:395): Feed e rotinas guardadas. A pílula do botão

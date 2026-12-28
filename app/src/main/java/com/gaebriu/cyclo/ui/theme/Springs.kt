@@ -114,6 +114,9 @@ object CycloSprings {
     /** Regresso do scroll esticado (rubber band). */
     val Bounce = fromStiffness(200f, Spring.DampingRatioNoBouncy)
 
+    /** Uma palavra ditada a aparecer (Cyclo 3.4.4): acompanha a fala e assenta sem ressalto. */
+    val WordIn = CycloSpring(response = 0.46f, dampingFraction = 1f)
+
     /** O desfoque do ecrã por baixo do loading-data a aumentar: suave e sem ressalto. */
     val VeilIn = CycloSpring(response = 0.62f, dampingFraction = 1f)
 

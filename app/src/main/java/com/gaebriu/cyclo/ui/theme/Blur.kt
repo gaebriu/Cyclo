@@ -56,6 +56,9 @@ object FigmaBlur {
     /** Barra de navegação e botões redondos de 72 dp: "background blur" 39 sobre o que passa por trás. */
     const val NavigationBar = 39f
 
+    /** A caixa que ouve (describe-routine, 8186:574, e a caixa de texto, 8119:355): "background blur" 63. */
+    const val Voice = 63f
+
     /** Menus, folhas, barra de baixo e caixa de pesquisa (undo-action, action-menu, search-box): 39. */
     const val Overlay = 39f
 

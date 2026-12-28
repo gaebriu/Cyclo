@@ -1,5 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.Orientation
@@ -104,12 +108,15 @@ fun AnchoredMenuHost(
             .excludeFromPageSwipe()
             .onGloballyPositioned { hostOrigin = it.positionInWindow() },
     ) {
-        // Apanha os toques fora do menu.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(visible) { detectTapGestures { if (visible) onDismiss() } },
-        )
+        // Apanha os toques fora do menu. A fechar já não: o que está por baixo responde logo (o "+" volta a
+        // abri-lo a meio).
+        if (visible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { onDismiss() } },
+            )
+        }
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
@@ -128,7 +135,9 @@ fun AnchoredMenuHost(
                             renderEffect = if (effects.blurEnabled && sigma > 0.5f) BlurEffect(sigma, sigma, TileMode.Decal) else null
                         }
                         // Uma camada com fade ou desfoque corta nos limites: a sombra tem de caber.
-                        .padding(MenuShadowRoom),
+                        .padding(MenuShadowRoom)
+                        // A fechar, as opções já não se escolhem: o fim da mola ainda as tem no sítio, invisíveis.
+                        .then(if (visible) Modifier else Modifier.blockTouches()),
                 ) { content() }
             },
         ) { measurables, constraints ->
@@ -161,6 +170,13 @@ fun AnchoredMenuHost(
     }
 }
 
+/** Fica com todos os toques antes de chegarem ao conteúdo. */
+private fun Modifier.blockTouches() = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}
+
 /** O espaço à volta do menu para a sombra (0, 4, desfoque 24). */
 private val MenuShadowRoom = 32.dp
 
@@ -181,6 +197,8 @@ private val MenuShadowRoom = 32.dp
  * - Sem animações completas, abre e fecha com um fade no sítio; arrastar continua a funcionar.
  *
  * Tem de estar num sítio que ocupe o ecrã todo.
+ *
+ * @param onUncovered a fechar, a folha já deixa ver o que está por baixo ([UncoveredAt] do caminho).
  */
 @Composable
 fun BottomSheetHost(
@@ -188,6 +206,7 @@ fun BottomSheetHost(
     onDismiss: () -> Unit,
     bottomMargin: Dp,
     modifier: Modifier = Modifier,
+    onUncovered: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val effects = LocalVisualEffects.current
@@ -222,6 +241,12 @@ fun BottomSheetHost(
             fade.animateTo(if (visible) 1f else 0f, CycloMotion.FadeSpring)
             if (!visible) position.snapTo(1f)
         }
+    }
+    val latestUncovered by rememberUpdatedState(onUncovered)
+    LaunchedEffect(visible) {
+        if (visible) return@LaunchedEffect
+        snapshotFlow { position.value >= UncoveredAt || fade.value <= 1f - UncoveredAt }.first { it }
+        latestUncovered()
     }
     if (!visible && position.value >= 1f && (effects.animationsEnabled || fade.value <= 0f)) return
 
@@ -297,6 +322,9 @@ private const val SheetStretchShare = 0.45f
 
 /** Quanto do ecrã a folha pode esticar, no máximo (fração da altura dela). */
 private const val SheetMaxStretch = 0.04f
+
+/** A fechar, a partir daqui a folha já é quase transparente e o que está por baixo vê-se. */
+private const val UncoveredAt = 0.7f
 
 /** Quanto do caminho arrastar uma folha para baixo a fecha ao largar (~80 dp na folha do GitHub). */
 private const val DismissFraction = 0.3f

@@ -3,6 +3,7 @@
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -13,6 +14,7 @@ import com.gaebriu.cyclo.R
 val GoogleSans = FontFamily(
     Font(R.font.google_sans_medium, FontWeight.Medium),
     Font(R.font.google_sans_bold, FontWeight.Bold),
+    Font(R.font.google_sans_medium_italic, FontWeight.Medium, FontStyle.Italic),
 )
 
 /**
@@ -96,6 +98,12 @@ object CycloType {
         fontSize = 15.sp,
         color = CycloColors.TextSecondary,
     )
+
+    /** "Listening..." (8186:692): o mesmo, em itálico. */
+    val Listening = InputHint.copy(fontStyle = FontStyle.Italic)
+
+    /** O que se vai dizendo (8186:572): Google Sans Medium Italic 15, branco. */
+    val Transcript = Input.copy(fontStyle = FontStyle.Italic)
 
     /** Opção de um menu: Google Sans Medium 15, branco, alinhado à esquerda. */
     val MenuItem = TextStyle(

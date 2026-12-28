@@ -143,8 +143,8 @@ internal fun PromptCard(
             .padding(PromptPadding),
     ) {
         Column {
-            Row(modifier = Modifier.padding(end = TextEnd)) {
-                CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary, modifier = Modifier.padding(top = 2.dp), luminosity = false)
+            Row(modifier = Modifier.padding(end = TextEnd), verticalAlignment = Alignment.CenterVertically) {
+                CycloIcon(path = icon, size = 15.dp, tint = CycloColors.TextSecondary, luminosity = false)
                 Spacer(Modifier.width(6.dp))
                 BasicText(text = title, style = CycloType.CardTitle, modifier = Modifier.semantics { heading() })
             }

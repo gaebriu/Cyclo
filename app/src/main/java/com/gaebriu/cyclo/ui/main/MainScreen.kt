@@ -1,5 +1,10 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import java.time.ZoneId
+import androidx.compose.runtime.mutableLongStateOf
+import com.gaebriu.cyclo.data.RoutineDraft
+import com.gaebriu.cyclo.ui.dictation.DictationFailure
+import androidx.compose.ui.platform.LocalWindowInfo
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.BackHandler
@@ -110,6 +115,12 @@ class MainActions(
     val onArchiveRoutine: (Routine) -> Unit,
     /** "Add from archive" do menu do "+" (Cyclo 3.2.9): abre as Archived routines. */
     val onOpenArchive: () -> Unit,
+    /** Guarda a rotina descrita em voz alta (Cyclo 3.4.4): recebe o id dela, já guardada e ao tocar em "Undo". */
+    val onAddSpoken: (draft: RoutineDraft, anchorMillis: Long, onSaved: (Long) -> Unit, onUndo: (Long) -> Unit) -> Unit,
+    /** Apaga sem mensagem (o "Undo" de "Routine created"). */
+    val onUndoSpoken: (Long) -> Unit,
+    /** Não dá para ouvir (microfone recusado, ou um telemóvel sem reconhecimento de voz). */
+    val onCannotListen: (DictationFailure) -> Unit,
     val onCaffeineChange: (Int) -> Unit,
     /** O "+" e o "−" da água (passos de 250 mL). */
     val onWaterChange: (Int) -> Unit,
@@ -171,6 +182,9 @@ private const val LastPage = SavedPage
  * @param reveal entrada em cascata da primeira vez que o Feed aparece (ver [FeedRevealItems]).
  * @param glow de 0 a 1, o brilho do topo a nascer.
  */
+/** Quanto se espera, depois de "Routine created", para preparar o ditado sem internet. */
+private const val PrepareOfflineMs = 2_500L
+
 /** A sessão (o processo) já mostrou a entrada do estado vazio das rotinas guardadas. */
 private object SavedEmptySession {
     @Volatile
@@ -232,6 +246,33 @@ fun MainScreen(
     var addMenuOpen by remember { mutableStateOf(false) }
     val addBounds = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
 
+    // Descrever uma rotina (Cyclo 3.4.4). A rotina nova entra com zoom, como uma reposta do arquivo.
+    var describedId by rememberSaveable { mutableLongStateOf(-1L) }
+    val defaultName = stringResource(R.string.routine_default_name, data.routines.size + 1)
+    val describe = rememberDescribeRoutine(
+        onCreate = { spoken ->
+            val now = System.currentTimeMillis()
+            describedId = AnyNewRoutine
+            actions.onAddSpoken(
+                RoutineDraft(spoken.name.ifEmpty { defaultName }, spoken.hour, spoken.minute, spoken.repeat, spoken.daysMask),
+                spoken.anchorMillis(now, ZoneId.systemDefault()),
+                { id ->
+                    describedId = id
+                    scope.launch {
+                        // Depois da festa: se for a primeira, o Android pode perguntar pela língua sem internet.
+                        delay(PrepareOfflineMs)
+                        prepareOffline()
+                    }
+                },
+                { id -> undo?.invoke(id) ?: actions.onUndoSpoken(id) },
+            )
+        },
+        onRefused = actions.onCannotListen,
+    )
+
+    // Uma reposta do arquivo depois de uma descrita: volta a valer a do arquivo.
+    LaunchedEffect(restoredId) { describedId = -1L }
+
     // O frame do Figma tem 24 dp de barra de estado e 48 dp de barra de navegação.
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topExtra = (statusTop - 24.dp).coerceAtLeast(0.dp)
@@ -240,6 +281,9 @@ fun MainScreen(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
     val bottomReserve = navigationBarReserve(bottomInset)
+    // A caixa de descrever começa em 63 e fica 15 dp acima do X.
+    val describeMaxHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } -
+        (63.dp + topExtra) - (CycloDimens.Spacing + CycloDimens.RoundButtonSize + bottomInset)
     // As zonas de gesto do sistema (voltar pelas bordas): o swipe não começa lá.
     val gestureInsets = WindowInsets.systemGestures
     val layoutDirection = LocalLayoutDirection.current
@@ -283,6 +327,17 @@ fun MainScreen(
         if (target.ordinal != selected) settleTo(target.ordinal)
     }
 
+    // A caixa de descrever está desenhada nas rotinas guardadas: aberta a partir do Feed, a app passa para lá.
+    LaunchedEffect(describe.isOpen) {
+        if (!describe.isOpen) return@LaunchedEffect
+        closeSearch()
+        if (selected != SavedPage) settleTo(SavedPage)
+    }
+    // Outro ecrã por cima (o lápis de um widget, uma notificação) cancela-a.
+    LaunchedEffect(describe) {
+        snapshotFlow { describe.isOpen && covered() > 0.01f }.collect { if (it) describe.cancel() }
+    }
+
     // Cada novo [trackingRequest] (a notificação do "Log sleep" com a app já aberta) leva as páginas
     // ao Feed, com a mola das páginas, como tocar no separador. Os já tratados não se repetem (nem ao
     // recriar a atividade).
@@ -290,6 +345,7 @@ fun MainScreen(
     LaunchedEffect(trackingRequest) {
         if (trackingRequest == handledTrackingRequest) return@LaunchedEffect
         handledTrackingRequest = trackingRequest
+        describe.cancel()
         if (selected != FeedPage) settleTo(FeedPage)
     }
 
@@ -312,6 +368,7 @@ fun MainScreen(
     // Com uma pesquisa escrita, voltar cancela-a (declarado depois do das páginas, para ter prioridade).
     // Com o teclado aberto, o gesto é dele: fecha-o e os resultados ficam...
     BackHandler(enabled = selected == SavedPage && query.isNotEmpty()) { search.cancel() }
+    BackHandler(enabled = describe.isOpen) { describe.cancel() }
     // ...menos sem resultados: aí a app fica com o gesto antes do teclado, para um só cancelar tudo.
     val backBeforeKeyboard = selected == SavedPage && search.focused && search.noResults
     DisposableEffect(view, backBeforeKeyboard) {
@@ -321,7 +378,7 @@ fun MainScreen(
         onDispose { dispatcher?.unregisterOnBackInvokedCallback(callback) }
     }
 
-    val searching by rememberUpdatedState(query.isNotBlank())
+    val searching by rememberUpdatedState(query.isNotBlank() || describe.isOpen)
     val swipeExclusions = remember { PageSwipeExclusions() }
     val swipeCoordinates = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     // O gesto vê os eventos antes dos filhos (passagem Initial), mas só os reclama se ninguém os
@@ -469,10 +526,9 @@ fun MainScreen(
     // O que a fila de baixo é, para a passagem para a página de cima (CoverChrome).
     val coverChrome = LocalCoverChrome.current
     val latestActions by rememberUpdatedState(actions)
-    val latestArchived by rememberUpdatedState(data.archived)
     // O "+" roda até ser um X com a mola do menu que abre, e volta com ela.
     val adding = animateFloatAsState(
-        targetValue = if (addMenuOpen) 1f else 0f,
+        targetValue = if (addMenuOpen || describe.isOpen) 1f else 0f,
         animationSpec = if (addMenuOpen) CycloMotion.MenuOpenSpring else CycloMotion.MenuCloseSpring,
         label = "adding",
     )
@@ -485,8 +541,8 @@ fun MainScreen(
                 focusManager.clearFocus()
                 latestActions.onOpenSettings()
             },
-            // Com rotinas no arquivo, o "+" pergunta (criar ou trazer do arquivo); sem nenhuma, cria logo.
-            onAdd = { if (latestArchived.isEmpty()) latestActions.onCreateRoutine() else addMenuOpen = !addMenuOpen },
+            // Com a caixa de descrever aberta, este botão é o X dela.
+            onAdd = { if (describe.isOpen) describe.cancel() else addMenuOpen = !addMenuOpen },
             adding = { adding.value },
         )
     }
@@ -588,7 +644,10 @@ fun MainScreen(
                                 onArchive = actions.onArchiveRoutine,
                                 onReorder = actions.onReorderRoutines,
                                 searchState = search,
-                                restoredId = restoredId,
+                                restoredId = if (describedId != -1L) describedId else restoredId,
+                                describe = describe,
+                                describeMaxHeight = describeMaxHeight,
+                                onUndoCreate = actions.onUndoSpoken,
                                 covered = covered,
                             )
                         }
@@ -612,7 +671,7 @@ fun MainScreen(
         CompositionLocalProvider(LocalBackdrop provides Backdrop.of(background, pages)) {
             MainEdgeFades(topExtra = topExtra, modifier = Modifier.coverChromeHidden())
 
-            val addLabel = stringResource(if (addMenuOpen) R.string.close else R.string.main_add_routine)
+            val addLabel = stringResource(if (addMenuOpen || describe.isOpen) R.string.close else R.string.main_add_routine)
             val settingsLabel = stringResource(R.string.main_settings)
             val feedTabLabel = stringResource(R.string.main_tab_feed)
             val savedTabLabel = stringResource(R.string.main_tab_saved)
@@ -622,6 +681,7 @@ fun MainScreen(
                 addLabel = addLabel,
                 onAdd = chromeState.onAdd,
                 adding = chromeState.adding,
+                describe = describe,
                 addModifier = Modifier.onGloballyPositioned { addBounds[0] = it.boundsInWindow() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -629,13 +689,14 @@ fun MainScreen(
                     .coverChromeHidden()
                     .staggeredReveal(reveal, FeedRevealItems.NavigationBar, rise = CycloMotion.FeedRevealRise * 2)
                     .chromeHidden(chromeHide),
-            ) {
+            ) { fold ->
                 MainNavigationBar(
                     selected = tab,
                     pagePosition = position,
-                    onSelect = ::selectTab,
+                    onSelect = { if (!describe.isOpen) selectTab(it) },
                     // Lembrada: uma lista nova a cada escrita de dados recompunha a barra.
                     descriptions = remember(feedTabLabel, savedTabLabel) { listOf(feedTabLabel, savedTabLabel) },
+                    fold = fold,
                 )
             }
 
@@ -649,15 +710,22 @@ fun MainScreen(
                     if (messageShown) CycloDimens.InputHeight + CycloDimens.Spacing else 0.dp,
                 alignEnd = true,
             ) {
-                val create = stringResource(R.string.add_menu_create)
-                val fromArchive = stringResource(R.string.add_menu_from_archive)
+                // Cada opção com a sua ação. "Add from archive" só com rotinas no arquivo; a lista fica a do
+                // momento em que o menu abriu, para ele não mudar de tamanho a fechar.
+                val hasArchive = remember { data.archived.isNotEmpty() }
+                val options = listOfNotNull(
+                    R.string.add_menu_create to actions.onCreateRoutine,
+                    R.string.describe_routine to describe::start,
+                    (R.string.add_menu_from_archive to actions.onOpenArchive).takeIf { hasArchive },
+                )
+                val labels = options.map { stringResource(it.first) }
                 CycloActionMenu(
-                    items = remember(create, fromArchive) { listOf(ActionMenuItem(create), ActionMenuItem(fromArchive)) },
+                    items = remember(labels) { labels.map { ActionMenuItem(it) } },
                     selectedIndex = -1,
                     onItemClick = { index ->
                         addMenuOpen = false
                         focusManager.clearFocus()
-                        if (index == 0) actions.onCreateRoutine() else actions.onOpenArchive()
+                        options[index].second()
                     },
                 )
             }

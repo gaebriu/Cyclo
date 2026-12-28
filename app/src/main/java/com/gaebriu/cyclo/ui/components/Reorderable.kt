@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -172,6 +173,9 @@ class ReorderState internal constructor() {
 
     /** A ordem durante o arrastar (e logo depois de largar, até os dados chegarem). */
     internal var dragOrder by mutableStateOf<List<Any>?>(null)
+
+    /** O dedo está num controlo que usa o segurar para outra coisa ([cycloHoldable]): o cartão não se levanta. */
+    internal var heldByControl = false
 
     internal val motions = HashMap<Any, ItemMotion>()
     internal val heights = HashMap<Any, Float>()
@@ -427,7 +431,8 @@ fun <T> ReorderableColumn(
                     val handle = Modifier.pointerInput(itemKey) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            if (!latestEnabled) return@awaitEachGesture
+                            // Os filhos recebem o toque primeiro: o controlo já disse se o quer para si.
+                            if (!latestEnabled || state.heldByControl) return@awaitEachGesture
                             // O cartão afunda um pouco enquanto se segura (não sobre um botão, que
                             // já tem o seu gel), depois de um instante para o scroll não o acender.
                             if (animations && !down.isConsumed && state.draggingKey == null) {
@@ -488,11 +493,13 @@ fun <T> ReorderableColumn(
                             .layoutId(itemKey)
                             .semantics { customActions = listOfNotNull(moveUp, moveDown) },
                     ) {
-                        itemContent(
-                            item,
-                            handle.then(Modifier.onGloballyPositioned { m.handle = it }),
-                            surfaceModifier(m, animations),
-                        )
+                        CompositionLocalProvider(LocalReorderState provides state) {
+                            itemContent(
+                                item,
+                                handle.then(Modifier.onGloballyPositioned { m.handle = it }),
+                                surfaceModifier(m, animations),
+                            )
+                        }
                     }
                 }
             }

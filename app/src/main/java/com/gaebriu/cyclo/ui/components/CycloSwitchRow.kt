@@ -44,9 +44,6 @@ private val RowInset = 15.dp
 /** Espaço mínimo entre o nome e o interruptor. */
 private val RowLabelGap = 9.dp
 
-/** Margem de cima e de baixo do texto (só conta com letra grande: a 1x a linha tem 48 dp). */
-private val RowTextVertical = 6.dp
-
 /**
  * Uma linha com o interruptor (y/n): "Bedtime", "Log sleep", "Advanced textures", "Beta updates"
  * (definições, Cyclo-2 2039:40) e as do Introduction 6 (2039:150). 345 x 49 dp, raio 15, #101011
@@ -96,7 +93,7 @@ internal fun SwitchRow(
         BasicText(
             text = label,
             style = CycloType.CardValue,
-            modifier = Modifier.padding(start = RowInset, end = RowInset + SwitchWidth + RowLabelGap, top = RowTextVertical, bottom = RowTextVertical),
+            modifier = Modifier.padding(start = RowInset, end = RowInset + SwitchWidth + RowLabelGap, top = CycloDimens.RowTextVertical, bottom = CycloDimens.RowTextVertical),
         )
         CycloSwitch(on = on, modifier = Modifier.align(Alignment.CenterEnd).padding(end = RowInset))
     }

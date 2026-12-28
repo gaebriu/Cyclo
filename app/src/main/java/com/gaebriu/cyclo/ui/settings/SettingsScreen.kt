@@ -177,8 +177,6 @@ private val RowGap = 15.dp
 /** No Sleep profile, as linhas ficam a 14 dp umas das outras. */
 private val SleepRowGap = 14.dp
 
-/** No News (Cyclo 3.4.3), o conteúdo começa mais abaixo do que nas outras páginas (34 dp em vez de 24). */
-private val NewsExtraTop = 10.dp
 
 /** As linhas do Format & Language têm 48 dp; as outras, [CycloDimens.RowHeight]. */
 private val FormatRowHeight = 48.dp
@@ -198,9 +196,6 @@ private val RowInset = 15.dp
 
 /** Espaço mínimo entre o nome e o valor de uma linha. */
 private val RowLabelGap = 9.dp
-
-/** Margem de cima e de baixo do texto das linhas (só conta com letra grande). */
-private val RowTextVertical = 6.dp
 
 /** Onde o valor acaba quando há seta (a seta de 24 dp fica a 15 dp da direita, 6 dp depois do valor). */
 private val ValueEndWithArrow = 45.dp
@@ -585,10 +580,12 @@ fun SettingsScreen(
         stringResource(R.string.settings_chronotype_early_bird),
         stringResource(R.string.settings_chronotype_night_owl),
     )
-    val fallAsleepShort = listOf(
-        stringResource(R.string.settings_fall_asleep_under_5_short),
-        stringResource(R.string.settings_fall_asleep_15_short),
-        stringResource(R.string.settings_fall_asleep_30_short),
+    // Pela ordem do [FallAsleepTime].
+    val fallAsleepLabels = listOf(
+        stringResource(R.string.settings_fall_asleep_right_away),
+        stringResource(R.string.settings_fall_asleep_quickly),
+        stringResource(R.string.settings_fall_asleep_a_while),
+        stringResource(R.string.settings_fall_asleep_long_time),
     )
 
     Box(
@@ -687,7 +684,7 @@ fun SettingsScreen(
                             Spacer(Modifier.height(SleepRowGap))
                             SettingsRow(
                                 label = stringResource(R.string.settings_fall_asleep),
-                                value = fallAsleepShort[data.fallAsleep.ordinal],
+                                value = fallAsleepLabels[data.fallAsleep.ordinal],
                                 arrow = true,
                                 onClickAt = openMenu(SettingsMenu.FallAsleep),
                             )
@@ -895,11 +892,7 @@ fun SettingsScreen(
                         },
                     )
                     SettingsMenu.FallAsleep -> CycloActionMenu(
-                        items = listOf(
-                            ActionMenuItem(stringResource(R.string.settings_fall_asleep_under_5)),
-                            ActionMenuItem(stringResource(R.string.settings_fall_asleep_15)),
-                            ActionMenuItem(stringResource(R.string.settings_fall_asleep_30)),
-                        ),
+                        items = fallAsleepLabels.map(::ActionMenuItem),
                         selectedIndex = data.fallAsleep.ordinal,
                         onItemClick = { index ->
                             menu = SettingsMenu.None
@@ -1114,7 +1107,7 @@ private fun SettingsNavRow(label: String, color: Color, icon: String, minHeight:
         BasicText(
             text = label,
             style = CycloType.CardValue,
-            modifier = Modifier.padding(start = NavTextStart, end = RowInset, top = RowTextVertical, bottom = RowTextVertical),
+            modifier = Modifier.padding(start = NavTextStart, end = RowInset, top = CycloDimens.RowTextVertical, bottom = CycloDimens.RowTextVertical),
         )
     }
 }
@@ -1253,9 +1246,9 @@ private fun SettingsRow(
                 if (value != null) stateDescription = value
             }
             .cycloCard(shadowColor = null, veil = true)
-            .padding(horizontal = RowInset, vertical = RowTextVertical),
+            .padding(horizontal = RowInset),
         label = {
-            BasicText(text = label, style = CycloType.CardValue, modifier = Modifier.padding(end = RowLabelGap))
+            BasicText(text = label, style = CycloType.CardValue, modifier = Modifier.padding(end = RowLabelGap).padding(vertical = CycloDimens.RowTextVertical))
         },
         value = {
             // O valor e a seta juntos, encostados à direita.
@@ -1265,7 +1258,7 @@ private fun SettingsRow(
                     BasicText(
                         text = value,
                         style = CycloType.SectionLabel.copy(textAlign = TextAlign.End),
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f, fill = false).padding(vertical = CycloDimens.RowTextVertical),
                     )
                 }
                 if (arrow) {
@@ -1462,10 +1455,15 @@ private const val AgeCheckPath =
  */
 @Composable
 private fun NewsList() {
-    Spacer(Modifier.height(NewsExtraTop))
+    NewsItem(R.string.news_describe)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_widget_sizes)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_interface, CycloAppIconPaths.Mood)
+    Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_quality_of_life, CycloAppIconPaths.Mood)
     Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_bug_fixes, CycloAppIconPaths.FrameBug)
+    NewsItem(R.string.news_performance, CycloAppIconPaths.Mood)
     Spacer(Modifier.height(14.dp))
     Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
     Spacer(Modifier.height(14.dp))

@@ -101,6 +101,7 @@ fun Introduction4Page(
                     description = stringResource(R.string.introduction_4_repeat_field),
                     onClick = { repeat.isMenuOpen = true },
                     enabled = dropdownInteractive,
+                    covered = repeat.isFieldCovered,
                     onBoundsInRoot = { repeat.anchor = it },
                 )
             }
