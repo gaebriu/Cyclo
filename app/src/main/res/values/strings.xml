@@ -85,7 +85,7 @@
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
     </plurals>
-    <string name="settings_age_invalid">Enter an age between 5 and 100</string>
+    <string name="settings_age_invalid">Enter an age between 6 and 100</string>
     <string name="settings_chronotype">Chronotype</string>
     <string name="settings_chronotype_hummingbird">Hummingbird</string>
     <string name="settings_chronotype_early_bird">Early bird</string>

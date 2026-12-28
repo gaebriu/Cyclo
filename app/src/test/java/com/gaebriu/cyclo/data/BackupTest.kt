@@ -146,6 +146,15 @@ class BackupTest {
         )
     }
 
+    /** O mínimo passou de 5 para 6: uma cópia antiga com 5 anos entra, com a idade por escrever. */
+    @Test
+    fun aBackupWithTheOldMinimumAgeStillRestores() {
+        fun copy(age: Int) = """{"format":"cyclo-backup","version":2,"data":{"routines":[],"settings":{"age":$age}}}"""
+        assertNull(valid(copy(5)).age)
+        assertEquals(6, valid(copy(6)).age)
+        assertTrue(parseBackup(copy(4)) is BackupParseResult.Rejected)
+    }
+
     @Test
     fun noAgeRoundTrip() {
         val c = valid(buildBackupJson(data.copy(age = null, dailyLog = null), exportedAt, "x"))

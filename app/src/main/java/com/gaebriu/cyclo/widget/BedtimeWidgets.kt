@@ -493,7 +493,7 @@ object BedtimeWidgets {
     // --- Wake Time Widget -------------------------------------------------------------------
 
     /** Uma hora do wake-time-container já posta: o ícone, o texto e a caixa (unidades do Figma). */
-    private class Slot(val icon: String, val text: String, val left: Float, val width: Float, val row: Int, val dim: Boolean)
+    private class Slot(val icon: String, val text: String, val left: Float, val width: Float, val row: Int)
 
     /** O que o Wake Time Widget mostra: o wake-time-container do Feed (a hora de acordar e as seis horas). */
     private class WakeContent(val wakeText: String?, val bedtimes: List<Bedtime>, val times: List<String>)
@@ -568,7 +568,7 @@ object BedtimeWidgets {
                 place(views, id, scale, slot.left - SlotPad, RowTextTop[slot.row] - SlotPad, boxW, boxH)
                 flipState.texts.forEach { (child, label) ->
                     val draw: Canvas.() -> Unit = {
-                        dimmed(slot.dim) { with(canvas) { text(label, boxW / 2f, SlotPad, timePaint, slot.width + SlotPad, centerX = true) } }
+                        with(canvas) { text(label, boxW / 2f, SlotPad, timePaint, slot.width + SlotPad, centerX = true) }
                     }
                     val bitmap = if (you) canvas.mask(boxW, boxH, draw) else canvas.bitmap(boxW, boxH, draw)
                     views.setImageViewBitmap(SlotChildren[i][child], bitmap)
@@ -615,7 +615,7 @@ object BedtimeWidgets {
             )
             // Os ícones das horas (os do Feed, a #FCFCFE), centrados por cima de cada hora.
             slots.forEach { slot ->
-                dimmed(slot.dim) { icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White) }
+                icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White)
             }
         }
     }
@@ -642,7 +642,7 @@ object BedtimeWidgets {
                 icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.White, shadow = false)
                 if (wakeText == null) return@mask
                 slots.forEach { slot ->
-                    dimmed(slot.dim) { icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White, shadow = false) }
+                    icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White, shadow = false)
                 }
             })
             views.setImageViewBitmap(R.id.widget_you_variant, mask(Width, WakeHeight) {
@@ -694,13 +694,13 @@ object BedtimeWidgets {
             R.string.widget_preview_bed_5,
         ).map(context::getString)
         val timePaint = canvas.paint(bold = false, size = timeSize(canvas, times), shadow = true)
-        // Os ícones do Feed pela mesma ordem (6 ciclos primeiro), com as horas esbatidas de um adulto.
+        // Os ícones do Feed pela mesma ordem (6 ciclos primeiro).
         val slots = layoutSlots(canvas, bedtimesFor(6, 0), times.map { listOf(it) }, timePaint)
         val wake = canvas.bitmap(Width, WakeHeight) {
             wakeCard(context, canvas, context.getString(R.string.widget_preview_wake), slots)
             // As horas no sítio delas (o mesmo que o bitmap de cada ViewFlipper desenha, sem a margem).
             slots.forEach { slot ->
-                dimmed(slot.dim) { with(canvas) { text(slot.text, slot.left + slot.width / 2f, RowTextTop[slot.row], timePaint, slot.width + SlotPad, centerX = true) } }
+                with(canvas) { text(slot.text, slot.left + slot.width / 2f, RowTextTop[slot.row], timePaint, slot.width + SlotPad, centerX = true) }
             }
         }
         return routine to wake
@@ -737,7 +737,7 @@ object BedtimeWidgets {
             val rowWidth = range.sumOf { widths[it].toDouble() }.toFloat() + ItemGap * (range.count() - 1)
             var x = Width / 2f - rowWidth / 2f
             range.forEach { i ->
-                result += Slot(CycloAppIconPaths.bedtime(bedtimes[i].cycles), texts[i].last(), x, widths[i], row, bedtimes[i].belowMinimum)
+                result += Slot(CycloAppIconPaths.bedtime(bedtimes[i].cycles), texts[i].last(), x, widths[i], row)
                 x += widths[i] + ItemGap
             }
         }
@@ -767,13 +767,6 @@ object BedtimeWidgets {
 
     /** Desligada, o conteúdo da rotina fica a 37 % (o véu #101011 a 63 % das rotinas guardadas). */
     private const val OffContentAlpha = 94
-
-    /** Desenha [draw] esbatido como o conteúdo de uma rotina desligada (as horas abaixo do mínimo da idade). */
-    private inline fun Canvas.dimmed(dim: Boolean, draw: Canvas.() -> Unit) {
-        val layer = if (dim) saveLayerAlpha(null, OffContentAlpha) else -1
-        draw()
-        if (dim) restoreToCount(layer)
-    }
 
     // --- Comum ------------------------------------------------------------------------------
 

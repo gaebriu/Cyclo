@@ -22,7 +22,7 @@ import kotlin.math.pow
  * 1. A hora de acordar da rotina é a referência fixa.
  * 2. Duração de sono para a idade (consensos da American Academy of Sleep Medicine: Paruthi et al. 2016,
  *    PMID 27250809, para crianças e adolescentes; Watson et al. 2015, PMID 26039963, para adultos):
- *    3–5 anos 10–13 h, 6–12 anos 9–12 h, 13–18 anos 8–10 h, adultos 7 h ou mais. Usa-se o mínimo de
+ *    6–12 anos 9–12 h, 13–18 anos 8–10 h, adultos 7 h ou mais. Usa-se o mínimo de
  *    cada faixa. Aos 18 as duas faixas sobrepõem-se: aqui conta a dos adultos.
  * 3. Pelo menos 5 ciclos estimados (5 × 90 min = 7 h 30). Os 90 min servem só para planear: em 6064
  *    ciclos medidos em laboratório a mediana foi 96 min, o primeiro ciclo foi sempre mais curto e a
@@ -95,7 +95,6 @@ object BedtimeEngine {
     /** Mínimo recomendado de sono para a idade, em minutos (idade por escrever: adulto). */
     fun ageMinimumSleepMinutes(age: Int?): Int = when {
         age == null -> 7 * 60
-        age <= 5 -> 10 * 60
         age <= 12 -> 9 * 60
         age <= 17 -> 8 * 60
         else -> 7 * 60
@@ -339,11 +338,10 @@ object BedtimeEngine {
 
     /**
      * As seis horas para adormecer do wake-time-container (6 a 1 ciclos), com o tempo para
-     * adormecer de hoje ([plan]) e as que dão menos sono do que a idade pede marcadas
-     * ([Bedtime.belowMinimum]). É o que o Wake Time Widget mostra; o Feed usa o mesmo [bedtimesFor].
+     * adormecer de hoje ([plan]). É o que o Wake Time Widget mostra; o Feed usa o mesmo [bedtimesFor].
      */
     fun feedBedtimes(routine: Routine, wake: LocalDateTime, now: LocalDateTime, age: Int?, chronotype: Chronotype, fallAsleep: FallAsleepTime, log: DailyLog?, logDay: LocalDate = now.toLocalDate()): List<Bedtime> =
-        bedtimesFor(routine.wakeHour, routine.wakeMinute, feedLatency(wake, now, age, chronotype, fallAsleep, log, logDay), age)
+        bedtimesFor(routine.wakeHour, routine.wakeMinute, feedLatency(wake, now, age, chronotype, fallAsleep, log, logDay))
 
     /** O tempo estimado para adormecer hoje, em minutos (o das definições mais o que o dia pede). */
     fun feedLatency(wake: LocalDateTime, now: LocalDateTime, age: Int?, chronotype: Chronotype, fallAsleep: FallAsleepTime, log: DailyLog?, logDay: LocalDate = now.toLocalDate()): Long =

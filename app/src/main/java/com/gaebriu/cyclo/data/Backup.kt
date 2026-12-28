@@ -176,8 +176,10 @@ fun parseBackup(text: String): BackupParseResult {
             parsed.map { r -> if (used.add(r.id)) r else r.copy(id = nextId++).also { used.add(it.id) } }
         }
         val settings = data.optJSONObject("settings") ?: JSONObject()
-        val age = if (settings.isNull("age")) null else settings.optInt("age", -1).takeIf { it in AgeRange }
-        if (!settings.isNull("age") && settings.has("age") && age == null) {
+        val storedAge = if (settings.isNull("age")) null else settings.optInt("age", -1)
+        // Até à 3.4.3 aceitavam-se 5 anos: a cópia continua a servir e a idade fica por escrever.
+        val age = storedAge?.takeIf { it in AgeRange }
+        if (storedAge != null && age == null && storedAge != 5) {
             return BackupParseResult.Rejected(BackupProblem.Invalid)
         }
         BackupParseResult.Valid(

@@ -87,7 +87,7 @@
         <item quantity="many">%1$d anos</item>
         <item quantity="other">%1$d anos</item>
     </plurals>
-    <string name="settings_age_invalid">Escreve uma idade entre 5 e 100</string>
+    <string name="settings_age_invalid">Escreve uma idade entre 6 e 100</string>
     <string name="settings_chronotype">Cronótipo</string>
     <string name="settings_chronotype_hummingbird">Colibri</string>
     <string name="settings_chronotype_early_bird">Madrugador</string>
