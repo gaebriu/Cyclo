@@ -14,7 +14,7 @@ class HydrationTest {
 
     @Test
     fun targetFollowsAge() {
-        assertEquals(Hydration.ChildMl, Hydration.targetMl(5))
+        assertEquals(Hydration.ChildMl, Hydration.targetMl(6))
         assertEquals(Hydration.ChildMl, Hydration.targetMl(8))
         assertEquals(Hydration.PreteenMl, Hydration.targetMl(9))
         assertEquals(Hydration.PreteenMl, Hydration.targetMl(13))
@@ -49,7 +49,7 @@ class HydrationTest {
     @Test
     fun moreWaterNeverKeepsImprovingForever() {
         // A cada idade: o nível desce (melhora) até ao adequado e depois nunca volta a melhorar.
-        for (age in listOf(5, 8, 9, 13, 14, 30, 70, 100, null)) {
+        for (age in listOf(6, 8, 9, 13, 14, 30, 70, 100, null)) {
             val levels = (0..Hydration.MaxMl step Hydration.StepMl).map { Hydration.level(it, age) }
             val best = levels.indexOf(0)
             assertTrue("$age reaches the best level", best >= 0)

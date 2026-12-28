@@ -329,4 +329,4 @@ data class CycloData(
 )
 
 /** Idades aceites na caixa da idade. */
-val AgeRange = 5..100
+val AgeRange = 6..100

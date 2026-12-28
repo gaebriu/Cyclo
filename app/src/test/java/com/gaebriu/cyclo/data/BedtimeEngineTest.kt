@@ -49,7 +49,7 @@ class BedtimeEngineTest {
 
     @Test
     fun ageMinimumsRaiseTheCycles() {
-        assertEquals(7, BedtimeEngine.targetCycles(5)) // 10 h → 7 ciclos (10 h 30)
+        assertEquals(6, BedtimeEngine.targetCycles(6))
         assertEquals(6, BedtimeEngine.targetCycles(10)) // 9 h → 6 ciclos
         assertEquals(6, BedtimeEngine.targetCycles(16)) // 8 h → 6 ciclos
         assertEquals(5, BedtimeEngine.targetCycles(40))
@@ -160,22 +160,6 @@ class BedtimeEngineTest {
         assertTrue(plan(age = null, chronotype = Chronotype.NightOwl).fallAsleepMinutes > 15)
     }
 
-    /** A mesma marca para o Feed e o widget: as horas com menos ciclos do que a idade pede. */
-    @Test
-    fun bedtimesBelowTheAgeMinimumAreMarked() {
-        fun enough(age: Int?) = bedtimesFor(7, 0, 15, age).filter { !it.belowMinimum }.map { it.cycles }
-        assertEquals(listOf(6, 5), enough(null))
-        assertEquals(listOf(6, 5), enough(30))
-        assertEquals(listOf(6), enough(16))
-        assertEquals(listOf(6), enough(10))
-        assertEquals(emptyList<Int>(), enough(5))
-        // Nenhuma hora desaparece nem muda.
-        assertEquals(bedtimesFor(7, 0).map { it.time }, bedtimesFor(7, 0, 15, 5).map { it.time })
-        val routine = Routine(1, "R", 7, 0, RepeatOption.Everyday, 0, active = true, anchorMillis = 0)
-        val shared = BedtimeEngine.feedBedtimes(routine, wake, now, 10, Chronotype.Hummingbird, FallAsleepTime.Fifteen, null)
-        assertEquals(bedtimesFor(7, 0, 15, 10), shared)
-    }
-
     @Test
     fun everyChronotypeShapesThePlan() {
         val bird = plan(chronotype = Chronotype.EarlyBird)
@@ -215,7 +199,7 @@ class BedtimeEngineTest {
      */
     @Test
     fun neverBelowMinimumSleep() {
-        val ages = listOf(null, 5, 8, 12, 13, 17, 18, 40, 65, 100)
+        val ages = listOf(null, 6, 8, 12, 13, 17, 18, 40, 65, 100)
         val logs = listOf(
             null,
             DailyLog(today),

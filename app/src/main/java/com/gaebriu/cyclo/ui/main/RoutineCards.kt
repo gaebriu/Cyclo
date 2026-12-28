@@ -115,9 +115,6 @@ private val DayOff = CycloColors.TextPrimary.copy(alpha = 0.24f)
 /** "fx upper-shadow" das rotinas desligadas: #101011 a 63 %, por cima do texto. */
 private val DeactivatedVeil = CycloColors.GlassFill.copy(alpha = 0.63f)
 
-/** O que o véu de 63 % deixa ver do conteúdo, para o esbater sem tapar o fundo do cartão. */
-internal const val DeactivatedContentAlpha = 1f - 0.63f
-
 /**
  * Cartão de uma rotina (345 dp de largura, raio 15): o nome em cima (com o more-b à direita, quando
  * há [onMore]), um separador a 49 dp, o sol e a hora, as setas e a repetição, e os
