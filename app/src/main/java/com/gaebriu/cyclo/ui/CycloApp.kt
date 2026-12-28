@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui
 
+import com.gaebriu.cyclo.ui.dictation.DictationFailure
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -472,6 +473,9 @@ fun CycloApp(viewModel: CycloViewModel) {
             onAddToClock = { sendToClock(it) },
             onArchiveRoutine = viewModel::archiveRoutine,
             onOpenArchive = { openOverlay(OverlayArchive) },
+            onAddSpoken = viewModel::addSpokenRoutine,
+            onUndoSpoken = viewModel::removeRoutine,
+            onCannotListen = { viewModel.cannotListen(micDenied = it == DictationFailure.MicDenied) },
             onCaffeineChange = viewModel::changeCaffeine,
             onWaterChange = viewModel::changeWater,
             onToggleFactor = viewModel::toggleFactor,

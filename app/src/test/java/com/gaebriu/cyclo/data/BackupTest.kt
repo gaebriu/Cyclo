@@ -66,6 +66,19 @@ class BackupTest {
         assertEquals(true, c.removeOneTime)
     }
 
+    /** Os nomes gravados não mudam, e uma opção que esta versão não conheça não estraga o resto da cópia. */
+    @Test
+    fun everyFallAsleepTimeRoundTrips() {
+        assertEquals(listOf("UnderFive", "Fifteen", "ThirtyOrMore", "FortyFiveOrMore"), FallAsleepTime.entries.map { it.name })
+        assertEquals(listOf(5, 15, 30, 45), FallAsleepTime.entries.map { it.planMinutes })
+        FallAsleepTime.entries.forEach {
+            assertEquals(it, valid(buildBackupJson(data.copy(fallAsleep = it), exportedAt, "x")).fallAsleep)
+        }
+        val unknown = valid(buildBackupJson(data, exportedAt, "x").replace("ThirtyOrMore", "TwoHours"))
+        assertEquals(null, unknown.fallAsleep)
+        assertEquals(data.routines, unknown.routines)
+    }
+
     /** Cyclo 3.4.2: campos opcionais, sem subir a versão. Sem eles ou estragados, os de omissão. */
     @Test
     fun cardButtonsAndOneTimeAreOptional() {

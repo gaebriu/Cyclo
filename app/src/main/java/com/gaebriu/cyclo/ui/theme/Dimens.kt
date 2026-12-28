@@ -13,6 +13,9 @@ object CycloDimens {
     /** Altura dos botões e das linhas (done-b, when-to-show-b, reminders): 49 dp. */
     val RowHeight = 49.dp
 
+    /** Por cima e por baixo do texto das linhas e das caixas: só conta quando ele passa a duas linhas. */
+    val RowTextVertical = 12.dp
+
     /** Altura da barra de navegação do frame do Figma; é o mínimo que reservamos em baixo. */
     val MinBottomInset = 48.dp
 

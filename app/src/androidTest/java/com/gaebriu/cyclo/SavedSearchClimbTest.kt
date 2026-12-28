@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo
 
+import com.gaebriu.cyclo.ui.main.rememberDescribeRoutine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,6 +98,9 @@ class SavedSearchClimbTest {
                         onAddToClock = {},
                         onArchive = {},
                         onReorder = {},
+                        describe = rememberDescribeRoutine(onCreate = {}, onRefused = {}),
+                        describeMaxHeight = 400.dp,
+                        onUndoCreate = {},
                     )
                 }
             }

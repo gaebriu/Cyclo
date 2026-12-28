@@ -123,7 +123,7 @@ fun Modifier.coverChromeHidden(): Modifier {
 }
 
 /** Da roda dentada (ou do "+") ao centro da fila. */
-private val SideFromCenter = (BottomBarWidth - CycloDimens.RoundButtonSize) / 2
+internal val SideFromCenter = (BottomBarWidth - CycloDimens.RoundButtonSize) / 2
 
 @Composable
 fun CoverChromeLayer(chrome: CoverChrome, topExtra: Dp, bottomInset: Dp) {

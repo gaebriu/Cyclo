@@ -59,6 +59,9 @@ class BedtimeEngineTest {
     @Test
     fun latencyMovesBedtimeEarlier() {
         assertEquals(today.atTime(23, 0), plan(fallAsleep = FallAsleepTime.ThirtyOrMore).bedtime)
+        // 45 min, mais os 5 do cronótipo: 22:45 já é antes da hora preferida do Hummingbird (23:00).
+        assertEquals(today.atTime(22, 40), plan(fallAsleep = FallAsleepTime.FortyFiveOrMore).bedtime)
+        assertEquals(today.atTime(22, 45).minusMinutes(90), plan(age = 10, fallAsleep = FallAsleepTime.FortyFiveOrMore).bedtime)
         assertEquals(today.atTime(23, 25), plan(fallAsleep = FallAsleepTime.UnderFive).bedtime)
     }
 
@@ -132,13 +135,45 @@ class BedtimeEngineTest {
     }
 
     @Test
-    fun mealAndNapChangeThePlan() {
-        assertEquals(baseBedtime.minusMinutes(5), plan(log = factor(SleepFactor.HeavyLateMeal, 21)).bedtime)
-        assertEquals(baseBedtime.minusMinutes(10), plan(log = factor(SleepFactor.LongLateNap, 16)).bedtime)
-        // Sem a hora (registo antigo): só preparação no caso da refeição.
-        val meal = plan(log = factor(SleepFactor.HeavyLateMeal, null))
-        assertEquals(baseBedtime, meal.bedtime)
-        assertTrue(meal.windDownMinutes > BedtimeEngine.BaseWindDownMinutes)
+    fun mealAndNapOnlyAddPreparation() {
+        for (hour in listOf(16, 21, null)) for (kind in listOf(SleepFactor.HeavyLateMeal, SleepFactor.LongLateNap)) {
+            val p = plan(log = factor(kind, hour))
+            assertEquals("$kind $hour", baseBedtime, p.bedtime)
+            assertEquals("$kind $hour", FallAsleepTime.Fifteen.planMinutes, p.fallAsleepMinutes)
+        }
+        assertEquals(BedtimeEngine.BaseWindDownMinutes + 15, plan(log = factor(SleepFactor.HeavyLateMeal, 21)).windDownMinutes)
+        assertEquals(BedtimeEngine.BaseWindDownMinutes + 10, plan(log = factor(SleepFactor.LongLateNap, 16)).windDownMinutes)
+    }
+
+    /** As horas preferidas são de adulto: uma criança que se deita cedo não leva latência a mais por isso. */
+    @Test
+    fun childrenGetNoPenaltyFromTheAdultClock() {
+        for (c in Chronotype.entries) {
+            val child = plan(age = 8, chronotype = c)
+            assertEquals("$c", FallAsleepTime.Fifteen.planMinutes, child.fallAsleepMinutes)
+            assertEquals("$c", today.atTime(21, 45), child.bedtime)
+        }
+        // O Night owl começa a baixar as luzes mais cedo em qualquer idade.
+        assertEquals(BedtimeEngine.BaseWindDownMinutes + 15, plan(age = 8, chronotype = Chronotype.NightOwl).windDownMinutes)
+        assertEquals(15, plan(age = 17, chronotype = Chronotype.NightOwl).fallAsleepMinutes)
+        assertTrue(plan(age = 18, chronotype = Chronotype.NightOwl).fallAsleepMinutes > 15)
+        assertTrue(plan(age = null, chronotype = Chronotype.NightOwl).fallAsleepMinutes > 15)
+    }
+
+    /** A mesma marca para o Feed e o widget: as horas com menos ciclos do que a idade pede. */
+    @Test
+    fun bedtimesBelowTheAgeMinimumAreMarked() {
+        fun enough(age: Int?) = bedtimesFor(7, 0, 15, age).filter { !it.belowMinimum }.map { it.cycles }
+        assertEquals(listOf(6, 5), enough(null))
+        assertEquals(listOf(6, 5), enough(30))
+        assertEquals(listOf(6), enough(16))
+        assertEquals(listOf(6), enough(10))
+        assertEquals(emptyList<Int>(), enough(5))
+        // Nenhuma hora desaparece nem muda.
+        assertEquals(bedtimesFor(7, 0).map { it.time }, bedtimesFor(7, 0, 15, 5).map { it.time })
+        val routine = Routine(1, "R", 7, 0, RepeatOption.Everyday, 0, active = true, anchorMillis = 0)
+        val shared = BedtimeEngine.feedBedtimes(routine, wake, now, 10, Chronotype.Hummingbird, FallAsleepTime.Fifteen, null)
+        assertEquals(bedtimesFor(7, 0, 15, 10), shared)
     }
 
     @Test

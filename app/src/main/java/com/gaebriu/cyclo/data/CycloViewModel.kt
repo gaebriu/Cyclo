@@ -89,6 +89,24 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
     fun addRoutine(draft: RoutineDraft, onboarding: OnboardingReminders?, onSaved: () -> Unit, onFailed: () -> Unit) =
         write(onSaved, onFailed) { repository.addRoutine(draft, onboarding, System.currentTimeMillis()) }
 
+    /**
+     * Guarda uma rotina descrita por voz (Cyclo 3.4.4) e mostra "Routine created" com "Undo".
+     *
+     * @param onUndo recebe o id da rotina nova: quem mostra a lista é que a tira, com a animação dela.
+     */
+    fun addSpokenRoutine(draft: RoutineDraft, anchorMillis: Long, onSaved: (Long) -> Unit, onUndo: (Long) -> Unit) {
+        var id = 0L
+        write(
+            onSuccess = {
+                onSaved(id)
+                showMessage(string(R.string.routine_created), string(R.string.undo)) { onUndo(id) }
+            },
+        ) { id = repository.addRoutine(draft, null, anchorMillis) }
+    }
+
+    /** Apaga sem mensagem (o "Undo" de "Routine created"). */
+    fun removeRoutine(id: Long) = write { repository.deleteRoutine(id) }
+
     fun updateRoutine(id: Long, draft: RoutineDraft, onSaved: () -> Unit, onFailed: () -> Unit) =
         write(onSaved, onFailed) { repository.updateRoutine(id, draft, System.currentTimeMillis()) }
 
@@ -381,6 +399,9 @@ class CycloViewModel(application: Application) : AndroidViewModel(application) {
 
     /** O lançador não deixa fixar o widget a partir da app. */
     fun widgetPinUnsupported() = showMessage(string(R.string.widget_pin_unsupported))
+
+    /** "Describe a routine" sem microfone, ou num telemóvel sem reconhecimento de voz. */
+    fun cannotListen(micDenied: Boolean) = showMessage(string(if (micDenied) R.string.describe_mic_denied else R.string.describe_unavailable))
 
     /** Não há nada para abrir a página do GitHub. */
     fun gitHubOpenFailed() = showMessage(string(R.string.github_open_failed), isError = true)

@@ -78,9 +78,6 @@ object CycloMotion {
     /** O texto da caixa vazia a afastar-se com a primeira letra: rápido e sem ressalto. */
     val PlaceholderSpring = CycloSprings.fromStiffness(1600f, 1f).float
 
-    /** Volta de um ciclo dos gradientes animados da caixa a ouvir (texto e borda, da esquerda para a direita). */
-    const val ListeningShimmerMs = 2200
-
     /** A caixa do nome a ir para cima do teclado (e a voltar). Mola suave, ao estilo iOS / Material You. */
     val KeyboardSpring = CycloSprings.Overlay.float
 

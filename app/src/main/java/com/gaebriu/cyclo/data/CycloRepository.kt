@@ -276,12 +276,16 @@ class CycloRepository(context: Context) {
     /**
      * Guarda uma rotina nova. A do tutorial ([onboarding] não null) marca-o como feito e guarda os
      * dois lembretes escolhidos no Introduction 6, tudo na MESMA escrita (ou entra tudo, ou nada).
+     *
+     * @param anchorMillis ver [Routine.anchorMillis]: agora, ou o fim da véspera do dia pedido por voz.
+     * @return o id da rotina nova.
      */
-    suspend fun addRoutine(draft: RoutineDraft, onboarding: OnboardingReminders?, nowMillis: Long) {
+    suspend fun addRoutine(draft: RoutineDraft, onboarding: OnboardingReminders?, anchorMillis: Long): Long {
+        var id = 0L
         store.edit { prefs ->
             val routines = prefs.routines()
-            val id = prefs.nextId()
-            prefs.setRoutines(routines + draft.toRoutine(id, nowMillis))
+            id = prefs.nextId()
+            prefs.setRoutines(routines + draft.toRoutine(id, anchorMillis))
             if (onboarding != null) {
                 prefs[OnboardedKey] = true
                 prefs[BedtimeReminderKey] = onboarding.bedtime
@@ -289,6 +293,7 @@ class CycloRepository(context: Context) {
                 prefs[HydrationReminderKey] = onboarding.hydration
             }
         }
+        return id
     }
 
     /** Muda o que se escolheu numa rotina já guardada (ligada ou desligada, fica como estava). */
@@ -298,7 +303,7 @@ class CycloRepository(context: Context) {
             prefs.setRoutines(
                 // Uma "Only once" pode sair (oneTimeSweep) com o editor aberto: guardar volta a pô-la.
                 if (routines.none { it.id == id }) routines + draft.toRoutine(id, nowMillis)
-                else routines.map { if (it.id == id) draft.toRoutine(id, nowMillis).copy(active = it.active) else it },
+                else routines.map { if (it.id == id) draft.toRoutine(id, it.copy(repeat = draft.repeat).renewedAnchor(nowMillis)).copy(active = it.active) else it },
             )
         }
     }
@@ -308,7 +313,7 @@ class CycloRepository(context: Context) {
             prefs.setRoutines(
                 prefs.routines().map {
                     // Ao ligar, uma "Show just this once" volta a valer para a próxima hora de acordar.
-                    if (it.id == id) it.copy(active = active, anchorMillis = if (active) nowMillis else it.anchorMillis) else it
+                    if (it.id == id) it.copy(active = active, anchorMillis = if (active) it.renewedAnchor(nowMillis) else it.anchorMillis) else it
                 },
             )
         }

@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawBehind
 import android.view.View
 import androidx.compose.animation.core.Animatable
@@ -93,11 +94,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalTime
 
-// Medidas do Figma (redesign 3.4): 186 dp nas rotinas guardadas, 184 nas arquivadas e 171 na
+// Medidas do Figma (redesign 3.4): 186 dp nas rotinas guardadas, 184 nas arquivadas e 176 na
 // pré-visualização do widget (Introduction 5).
 private val CardHeight = 186.dp
 private val ArchivedCardHeight = 184.dp
-private val PreviewHeight = 171.dp
+private val PreviewHeight = 176.dp
 internal val RoutineCardPadding = 15.dp
 internal val ActionButtonSize = 39.dp
 
@@ -113,6 +114,9 @@ private val DayOff = CycloColors.TextPrimary.copy(alpha = 0.24f)
 
 /** "fx upper-shadow" das rotinas desligadas: #101011 a 63 %, por cima do texto. */
 private val DeactivatedVeil = CycloColors.GlassFill.copy(alpha = 0.63f)
+
+/** O que o véu de 63 % deixa ver do conteúdo, para o esbater sem tapar o fundo do cartão. */
+internal const val DeactivatedContentAlpha = 1f - 0.63f
 
 /**
  * Cartão de uma rotina (345 dp de largura, raio 15): o nome em cima (com o more-b à direita, quando
@@ -149,7 +153,7 @@ internal fun RoutineCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (preview) Modifier.dashedPreview()
+                if (preview) Modifier.dashedPreview(radius = 24.dp)
                 else Modifier.cycloCard(shadowColor = if (archived) CycloColors.GlassFill.copy(alpha = 0.24f) else null, shadowBlur = 24.dp),
             ),
         content = {
@@ -233,12 +237,12 @@ internal fun RoutineCard(
     }
 }
 
-/** Pré-visualização de um cartão (Figma 8131:206 e 8165:118): #101011 e um contorno tracejado (6 de traço, 6 de espaço) de 2 dp por dentro, #A3A2A7 a 15 %. */
-internal fun Modifier.dashedPreview(): Modifier = drawWithCache {
+/** Pré-visualização de um cartão (Figma 8131:206 e 8165:118): #101011 e um contorno tracejado (6 de traço, 6 de espaço) de 2 dp por dentro, #A3A2A7 a 15 %. O [radius] é o do que se mostra: 15 nos cartões, 24 nos widgets. */
+internal fun Modifier.dashedPreview(radius: Dp = 15.dp): Modifier = drawWithCache {
     val stroke = 2.dp.toPx()
-    val fill = smoothRoundRectPath(size.width, size.height, 15.dp.toPx())
+    val fill = smoothRoundRectPath(size.width, size.height, radius.toPx())
     val inset = stroke / 2f
-    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, 15.dp.toPx() - inset)
+    val edge = smoothRoundRectPath(size.width - stroke, size.height - stroke, radius.toPx() - inset)
     edge.translate(Offset(inset, inset))
     val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
     onDrawBehind {
@@ -546,6 +550,9 @@ internal fun RoutineCardExits(motion: RoutineCardMotion, modifier: Modifier = Mo
     CardExitOverlay(motion.exits, modifier)
 }
 
+/** Em vez de um id: a próxima rotina que aparecer é a que se acabou de descrever (o id só se sabe depois). */
+internal const val AnyNewRoutine = -2L
+
 /**
  * Memória das rotinas que saíram desta lista, para que uma que volte (o "Undo") entre com zoom. Não
  * é estado do Compose: só muda quando a lista de rotinas muda, dentro do `remember` que a lê.
@@ -565,7 +572,7 @@ internal class ReturningCards {
         val before = previous
         previous = ids
         if (before == null) return HashSet()
-        val back = ids.filterTo(HashSet()) { it !in before && (it in removed || it == restored) }
+        val back = ids.filterTo(HashSet()) { it !in before && (it in removed || it == restored || restored == AnyNewRoutine) }
         removed -= back
         return back
     }

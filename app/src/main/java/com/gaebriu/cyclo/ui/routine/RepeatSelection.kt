@@ -64,6 +64,12 @@ class RepeatSelection(option: RepeatOption = RepeatOption.JustOnce, daysMask: In
      */
     var beforeDays by mutableStateOf(if (option == RepeatOption.SelectedDays) RepeatOption.JustOnce else option)
 
+    /**
+     * A folha dos dias ainda está por cima da caixa da repetição (Cyclo 3.4.4): a caixa só muda de texto
+     * e de altura depois de ela sair, para a mudança se ver.
+     */
+    var isFieldCovered by mutableStateOf(false)
+
     val isOverlayOpen: Boolean get() = isMenuOpen || isSheetOpen
 
     fun closeOverlays() {

@@ -15,7 +15,8 @@ import java.time.ZoneId
  *                    Guarda-se mesmo com outra opção em vigor, para não se perder ao trocar de opção.
  * @property active se está ligada (o botão do visto das rotinas guardadas). Desligada, não aparece no Feed.
  * @property anchorMillis quando foi criada, editada ou ligada pela última vez. Uma rotina "Show just
- *                        this once" vale para a primeira hora de acordar depois deste momento.
+ *                        this once" vale para a primeira hora de acordar depois deste momento. Uma criada
+ *                        por voz para um dia certo tem aqui o fim da véspera (Cyclo 3.4.4).
  */
 @Immutable
 data class Routine(
@@ -62,6 +63,12 @@ data class Routine(
         val wake = anchor.toLocalDate().atTime(wakeHour, wakeMinute)
         return if (wake.isAfter(anchor)) wake else wake.plusDays(1)
     }
+
+    /**
+     * O [anchorMillis] ao editar ou voltar a ligar: agora, para uma "Only once" valer para a próxima hora
+     * de acordar. Uma marcada por voz para um dia mais à frente ("na sexta") guarda esse dia.
+     */
+    fun renewedAnchor(nowMillis: Long): Long = if (repeat == RepeatOption.JustOnce) maxOf(anchorMillis, nowMillis) else nowMillis
 
     companion object {
         const val AllDaysMask = 0b1111111
@@ -207,14 +214,16 @@ enum class Chronotype { Hummingbird, EarlyBird, NightOwl }
 /**
  * Quanto tempo se demora a adormecer (action-menu-time-to-fall-asleep, Componentes 3).
  *
- * @property planMinutes os minutos usados nas contas: "Under 5 minutes" conta como 5 e
- *                       "30 minutes or more" como 30 (o valor mais baixo da opção, para nunca
- *                       encurtar o tempo na cama por causa disto; ver BedtimeEngine).
+ * Os nomes são os que estão gravados nos telemóveis e nas cópias de segurança: não se mudam. (O
+ * [ThirtyOrMore] chamava-se "30 minutes or more" até à 3.4.3; hoje é o "After a while".)
+ *
+ * @property planMinutes os minutos usados nas contas ("Right away" conta como 5).
  */
 enum class FallAsleepTime(val planMinutes: Int) {
     UnderFive(5),
     Fifteen(15),
     ThirtyOrMore(30),
+    FortyFiveOrMore(45),
 }
 
 /**

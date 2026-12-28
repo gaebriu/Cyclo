@@ -1,5 +1,12 @@
 ﻿package com.gaebriu.cyclo.ui.main
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.util.lerp
+import com.gaebriu.cyclo.ui.theme.CycloSprings
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.offset
 import com.gaebriu.cyclo.ui.effects.staggeredReveal
@@ -127,7 +134,7 @@ private const val SearchMinRoutines = 2
  *                   a lista desce até ela).
  */
 @Composable
-fun SavedRoutinesScreen(
+internal fun SavedRoutinesScreen(
     routines: List<Routine>,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -150,6 +157,12 @@ fun SavedRoutinesScreen(
     searchState: SavedSearch = remember { SavedSearch() },
     restoredId: Long = -1L,
     covered: () -> Float = { 0f },
+    /** Descrever uma rotina em voz alta: a caixa ocupa o lugar da pesquisa. */
+    describe: DescribeRoutineState,
+    /** A altura que a caixa pode ter sem tapar o X. */
+    describeMaxHeight: Dp,
+    /** Apagar sem mensagem: o "Undo" de "Routine created". */
+    onUndoCreate: (Long) -> Unit,
 ) {
     val effects = LocalVisualEffects.current
     val view = LocalView.current
@@ -158,7 +171,7 @@ fun SavedRoutinesScreen(
     val scroll = rememberScrollState()
     val hasSearch = routines.size >= SearchMinRoutines
     val search by animateFloatAsState(
-        targetValue = if (hasSearch) 1f else 0f,
+        targetValue = if (hasSearch && !describe.isOpen) 1f else 0f,
         animationSpec = if (effects.animationsEnabled) CycloMotion.SearchSpring else CycloMotion.FadeSpring,
         label = "search",
     )
@@ -166,6 +179,10 @@ fun SavedRoutinesScreen(
     val climbNear = with(density) { ClimbNearTop.roundToPx() }
     LaunchedEffect(filtering) {
         if (filtering) scroll.climbToTop(scope, climbNear)
+    }
+    val describing by remember(describe) { derivedStateOf { describe.isOpen || describe.open() > 0f } }
+    LaunchedEffect(describe.isOpen) {
+        if (describe.isOpen) scroll.climbToTop(scope, climbNear)
     }
     // Ficou só uma rotina com uma pesquisa escrita: a caixa sai e a pesquisa com ela.
     LaunchedEffect(hasSearch) {
@@ -206,6 +223,13 @@ fun SavedRoutinesScreen(
         }
     }
 
+    DisposableEffect(describe, onUndoCreate) {
+        describe.undo = { id ->
+            motion.leave(id, effects.animationsEnabled, effects.textures, density, view, { Offset(it.width / 2f, it.height / 2f) }) { onUndoCreate(id) }
+        }
+        onDispose { describe.undo = null }
+    }
+
     // O menu do more-b (Cyclo 3.2.9): a rotina dele e onde se ancora.
     var menuRoutine by remember { mutableStateOf<Routine?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -225,13 +249,16 @@ fun SavedRoutinesScreen(
                 // O espaço entre cartões vai dentro de cada um (encolhe com ele ao sair): tira-se o do último.
                 .padding(top = CycloDimens.HeaderTop, bottom = (bottomReserve - CycloDimens.Spacing).coerceAtLeast(0.dp)),
         ) {
+            // A pesquisa e a caixa de descrever estão no mesmo sítio: enquanto uma dá lugar à outra, a
+            // lista só anda a diferença entre as duas.
+            TopSlot {
             if (search > 0f) {
                 SearchBox(
                     state = searchState,
                     query = query,
                     onQueryChange = onSearch,
                     onEnter = { onSearchEnter(visible.isNotEmpty()) },
-                    enabled = hasSearch,
+                    enabled = hasSearch && !describe.isOpen,
                     modifier = Modifier
                         // Fora de vista, uma tecla de um teclado físico não a abre.
                         .focusProperties { canFocus = inView }
@@ -244,6 +271,27 @@ fun SavedRoutinesScreen(
                         .padding(bottom = CycloDimens.Spacing),
                 )
             }
+            if (describing) {
+                DescribeBox(
+                    state = describe,
+                    maxHeight = describeMaxHeight,
+                    modifier = Modifier
+                        .layout { measurable, constraints ->
+                            val box = measurable.measure(constraints)
+                            layout(box.width, (box.height * describe.open()).roundToInt().coerceAtLeast(0)) { box.place(0, 0) }
+                        }
+                        .graphicsLayer {
+                            val shown = describe.open().coerceIn(0f, 1f)
+                            alpha = shown
+                            val zoom = if (effects.animationsEnabled) lerp(DescribeStartScale, 1f, describe.open()) else 1f
+                            scaleX = zoom
+                            scaleY = zoom
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                        }
+                        .padding(start = CycloDimens.ScreenMargin, end = CycloDimens.ScreenMargin, bottom = CycloDimens.Spacing),
+                )
+            }
+            }
             ReorderableColumn(
                 items = visible,
                 all = routines,
@@ -251,7 +299,7 @@ fun SavedRoutinesScreen(
                 onReorder = { ordered -> if (ordered.map { it.id } != routines.map { it.id }) onReorder(ordered) },
                 moveUpLabel = stringResource(R.string.reorder_move_up),
                 moveDownLabel = stringResource(R.string.reorder_move_down),
-                enabled = !filtering,
+                enabled = !filtering && !describe.isOpen,
                 scrollState = scroll,
                 modifier = Modifier.padding(horizontal = CycloDimens.ScreenMargin),
             ) { routine, handle, surface ->
@@ -262,9 +310,10 @@ fun SavedRoutinesScreen(
                         onStarted = {
                             entering -= routine.id
                             // Reposta do arquivo: vai para o fim da lista, que desce até ela.
-                            if (routine.id == restoredId) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+                            if (routine.id == restoredId || restoredId == AnyNewRoutine) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
                         },
-                        ready = { covered() < 0.5f },
+                        // E a criada por voz, quando a caixa já deu lugar à pesquisa.
+                        ready = { covered() < 0.5f && describe.open() < 0.5f },
                     ) {
                         RoutineCard(
                             routine = routine,
@@ -296,8 +345,16 @@ fun SavedRoutinesScreen(
             }
         }
         RoutineCardExits(motion, Modifier.fillMaxSize())
-        if (routines.isEmpty()) {
-            SavedEmptyState(reveal = emptyReveal, onShown = onEmptyShown, inView = inView)
+        // Com a primeira rotina, o texto sai com calma; sem nenhuma, está lá logo.
+        val empty = remember { Animatable(if (routines.isEmpty()) 1f else 0f) }
+        LaunchedEffect(routines.isEmpty()) {
+            if (routines.isEmpty()) empty.snapTo(1f) else empty.animateTo(0f, CycloSprings.Gentle.float)
+        }
+        val emptyInView by remember { derivedStateOf { empty.value > 0f } }
+        if (routines.isEmpty() || emptyInView) {
+            Box(Modifier.graphicsLayer { alpha = if (routines.isEmpty()) 1f else empty.value.coerceIn(0f, 1f) }) {
+                SavedEmptyState(reveal = emptyReveal, onShown = onEmptyShown, inView = inView)
+            }
         }
 
         // action-menu-from-more-b-in-routine (8010:162): ancorado ao more-b, alinhado pela direita do cartão.
@@ -324,6 +381,16 @@ fun SavedRoutinesScreen(
         }
     }
 }
+
+/** Põe os filhos uns sobre os outros, com a altura de todos somada (a de cada um encolhe com ele). */
+@Composable
+private fun TopSlot(content: @Composable () -> Unit) = Layout(content) { measurables, constraints ->
+    val boxes = measurables.map { it.measure(constraints) }
+    layout(constraints.maxWidth, boxes.sumOf { it.height }) { boxes.forEach { it.place(0, 0) } }
+}
+
+/** A caixa de descrever cresce um nadinha ao entrar. */
+private const val DescribeStartScale = 0.94f
 
 /**
  * Saved routines (no routines), Figma 255:40: dois textos Google Sans Medium 15, #A3A2A7, centrados, a

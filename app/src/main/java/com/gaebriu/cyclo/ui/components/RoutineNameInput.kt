@@ -1,5 +1,6 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
@@ -69,6 +70,14 @@ fun rememberRoutineNameInput(onNameChange: (String) -> Unit): RoutineNameInputSt
         latestOnNameChange(spoken.trim().take(MaxRoutineNameLength))
         completions.intValue++
         CycloHaptics.confirm(view)
+    }
+    // Um toque leve ao começar a ouvir e ao parar sem nada (com um nome, já houve o de completar).
+    LaunchedEffect(dictation) {
+        var completed = completions.intValue
+        snapshotFlow { dictation.isListening }.drop(1).collect { listening ->
+            if (listening) CycloHaptics.iconSettle(view) else if (completions.intValue == completed) CycloHaptics.pickerTick(view, manyChoices = true)
+            completed = completions.intValue
+        }
     }
     return remember(dictation) { RoutineNameInputState(dictation, focusRequester, completions) }
 }

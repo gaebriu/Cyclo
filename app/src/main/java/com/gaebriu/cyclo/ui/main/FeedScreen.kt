@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.boundsInWindow
@@ -94,6 +95,7 @@ import com.gaebriu.cyclo.ui.components.AnchoredMenuHost
 import com.gaebriu.cyclo.ui.components.CycloActionMenu
 import com.gaebriu.cyclo.ui.components.CycloIcon
 import com.gaebriu.cyclo.ui.components.cycloCard
+import com.gaebriu.cyclo.ui.components.cycloHoldable
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.components.drawCardControl
 import com.gaebriu.cyclo.ui.components.drawInsideBorder
@@ -322,6 +324,7 @@ fun FeedScreen(
                     WakeTimeCard(
                         routine = nextRoutine,
                         fallAsleepMinutes = latency,
+                        age = age,
                         shadow = wakeShadow,
                         rim = wakeRim,
                         onMoreClick = { wakeMenuOpen = true },
@@ -595,14 +598,15 @@ internal fun MoreButton(description: String, onClick: () -> Unit, onBounds: (Rec
 private fun WakeTimeCard(
     routine: Routine,
     fallAsleepMinutes: Long,
+    age: Int?,
     shadow: Color,
     rim: Color,
     onMoreClick: () -> Unit,
     onMoreBounds: (Rect) -> Unit,
     chart: (@Composable () -> Unit)? = null,
 ) {
-    val bedtimes = remember(routine.wakeHour, routine.wakeMinute, fallAsleepMinutes) {
-        bedtimesFor(routine.wakeHour, routine.wakeMinute, fallAsleepMinutes)
+    val bedtimes = remember(routine.wakeHour, routine.wakeMinute, fallAsleepMinutes, age) {
+        bedtimesFor(routine.wakeHour, routine.wakeMinute, fallAsleepMinutes, age)
     }
     val wake = LocalTime.of(routine.wakeHour, routine.wakeMinute).format(LocalTimeFormat.current.formatter)
     val outset = (CycloDimens.TouchTarget - 15.dp) / 2
@@ -725,7 +729,14 @@ private fun BedtimeRow(bedtimes: List<Bedtime>) {
                 val description = pluralStringResource(R.plurals.feed_bedtime_description, bedtime.cycles, time, bedtime.cycles)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+                    modifier = Modifier
+                        // Abaixo do mínimo da idade: como o conteúdo de uma rotina desligada, sob o véu de 63 %.
+                        // Sem camada à parte (ModulateAlpha), que cortava a sombra das horas.
+                        .graphicsLayer {
+                            alpha = if (bedtime.belowMinimum) DeactivatedContentAlpha else 1f
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }
+                        .semantics(mergeDescendants = true) { contentDescription = description },
                 ) {
                     val (icon, tint) = bedtimeIcon(bedtime.cycles)
                     CycloIcon(path = icon, size = 15.dp, tint = tint, luminosity = false)
@@ -909,7 +920,7 @@ private fun MeterRow(modifier: Modifier, lead: @Composable () -> Unit, controls:
     }
 }
 
-/** add-b / remove-b: 33 dp, raio 9 (a zona de toque tem 48 dp). */
+/** add-b / remove-b: 33 dp, raio 9 (a zona de toque tem 48 dp). Seguro, repete ([cycloHoldable]). */
 @Composable
 private fun SquareButton(iconPath: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val effects = LocalVisualEffects.current
@@ -925,7 +936,7 @@ private fun SquareButton(iconPath: String, description: String, enabled: Boolean
             modifier = Modifier
                 .layoutOutset(outset)
                 .size(CycloDimens.TouchTarget)
-                .cycloPressable(onClick = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale)
+                .cycloHoldable(onStep = onClick, enabled = enabled, pressedScale = CycloMotion.IconButtonPressScale)
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {

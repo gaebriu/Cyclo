@@ -59,6 +59,7 @@ fun RepeatOverlays(
                 selection.isMenuOpen = false
                 if (option == RepeatOption.SelectedDays) {
                     selection.isSheetOpen = true
+                    selection.isFieldCovered = true
                 } else {
                     selection.option = option
                     selection.beforeDays = option
@@ -76,6 +77,7 @@ fun RepeatOverlays(
     BottomSheetHost(
         visible = selection.isSheetOpen,
         onDismiss = { selection.isSheetOpen = false },
+        onUncovered = { selection.isFieldCovered = false },
         bottomMargin = bottomMargin,
         modifier = modifier,
     ) {

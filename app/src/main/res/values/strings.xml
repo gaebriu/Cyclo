@@ -92,12 +92,10 @@
     <string name="settings_chronotype_night_owl">Night owl</string>
     <string name="settings_fall_asleep">Time to fall asleep</string>
     <!-- Valor na linha (curto) e opções do menu (action-menu-time-to-fall-asleep) -->
-    <string name="settings_fall_asleep_under_5_short">Under 5 min</string>
-    <string name="settings_fall_asleep_15_short">15 min</string>
-    <string name="settings_fall_asleep_30_short">30+ min</string>
-    <string name="settings_fall_asleep_under_5">Under 5 minutes</string>
-    <string name="settings_fall_asleep_15">15 minutes</string>
-    <string name="settings_fall_asleep_30">30 minutes or more</string>
+    <string name="settings_fall_asleep_right_away">Right away</string>
+    <string name="settings_fall_asleep_quickly">Pretty quickly</string>
+    <string name="settings_fall_asleep_a_while">After a while</string>
+    <string name="settings_fall_asleep_long_time">After a long time</string>
     <string name="settings_reminders">Reminders</string>
     <string name="settings_bedtime_reminder">Bedtime</string>
     <string name="settings_log_sleep_reminder">Rate your sleep</string>
@@ -303,12 +301,24 @@
     <string name="card_buttons_to_card">Move to the card</string>
     <string name="card_buttons_now_on_card">%1$s, on the card, %2$d of %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, in the menu</string>
+    <string name="news_describe">You can now create a routine by describing it out loud</string>
+    <string name="news_widget_sizes">Widgets now come in three more sizes: 4x1, 3x2, and 3x1</string>
+    <string name="news_interface">Interface improvements</string>
     <string name="news_quality_of_life">Quality of life improvements</string>
-    <string name="news_bug_fixes">Bug fixes</string>
+    <string name="news_performance">Performance improvements</string>
     <string name="news_card_buttons">You can now customize the buttons on routine cards</string>
     <string name="news_one_time">Routines set to \"Only once\" can now be removed after they run</string>
     <string name="news_clock_feed">Routines can now be added to your clock app from the Feed</string>
     <string name="news_battery_saver">Advanced textures now pause in battery saver. This is on by default</string>
     <string name="news_reduce_motion">You can now reduce motion in Appearance</string>
     <string name="news_previously">Previously added:</string>
+
+    <!-- Describe a routine (Cyclo 3.4.4): the + menu option, the box states and the messages. -->
+    <string name="describe_routine">Describe a routine</string>
+    <string name="describe_setting_up">Setting up your routine...</string>
+    <string name="describe_failed">Couldn\'t make a routine from that</string>
+    <string name="describe_offline">Voice input isn\'t ready offline yet</string>
+    <string name="describe_mic_denied">Allow the microphone to describe a routine</string>
+    <string name="describe_unavailable">This phone doesn\'t have voice input</string>
+    <string name="routine_created">Routine created</string>
 </resources>

@@ -94,12 +94,10 @@
     <string name="settings_chronotype_night_owl">Coruja noturna</string>
     <string name="settings_fall_asleep">Tempo a adormecer</string>
     <!-- Valor na linha (curto) e opções do menu (action-menu-time-to-fall-asleep) -->
-    <string name="settings_fall_asleep_under_5_short">Menos de 5 min</string>
-    <string name="settings_fall_asleep_15_short">15 min</string>
-    <string name="settings_fall_asleep_30_short">30+ min</string>
-    <string name="settings_fall_asleep_under_5">Menos de 5 minutos</string>
-    <string name="settings_fall_asleep_15">15 minutos</string>
-    <string name="settings_fall_asleep_30">30 minutos ou mais</string>
+    <string name="settings_fall_asleep_right_away">Quase logo</string>
+    <string name="settings_fall_asleep_quickly">Depressa</string>
+    <string name="settings_fall_asleep_a_while">Ao fim de um bocado</string>
+    <string name="settings_fall_asleep_long_time">Ao fim de muito tempo</string>
     <string name="settings_reminders">Lembretes</string>
     <string name="settings_bedtime_reminder">Hora de dormir</string>
     <string name="settings_log_sleep_reminder">Avaliar o sono</string>
@@ -290,12 +288,24 @@
     <string name="card_buttons_to_card">Passar para o cartão</string>
     <string name="card_buttons_now_on_card">%1$s, no cartão, %2$d de %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, no menu</string>
+    <string name="news_describe">Agora podes criar uma rotina ao descrevê-la em voz alta</string>
+    <string name="news_widget_sizes">Os widgets têm agora mais três tamanhos: 4x1, 3x2 e 3x1</string>
+    <string name="news_interface">Melhorias na interface</string>
     <string name="news_quality_of_life">Melhorias no uso diário</string>
-    <string name="news_bug_fixes">Correções de erros</string>
+    <string name="news_performance">Melhorias de desempenho</string>
     <string name="news_card_buttons">Agora podes personalizar os botões dos cartões das rotinas</string>
     <string name="news_one_time">As rotinas \"Só uma vez\" agora podem ser removidas depois da hora de acordar</string>
     <string name="news_clock_feed">Agora podes adicionar rotinas à app de relógio a partir do Feed</string>
     <string name="news_battery_saver">As texturas avançadas agora ficam em pausa na poupança de bateria. Esta opção já vem ligada</string>
     <string name="news_reduce_motion">Agora podes reduzir o movimento em Aparência</string>
     <string name="news_previously">Em versões anteriores:</string>
+
+    <!-- Descrever uma rotina (Cyclo 3.4.4): a opção do menu do +, os estados da caixa e as mensagens. -->
+    <string name="describe_routine">Descrever uma rotina</string>
+    <string name="describe_setting_up">A preparar a tua rotina…</string>
+    <string name="describe_failed">Não deu para criar uma rotina com isso</string>
+    <string name="describe_offline">Ainda não dá para ditar sem internet</string>
+    <string name="describe_mic_denied">Permite o microfone para descreveres uma rotina</string>
+    <string name="describe_unavailable">Este telemóvel não tem ditado por voz</string>
+    <string name="routine_created">Rotina criada</string>
 </resources>
