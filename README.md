@@ -1,10 +1,25 @@
 # Cyclo
 
-Cyclo is an Android app that plans bedtimes around sleep cycles, from your routines.
+Cyclo is an Android app that tells you when to go to bed, based on your routines and sleep cycles.
 
-Official releases are published on the
-[Releases page](https://github.com/gaebriu/Cyclo/releases); the app also
-tells you when a new version is out.
+## Install
+
+You need a phone with Android 13 or later.
+
+1. On your phone, open the [latest release](https://github.com/gaebriu/Cyclo/releases/latest).
+2. Under "Assets", tap `com.gaebriu.cyclo.apk` to download it.
+3. Open the downloaded file and tap "Install". If Android asks, allow your browser to install apps.
+
+## Update
+
+Cyclo tells you when a new version is out. Download it and install it over the old one. Your routines stay on your phone.
+
+## Good to know
+
+- Cyclo works offline. It only needs the internet to check for updates, and sometimes for voice input.
+- Your routines and sleep logs are stored on your phone.
+- Cyclo is available in English and Portuguese.
+- Bedtimes are suggestions, not medical advice.
 
 ## License
 
