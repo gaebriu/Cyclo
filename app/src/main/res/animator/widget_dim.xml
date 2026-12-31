@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O texto da rotina: desligada, fica a 37 % (o véu de 63 % do cartão da app). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true">
+        <objectAnimator android:duration="350" android:interpolator="@interpolator/widget_toggle" android:propertyName="alpha" android:valueTo="1" android:valueType="floatType" />
+    </item>
+    <item>
+        <objectAnimator android:duration="350" android:interpolator="@interpolator/widget_toggle" android:propertyName="alpha" android:valueTo="0.37" android:valueType="floatType" />
+    </item>
+</selector>

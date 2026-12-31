@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Quanto tempo falta para acordar (Figma 8207:65, 345 x 176). O fundo enche a moldura e cada peça é um bitmap preso às
+    margens dela, com o sistema de widget/WidgetMorph.kt; os sítios estão em widget/TimeToRestWidget.kt. Cada barra
+    cheia é uma vista por cima das vazias, para se apagar com um fade quando o ciclo dela termina.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+
+    <include layout="@layout/widget_surface" />
+
+    <FrameLayout android:id="@+id/rest_cycles" style="@style/CycloWidgetPieceBottom">
+        <ImageView android:id="@+id/rest_cycles_text" style="@style/CycloWidgetLayer" />
+        <ImageView android:id="@+id/rest_bars_empty" style="@style/CycloWidgetLayer" />
+        <ImageView android:id="@+id/rest_bar_0" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/rest_bar_1" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/rest_bar_2" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/rest_bar_3" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/rest_bar_4" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/rest_bar_5" style="@style/CycloWidgetPiece" />
+    </FrameLayout>
+
+    <ImageView android:id="@+id/rest_message" style="@style/CycloWidgetPieceBottom" />
+
+    <ImageView android:id="@+id/rest_update_fill" style="@style/CycloWidgetPieceTopEnd" />
+    <ImageView android:id="@+id/rest_update_icon" style="@style/CycloWidgetPieceSpin" />
+    <FrameLayout android:id="@+id/rest_update" style="@style/CycloWidgetTouch" android:layout_gravity="top|end" android:visibility="visible" />
+</FrameLayout>

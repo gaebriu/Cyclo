@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A rotina desliga: as duas barras juntam-se no play. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/widget_toggle_between">
+    <target android:name="halves">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="350" android:interpolator="@interpolator/widget_toggle" android:propertyName="pathData" android:valueType="pathType" android:valueFrom="M4.735,4.2425L4.735,4.2425L4.735,10.7575L4.735,10.7575ZM10.265,4.2425L10.265,4.2425L10.265,10.7575L10.265,10.7575Z" android:valueTo="M5.53,4.1L8.2,5.8L8.2,9.2L5.53,10.9ZM8.2,5.8L10.88,7.5L10.88,7.5L8.2,9.2Z" />
+                <objectAnimator android:duration="350" android:interpolator="@interpolator/widget_toggle" android:propertyName="strokeWidth" android:valueType="floatType" android:valueFrom="3.3125" android:valueTo="1.656" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

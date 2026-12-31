@@ -1,53 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Routine Widget (Figma 8186:42, de 345 x 176 a 255 x 83). O cartão é desenhado num bitmap que enche o
-    espaço do lançador, com a disposição que lá cabe (ver widget/RoutineWidgetLayout.kt): o código
-    dá o tamanho a widget_card e põe os botões (zonas de toque transparentes) nos sítios do Figma.
-    RemoteViews só infla classes @RemoteView: sem Space nem View simples.
--->
-<!--
-    clipToOutline no @android:id/background: diz ao lançador que o widget trata dos próprios cantos
-    (Launcher3 e derivados só impõem o raio deles quando o fundo não recorta). Sem isto, o lançador
-    recortava o espaço todo com o raio do sistema (16 dp no Pixel, mais na One UI) e, com o cartão a
-    tocar nas bordas, cortava os cantos do cartão (raio 15 à escala, smoothing 60 %). Sem fundo, o
-    contorno é o retângulo do espaço: não recorta nada do desenho.
+    Routine Widget (Figma 8186:42, de 345 x 176 a 165 x 83). Muda de tamanho com o sistema de widget/WidgetMorph.kt:
+    o fundo estica com a moldura e cada peça é um bitmap preso às margens dela (os sítios são os de
+    widget/RoutineWidgetLayout.kt). RemoteViews só infla classes @RemoteView: sem Space nem View simples.
+
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:clipToOutline="true">
+    android:layoutDirection="ltr">
 
-    <FrameLayout
-        android:id="@+id/widget_card"
-        android:layout_width="345dp"
-        android:layout_height="176dp"
-        android:layout_gravity="center">
+    <include layout="@layout/widget_surface" />
 
-        <ImageView
-            android:id="@+id/widget_image"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scaleType="fitXY" />
+    <!-- O que escurece com a rotina desligada. -->
+    <FrameLayout android:id="@+id/widget_content" android:layout_width="match_parent" android:layout_height="match_parent" android:stateListAnimator="@animator/widget_dim">
+        <ImageView android:id="@+id/widget_name" style="@style/CycloWidgetPiece" />
+        <ImageView android:id="@+id/widget_separator" style="@style/CycloWidgetPiece" android:src="@drawable/widget_separator" android:tintMode="src_in" android:tint="#26A3A2A7" />
 
-        <!-- Os botões do cartão (até dois, Cyclo 3.4.2) e activate/deactivate-routine-b: as zonas de toque (o desenho vai no bitmap). -->
-        <FrameLayout
-            android:id="@+id/widget_action"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="top|start"
-            android:visibility="gone" />
+        <FrameLayout android:id="@+id/widget_wake" style="@style/CycloWidgetPieceRise">
+            <ImageView android:id="@+id/widget_wake_text" style="@style/CycloWidgetLayer" />
+        </FrameLayout>
 
-        <FrameLayout
-            android:id="@+id/widget_edit"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="top|start" />
-
-        <FrameLayout
-            android:id="@+id/widget_toggle"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="top|start" />
+        <!-- Sobe nuns tamanhos e desaparece noutros: a vista de fora desliza, a de dentro esbate-se. -->
+        <FrameLayout android:id="@+id/widget_repeat" style="@style/CycloWidgetPieceRise">
+            <FrameLayout android:id="@+id/widget_repeat_row" style="@style/CycloWidgetLayerFade">
+                <ImageView android:id="@+id/widget_repeat_text" style="@style/CycloWidgetLayer" />
+            </FrameLayout>
+        </FrameLayout>
     </FrameLayout>
+
+    <!-- Sem rotinas: em vez do conteúdo, o título e a linha do widget do tempo até acordar. -->
+    <ImageView android:id="@+id/widget_empty" style="@style/CycloWidgetPieceBottom" android:visibility="gone" />
+
+    <FrameLayout android:id="@+id/widget_action_button" style="@style/CycloWidgetPieceEnd">
+        <ImageView android:id="@+id/widget_action_fill" style="@style/CycloWidgetLayer" />
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/widget_edit_button" style="@style/CycloWidgetPieceEnd">
+        <ImageView android:id="@+id/widget_edit_fill" style="@style/CycloWidgetLayer" />
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/widget_toggle_button" style="@style/CycloWidgetPieceEnd">
+        <!-- Ligada = enabled: as camadas seguem este estado e animam a mudança, como o ActiveToggleButton da app. -->
+        <FrameLayout android:id="@+id/widget_toggle_state" style="@style/CycloWidgetLayer">
+            <ImageView android:id="@+id/widget_toggle_off_fill" style="@style/CycloWidgetToggleLayer" android:alpha="0" android:stateListAnimator="@animator/widget_toggle_under" />
+            <ImageView android:id="@+id/widget_toggle_on_fill" style="@style/CycloWidgetToggleLayer" android:stateListAnimator="@animator/widget_toggle_on" />
+            <FrameLayout android:id="@+id/widget_toggle_morph" style="@style/CycloWidgetToggleLayer">
+                <ImageView style="@style/CycloWidgetToggleLayer" android:src="@drawable/widget_toggle_icon" />
+            </FrameLayout>
+            <!-- Com "Reduce motion", um ícone dá lugar ao outro sem mudar de forma. -->
+            <FrameLayout android:id="@+id/widget_toggle_calm" style="@style/CycloWidgetToggleLayer" android:visibility="gone">
+                <ImageView style="@style/CycloWidgetToggleLayer" android:stateListAnimator="@animator/widget_toggle_on" android:src="@drawable/widget_toggle_pause" />
+                <ImageView style="@style/CycloWidgetToggleLayer" android:alpha="0" android:stateListAnimator="@animator/widget_toggle_off" android:src="@drawable/widget_toggle_play" />
+            </FrameLayout>
+        </FrameLayout>
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/widget_action" style="@style/CycloWidgetTouch" />
+    <FrameLayout android:id="@+id/widget_edit" style="@style/CycloWidgetTouch" />
+    <FrameLayout android:id="@+id/widget_toggle" style="@style/CycloWidgetTouch" />
 </FrameLayout>

@@ -348,11 +348,11 @@ object BedtimeEngine {
         plan(wake, now, age, chronotype, fallAsleep, log, logDay = logDay).fallAsleepMinutes.toLong()
 
     /** As próximas horas de acordar de uma rotina, a partir de [now] (no máximo [count]). */
-    fun upcomingWakes(routine: Routine, now: LocalDateTime, count: Int): List<LocalDateTime> {
+    fun upcomingWakes(routine: Routine, now: LocalDateTime, count: Int, zone: ZoneId = ZoneId.systemDefault()): List<LocalDateTime> {
         val result = ArrayList<LocalDateTime>(count)
         var from = now
         repeat(count) {
-            val wake = routine.nextWake(from) ?: return result
+            val wake = routine.nextWake(from, zone) ?: return result
             result += wake
             from = wake
         }

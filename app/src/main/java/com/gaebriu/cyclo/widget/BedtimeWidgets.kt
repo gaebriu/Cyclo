@@ -35,6 +35,7 @@ import com.gaebriu.cyclo.ui.main.icon
 import com.gaebriu.cyclo.ui.main.spoken
 import com.gaebriu.cyclo.data.CycloRepository
 import com.gaebriu.cyclo.data.Routine
+import com.gaebriu.cyclo.data.TimeToRest
 import com.gaebriu.cyclo.data.cycloDay
 import com.gaebriu.cyclo.data.logNow
 import com.gaebriu.cyclo.reminder.BedtimeReminder
@@ -52,9 +53,9 @@ import java.time.LocalTime
 import kotlin.math.min
 
 /**
- * Os dois widgets do ecrã principal (Figma, Componentes 4):
+ * Os widgets do ecrã principal (Figma, Componentes 5); o terceiro é o [TimeToRestWidget]:
  *
- * - **Routine Widget** (8186:238 e os três mais pequenos, ver [RoutineWidgetLayout]): uma rotina, como o cartão das rotinas guardadas, com o
+ * - **Routine Widget** (8186:238 e os cinco mais pequenos, ver [RoutineWidgetLayout]): uma rotina, como o cartão das rotinas guardadas, com o
  *   nome, o sol e a hora de acordar, a repetição, o edit-routine-b (abre o editor
  *   dela na app) e o activate/deactivate-routine-b (liga e desliga). Sem o delete. Desligada, leva
  *   o véu de 63 % do cartão. Fixa-se pelo "Add as a widget" das rotinas guardadas e do Introduction 5
@@ -115,17 +116,17 @@ object BedtimeWidgets {
     /** Paleta de cores do Android: os dias que a rotina não tem, a onSurfaceVariant a 38 %. */
     private const val YouDayOff = 0x61FFFFFF
 
-    /** Paleta de cores do Android: o play do botão desligado, a onSurfaceVariant a 38 %. */
-    private const val YouOffIconAlpha = 0.38f
-
-    /** As vistas dos botões do cartão, da direita (junto da pausa) para a esquerda: a zona, o círculo e o ícone. */
+    /** As vistas dos botões do cartão, da direita (junto da pausa) para a esquerda: a zona de toque, o botão, o círculo e o ícone. */
     private val ActionViews = arrayOf(
-        intArrayOf(R.id.widget_edit, R.id.widget_edit_fill, R.id.widget_edit_icon),
-        intArrayOf(R.id.widget_action, R.id.widget_action_fill, R.id.widget_action_icon),
+        intArrayOf(R.id.widget_edit, R.id.widget_edit_button, R.id.widget_edit_fill, R.id.widget_edit_icon),
+        intArrayOf(R.id.widget_action, R.id.widget_action_button, R.id.widget_action_fill, R.id.widget_action_icon),
     )
 
     /** O ícone de 15 dos botões de 39, ao centro. */
     private const val ButtonIconInset = 12f
+
+    /** Margem à volta de cada botão no seu bitmap, para a sombra (desfoque 15). */
+    private const val ButtonPad = 14f
 
     private fun toggleIcon(active: Boolean) = if (active) CycloAppIconPaths.Pause else CycloAppIconPaths.Play
 
@@ -144,7 +145,7 @@ object BedtimeWidgets {
      * A linha da repetição, como no cartão: "Show just this once", ou "S M T W T F S" com os dias
      * da rotina a [on] (#FCFCFE) e os outros a [off] (#A3A2A7 a 39 %).
      */
-    private fun repeatSummary(context: Context, routine: Routine, on: Int = WidgetCanvas.White, off: Int = DayOff): CharSequence {
+    internal fun repeatSummary(context: Context, routine: Routine, on: Int = WidgetCanvas.White, off: Int = DayOff): CharSequence {
         if (routine.repeat == RepeatOption.JustOnce) return context.getString(R.string.repeat_just_once)
         val mask = routine.repeatMask
         val text = SpannableStringBuilder()
@@ -210,19 +211,20 @@ object BedtimeWidgets {
         edit.apply()
     }
 
-    /** Redesenha os dois widgets com [data] (as horas novas do Wake Time rolam se [animate]). */
+    /** Redesenha os widgets com [data] (as horas novas do Wake Time rolam se [animate]). */
     fun updateAll(context: Context, data: CycloData, animate: Boolean) {
         val manager = AppWidgetManager.getInstance(context)
         manager.getAppWidgetIds(ComponentName(context, BedtimeWidgetProvider::class.java))
             .forEach { runCatching { updateRoutine(context, manager, it, data) } }
         manager.getAppWidgetIds(ComponentName(context, WakeTimeWidgetProvider::class.java))
             .forEach { runCatching { updateWakeTime(context, manager, it, data, animate) } }
+        runCatching { TimeToRestWidget.update(context, data) }
     }
 
     // --- Routine Widget ---------------------------------------------------------------------
 
     /** O que o Routine Widget [appWidgetId] mostra: a rotina ligada a ele, ou a próxima a acordar. */
-    private class RoutineContent(val routine: Routine?, val name: String, val wake: String?, val repeat: CharSequence?, val active: Boolean)
+    internal class RoutineContent(val routine: Routine?, val name: String, val wake: String?, val repeat: CharSequence?, val active: Boolean)
 
     private fun routineContent(context: Context, appWidgetId: Int, data: CycloData): RoutineContent {
         val now = LocalDateTime.now()
@@ -233,7 +235,7 @@ object BedtimeWidgets {
             ?: data.routines.firstOrNull()
         return RoutineContent(
             routine = routine,
-            name = routine?.name ?: context.getString(R.string.app_name),
+            name = routine?.name.orEmpty(),
             wake = routine?.let { LocalTime.of(it.wakeHour, it.wakeMinute).format(formatter) },
             repeat = routine?.let { repeatSummary(context, it) },
             active = routine?.active == true,
@@ -242,81 +244,87 @@ object BedtimeWidgets {
 
     private fun updateRoutine(context: Context, manager: AppWidgetManager, appWidgetId: Int, data: CycloData) {
         val content = routineContent(context, appWidgetId, data)
+        // Os botões do cartão que fazem sentido aqui (Cyclo 3.4.2), pela ordem dele.
+        val cardActions = if (content.routine == null) emptyList() else widgetActions(data.cardButtons)
+        val you = systemPalette(context)
+        val oneUi = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val views = sizes(manager, appWidgetId, RoutineWidgetLayout.Figma.height).associateWith {
+            routineViews(context, appWidgetId, content, cardActions, it, you, oneUi, calm = data.reduceMotion)
+        }
+        manager.updateAppWidget(appWidgetId, RemoteViews(views))
+    }
+
+    /** O Routine Widget com [content] num espaço de [size] dp. */
+    internal fun routineViews(
+        context: Context,
+        appWidgetId: Int,
+        content: RoutineContent,
+        cardActions: List<CardAction>,
+        size: SizeF,
+        you: Boolean,
+        oneUi: Boolean = false,
+        calm: Boolean = false,
+    ): RemoteViews {
         val routine = content.routine
         val name = content.name
-        val wake = content.wake
-        val repeat = content.repeat
         val active = content.active
-        // Os botões do cartão que fazem sentido aqui (Cyclo 3.4.2), pela ordem dele.
-        val cardActions = if (routine == null) emptyList() else widgetActions(data.cardButtons)
+        val at = RoutineWidgetLayout.of(size.width, size.height, oneUi)
         val description = if (routine == null) {
-            "$name, ${context.getString(R.string.widget_no_routine)}"
+            val (title, text) = noRoutineLines(context, at.columns)
+            TimeToRestWidget.spoken(TimeToRest.NoRoutines, title, text)
         } else {
             listOf(
                 name,
-                wake,
-                repeat.toString(),
+                content.wake,
+                content.repeat.toString(),
                 context.getString(if (active) R.string.saved_state_on else R.string.saved_state_off),
             ).joinToString(", ")
         }
 
-        val you = systemPalette(context)
-        val oneUi = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val scale = at.scale
+        val density = context.resources.displayMetrics.density
+        val canvas = WidgetCanvas(context, scale * density)
+        val views = RemoteViews(context.packageName, if (you) R.layout.widget_routine_you else R.layout.widget_routine)
+        val morph = WidgetMorph(views, canvas, density)
+        morph.surface(at.width, at.height, if (you) R.color.widget_you_surface else R.color.widget_solid_surface)
+        routinePieces(context, canvas, morph, views, at, content, cardActions, you, calm)
+        views.setContentDescription(R.id.widget_root, description)
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context))
 
-        fun build(size: SizeF): RemoteViews {
-            val at = RoutineWidgetLayout.of(size.width, size.height, oneUi)
-            val scale = at.scale
-            // Com três colunas só há lugar para a pausa.
-            val actions = if (at.wide) cardActions else emptyList()
-            val canvas = WidgetCanvas(context, scale * context.resources.displayMetrics.density)
-            val views = RemoteViews(context.packageName, if (you) R.layout.widget_routine_you else R.layout.widget_routine)
-            sizeCard(views, scale, at.width, at.height)
-            if (you) {
-                routineLayers(context, canvas, views, at, routine, name, wake, active, actions)
-            } else {
-                views.setImageViewBitmap(R.id.widget_image, canvas.bitmap(at.width, at.height) {
-                    routineCard(context, canvas, at, name, wake, repeat, routine?.repeat, active, actions)
-                })
-            }
-            views.setContentDescription(R.id.widget_image, description)
-            views.setOnClickPendingIntent(android.R.id.background, openApp(context))
-
-            fun placeButton(zone: Int, left: Float) {
-                val side = WidgetCanvas.ButtonSize + at.touchOutset * 2
-                place(views, zone, scale, left - at.touchOutset, at.buttonsTop - at.touchOutset, side, side)
-            }
-            views.setViewVisibility(R.id.widget_toggle, if (routine == null) View.GONE else View.VISIBLE)
-            ActionViews.forEachIndexed { fromRight, (zone) ->
-                val action = actions.getOrNull(actions.lastIndex - fromRight)
-                views.setViewVisibility(zone, if (action == null) View.GONE else View.VISIBLE)
-                if (action == null || routine == null) return@forEachIndexed
-                placeButton(zone, at.actionLeft(actions.lastIndex - fromRight, actions.size))
-                views.setContentDescription(zone, context.getString(action.spoken, routine.name))
-                views.setOnClickPendingIntent(zone, actionIntent(context, appWidgetId, action, routine))
-            }
-            if (routine != null) {
-                placeButton(R.id.widget_toggle, at.toggleLeft)
-                views.setContentDescription(
-                    R.id.widget_toggle,
-                    context.getString(R.string.saved_toggle, routine.name) + ", " +
-                        context.getString(if (active) R.string.saved_state_on else R.string.saved_state_off),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_toggle,
-                    PendingIntent.getBroadcast(
-                        context,
-                        appWidgetId,
-                        Intent(context, WidgetActionReceiver::class.java)
-                            .setAction(ActionToggle)
-                            .putExtra(ExtraRoutineId, routine.id),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                    ),
-                )
-            }
-            return views
+        fun placeButton(zone: Int, left: Float) {
+            val side = WidgetCanvas.ButtonSize + at.touchOutset * 2
+            morph.place(zone, side, side, right = at.fromRight(left) - at.touchOutset, bottom = at.buttonsBottom - at.touchOutset)
         }
-
-        manager.updateAppWidget(appWidgetId, RemoteViews(sizes(manager, appWidgetId, RoutineWidgetLayout.Figma.height).associateWith { build(it) }))
+        views.setViewVisibility(R.id.widget_toggle, if (routine == null) View.GONE else View.VISIBLE)
+        ActionViews.forEachIndexed { fromRight, (zone) ->
+            // Os que não cabem saem pelo princípio da ordem do cartão.
+            val action = cardActions.getOrNull(cardActions.lastIndex - fromRight).takeIf { fromRight < at.maxActions }
+            views.setViewVisibility(zone, if (action == null) View.GONE else View.VISIBLE)
+            if (action == null || routine == null) return@forEachIndexed
+            placeButton(zone, at.actionLeft(cardActions.lastIndex - fromRight, cardActions.size))
+            views.setContentDescription(zone, context.getString(action.spoken, routine.name))
+            views.setOnClickPendingIntent(zone, actionIntent(context, appWidgetId, action, routine))
+        }
+        if (routine != null) {
+            placeButton(R.id.widget_toggle, at.toggleLeft)
+            views.setContentDescription(
+                R.id.widget_toggle,
+                context.getString(R.string.saved_toggle, routine.name) + ", " +
+                    context.getString(if (active) R.string.saved_state_on else R.string.saved_state_off),
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_toggle,
+                PendingIntent.getBroadcast(
+                    context,
+                    appWidgetId,
+                    Intent(context, WidgetActionReceiver::class.java)
+                        .setAction(ActionToggle)
+                        .putExtra(ExtraRoutineId, routine.id),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+        return views
     }
 
     /**
@@ -336,158 +344,149 @@ object BedtimeWidgets {
         return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    /** separator (244:148, 8010:133): 2 a 49 do topo, de margem a margem, pontas redondas, #A3A2A7 a 15 % (sobre o #101011). */
-    private fun Canvas.separator(width: Float, color: Int = 0x26A3A2A7) {
-        drawLine(
-            Inset,
-            49f,
-            width - Inset,
-            49f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color
-                strokeWidth = 2f
-                strokeCap = Paint.Cap.ROUND
-            },
-        )
+    /** Os textos sem nenhuma rotina, os do widget do tempo até acordar; com 2 e 3 colunas não cabem, e são mais curtos. */
+    private fun noRoutineLines(context: Context, columns: Int): Pair<String, String> {
+        if (columns == 4) return TimeToRestWidget.lines(context, TimeToRest.NoRoutines)
+        val text = if (columns == 3) R.string.widget_rest_create else R.string.widget_no_routine_create
+        return context.getString(R.string.widget_no_routine_short) to context.getString(text)
     }
 
     /**
-     * O cartão do Routine Widget com a disposição [at], em unidades do Figma: o mesmo desenho no ecrã
-     * principal e na pré-visualização do lançador ([previewBitmaps]). [wake] null = sem rotina.
+     * As peças do Routine Widget, nos sítios de [at]. Desenham-se todas em todos os tamanhos, também as que não
+     * se veem: ao redimensionar, o que sai ainda tem de lá estar para se apagar.
+     *
+     * No aspeto normal cada peça é um bitmap com as cores do Figma. Com a Paleta de cores do Android ([you], Cyclo
+     * 3.2.8) é uma máscara por papel de cor: nome, hora e dias da rotina onSurface; sol e repetição primary; os outros
+     * dias onSurfaceVariant a 38 %; separador outlineVariant; botões do cartão secondaryContainer com
+     * onSecondaryContainer; pausa primary com onPrimary (desligado: surfaceContainerHighest com o play
+     * onSurfaceVariant a 38 %). Sem sombras (decisão do utilizador).
      */
-    private fun Canvas.routineCard(
+    private fun routinePieces(
         context: Context,
         canvas: WidgetCanvas,
-        at: RoutineWidgetLayout,
-        name: String,
-        wake: String?,
-        repeat: CharSequence?,
-        repeatOption: RepeatOption?,
-        active: Boolean,
-        actions: List<CardAction>,
-    ) {
-        with(canvas) {
-            card(at.width, at.height)
-            // Desligada: o conteúdo escurece como com o véu de 63 % do cartão (#101011 a 63 % por cima
-            // dele), mas o fundo e os botões ficam como estão (beta-3.0, decisão do utilizador).
-            val dim = if (!active && wake != null) saveLayerAlpha(null, OffContentAlpha) else -1
-            // routine-name (Bold 15), a hora (sol) e a repetição (autorenew ou counter_1), Medium 15.
-            val right = if (wake == null) at.width - Inset else at.textRight(actions.size)
-            text(name, Inset, at.nameTop, paint(bold = true), right - Inset)
-            if (at.tall) separator(at.width)
-            if (wake == null || repeat == null || repeatOption == null) {
-                text(context.getString(R.string.widget_no_routine), Inset, at.wakeTop, paint(bold = false), right - Inset)
-                return
-            }
-            icon(CycloAppIconPaths.Sunny, Inset, at.wakeTop + 2f, WidgetCanvas.Grey)
-            text(wake, Inset + IconToText, at.wakeTop, paint(bold = false), right - Inset - IconToText)
-            if (at.tall) {
-                icon(CycloAppIconPaths.repeat(repeatOption), Inset, 100f, WidgetCanvas.Grey)
-                text(repeat, Inset + IconToText, 98f, paint(bold = false), right - Inset - IconToText)
-            }
-            if (dim >= 0) restoreToCount(dim)
-            // edit-routine-b e os outros do cartão: #A3A2A7 a 24 %, já misturado sobre o #101011.
-            actions.forEachIndexed { index, action ->
-                val x = at.actionLeft(index, actions.size)
-                circleButton(x, at.buttonsTop, fill = 0xFF333335.toInt(), border = null)
-                icon(action.icon, x + ButtonIconInset, at.buttonsTop + ButtonIconInset, WidgetCanvas.White)
-            }
-            // return/pause-routine-b, como o das rotinas guardadas: ligado #4A3C99 com a pausa; desligado
-            // #A3A2A7 a 24 %, borda de 2 a 9 % e o play.
-            if (active) {
-                circleButton(at.toggleLeft, at.buttonsTop, fill = 0xFF4A3C99.toInt(), border = null)
-            } else {
-                circleButton(at.toggleLeft, at.buttonsTop, fill = 0xFF333335.toInt(), border = 0x17A3A2A7, borderWidth = 2f)
-            }
-            icon(toggleIcon(active), at.toggleLeft + ButtonIconInset, at.buttonsTop + ButtonIconInset, WidgetCanvas.White)
-        }
-    }
-
-    /**
-     * O Routine Widget com a Paleta de cores do Android (Cyclo 3.2.8, widget_routine_you.xml): as
-     * mesmas posições do [routineCard], cada papel de cor numa máscara. Cartão surfaceContainer; nome,
-     * hora e dias da rotina onSurface; sol e repetição primary; os outros dias onSurfaceVariant a 38 %;
-     * lápis secondaryContainer/onSecondaryContainer; pausa primary/onPrimary (desligado:
-     * surfaceContainerHighest com o play onSurfaceVariant a 38 %). Sem grão nem sombras (decisão do
-     * utilizador). Desligada, o conteúdo fica a 37 % como no normal; os botões não.
-     */
-    private fun routineLayers(
-        context: Context,
-        canvas: WidgetCanvas,
+        morph: WidgetMorph,
         views: RemoteViews,
         at: RoutineWidgetLayout,
-        routine: Routine?,
-        name: String,
-        wake: String?,
-        active: Boolean,
-        actions: List<CardAction>,
-    ) {
-        with(canvas) {
-            val shown = routine != null && wake != null
-            val content = if (shown && !active) OffContentAlpha else 255
-            val right = if (shown) at.textRight(actions.size) else at.width - Inset
-            views.setImageViewBitmap(R.id.widget_you_surface, mask(at.width, at.height) { cardShape(at.width, at.height) })
-            views.setImageViewBitmap(R.id.widget_image, mask(at.width, at.height) {
-                val layer = saveLayerAlpha(null, content)
-                text(name, Inset, at.nameTop, paint(bold = true, shadow = false), right - Inset)
-                if (routine == null || wake == null) {
-                    text(context.getString(R.string.widget_no_routine), Inset, at.wakeTop, paint(bold = false, shadow = false), right - Inset)
-                } else {
-                    text(wake, Inset + IconToText, at.wakeTop, paint(bold = false, shadow = false), right - Inset - IconToText)
-                    if (at.tall) text(repeatSummary(context, routine, off = 0), Inset + IconToText, 98f, paint(bold = false, shadow = false), right - Inset - IconToText)
-                }
-                restoreToCount(layer)
-            })
-            views.setImageViewBitmap(R.id.widget_you_primary, mask(at.width, at.height) {
-                if (routine == null || !shown) return@mask
-                val layer = saveLayerAlpha(null, content)
-                icon(CycloAppIconPaths.Sunny, Inset, at.wakeTop + 2f, WidgetCanvas.White, shadow = false)
-                if (at.tall) icon(CycloAppIconPaths.repeat(routine.repeat), Inset, 100f, WidgetCanvas.White, shadow = false)
-                restoreToCount(layer)
-            })
-            // separator em outlineVariant, a mesma cor do Wake Time Widget (Cyclo 3.2.10; antes ia na camada onSurfaceVariant).
-            views.setImageViewBitmap(R.id.widget_you_outline, mask(at.width, at.height) {
-                val layer = saveLayerAlpha(null, content)
-                if (at.tall) separator(at.width, WidgetCanvas.White)
-                restoreToCount(layer)
-            })
-            views.setImageViewBitmap(R.id.widget_you_variant, mask(at.width, at.height) {
-                val layer = saveLayerAlpha(null, content)
-                if (routine == null || !shown || !at.tall || routine.repeat == RepeatOption.JustOnce) {
-                    restoreToCount(layer)
-                    return@mask
-                }
-                text(repeatSummary(context, routine, on = 0, off = YouDayOff), Inset + IconToText, 98f, paint(bold = false, shadow = false), right - Inset - IconToText)
-                restoreToCount(layer)
-            })
-            if (!shown) return
-            // Os botões: máscaras do tamanho da zona de toque, com o círculo de 39 ao centro.
-            val zone = WidgetCanvas.ButtonSize + at.touchOutset * 2
-            fun button(draw: Canvas.() -> Unit) = mask(zone, zone) {
-                translate(at.touchOutset, at.touchOutset)
+        content: RoutineContent,
+        cardActions: List<CardAction>,
+        you: Boolean,
+        calm: Boolean,
+    ) = with(canvas) {
+        val routine = content.routine
+        views.setViewVisibility(R.id.widget_content, if (routine == null) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.widget_empty, if (routine == null) View.VISIBLE else View.GONE)
+        val shownActions = min(cardActions.size, at.maxActions)
+        morph.show(R.id.widget_toggle_button, routine != null)
+        ActionViews.forEachIndexed { fromRight, (_, button) -> morph.show(button, fromRight < shownActions) }
+        if (routine == null || content.wake == null || content.repeat == null) {
+            val (title, text) = noRoutineLines(context, at.columns)
+            // Até 10 da margem direita: "Sem rotinas" passa 1 dos 135 do 2 x 2.
+            val w = at.width - Inset - 10f + SlotPad * 2
+            val h = WidgetCanvas.MessageHeight + SlotPad * 2
+            val draw: Canvas.() -> Unit = {
+                translate(SlotPad, SlotPad)
+                message(title, text, w - SlotPad * 2, shadow = !you)
+            }
+            views.setImageViewBitmap(R.id.widget_empty, if (you) mask(w, h, draw) else bitmap(w, h, draw))
+            val bottom = if (at.tall) Inset else (at.height - WidgetCanvas.MessageHeight) / 2f
+            morph.place(R.id.widget_empty, w, h, left = Inset - SlotPad, bottom = bottom - SlotPad)
+            return@with
+        }
+        // Desligada: o conteúdo escurece como com o véu de 63 % do cartão, mas o fundo e os botões ficam como
+        // estão (beta-3.0, decisão do utilizador). Os estados animam-se sozinhos, com a mola do cartão (Cyclo 3.4.5).
+        views.setBoolean(R.id.widget_content, "setEnabled", content.active)
+        views.setBoolean(R.id.widget_toggle_state, "setEnabled", content.active)
+        // Numa linha só, o texto acaba antes dos botões que se veem.
+        val textWidth = at.textRight(shownActions) - Inset
+        val regular = paint(bold = false, shadow = !you)
+        val rowHeight = WidgetCanvas.LineHeight + SlotPad * 2
+
+        /** Uma camada de texto (com a folga da sombra à volta): um bitmap ou, com [you], uma máscara. */
+        fun line(id: Int, width: Float, draw: Canvas.() -> Unit) {
+            val padded: Canvas.() -> Unit = {
+                translate(SlotPad, SlotPad)
                 draw()
             }
-            val circle: Canvas.() -> Unit = {
+            val w = width + SlotPad * 2
+            views.setImageViewBitmap(id, if (you) mask(w, rowHeight, padded) else bitmap(w, rowHeight, padded))
+        }
+
+        fun placeLine(id: Int, width: Float, top: Float) =
+            morph.place(id, width + SlotPad * 2, rowHeight, left = Inset - SlotPad, top = top - SlotPad)
+
+        /** Um ícone e um texto ao lado: juntos no aspeto normal, em duas máscaras com [you]. */
+        fun row(iconId: Int, textId: Int, icon: String, text: CharSequence, width: Float) {
+            if (you) line(iconId, width) { icon(icon, 0f, 2f, WidgetCanvas.White, shadow = false) }
+            line(textId, width) {
+                if (!you) icon(icon, 0f, 2f, WidgetCanvas.Grey)
+                text(text, IconToText, 0f, regular, width - IconToText)
+            }
+        }
+
+        // routine-name (Bold 15).
+        line(R.id.widget_name, textWidth) { text(content.name, 0f, 0f, paint(bold = true, shadow = !you), textWidth) }
+        placeLine(R.id.widget_name, textWidth, at.nameTop)
+
+        // separator (244:148, 8010:133): 2 a 49 do topo, de margem a margem, pontas redondas por fora.
+        morph.place(R.id.widget_separator, null, 2f, left = Inset - 1f, top = 48f, right = Inset - 1f)
+        morph.show(R.id.widget_separator, at.separator)
+
+        // A hora (sol), 15 mais acima do que no 4 x 2. Com "Reduce motion" muda de sítio sem deslizar.
+        val wakeWidth = at.wakeRight(shownActions) - Inset
+        row(R.id.widget_wake_icon, R.id.widget_wake_text, CycloAppIconPaths.Sunny, content.wake, wakeWidth)
+        placeLine(R.id.widget_wake, wakeWidth, at.wakeTop)
+        morph.rise(R.id.widget_wake, at.wakeTop - SlotPad, raised = !at.separator && !calm)
+
+        // A repetição (autorenew ou counter_1). A vista de fora sobe, a de dentro apaga-se.
+        morph.show(R.id.widget_repeat_row, at.tall)
+        val repeatWidth = at.width - Inset * 2
+        val summary = if (you) repeatSummary(context, routine, off = 0) else content.repeat
+        row(R.id.widget_repeat_icon, R.id.widget_repeat_text, CycloAppIconPaths.repeat(routine.repeat), summary, repeatWidth)
+        if (you) {
+            line(R.id.widget_repeat_off, repeatWidth) {
+                if (routine.repeat == RepeatOption.JustOnce) return@line
+                text(repeatSummary(context, routine, on = 0, off = YouDayOff), IconToText, 0f, regular, repeatWidth - IconToText)
+            }
+        }
+        placeLine(R.id.widget_repeat, repeatWidth, at.repeatTop)
+        morph.rise(R.id.widget_repeat, at.repeatTop - SlotPad, raised = at.columns < 4 && !calm)
+
+        val side = WidgetCanvas.ButtonSize + ButtonPad * 2
+        fun buttonLayer(id: Int, draw: Canvas.() -> Unit) {
+            val padded: Canvas.() -> Unit = {
+                translate(ButtonPad, ButtonPad)
+                draw()
+            }
+            views.setImageViewBitmap(id, if (you) mask(side, side, padded) else bitmap(side, side, padded))
+        }
+
+        /** O círculo de 39 de um botão; [onTop] desenha-se por cima no aspeto normal. */
+        fun circle(id: Int, fill: Int, border: Int? = null, onTop: Canvas.() -> Unit) = buttonLayer(id) {
+            if (you) {
                 val r = WidgetCanvas.ButtonSize / 2f
                 drawCircle(r, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WidgetCanvas.White })
-            }
-            actions.reversed().forEachIndexed { fromRight, action ->
-                val (_, fillView, iconView) = ActionViews[fromRight]
-                views.setImageViewBitmap(fillView, button(circle))
-                views.setImageViewBitmap(iconView, button { icon(action.icon, ButtonIconInset, ButtonIconInset, WidgetCanvas.White, shadow = false) })
-            }
-            val (fill, glyph, hiddenFill, hiddenGlyph) = if (active) {
-                listOf(R.id.widget_toggle_on_fill, R.id.widget_toggle_on_icon, R.id.widget_toggle_off_fill, R.id.widget_toggle_off_icon)
             } else {
-                listOf(R.id.widget_toggle_off_fill, R.id.widget_toggle_off_icon, R.id.widget_toggle_on_fill, R.id.widget_toggle_on_icon)
+                circleButton(0f, 0f, fill, border, borderWidth = 2f)
+                onTop()
             }
-            views.setImageViewBitmap(fill, button(circle))
-            views.setImageViewBitmap(glyph, button { icon(toggleIcon(active), ButtonIconInset, ButtonIconInset, WidgetCanvas.White, alpha = if (active) 1f else YouOffIconAlpha, shadow = false) })
-            views.setViewVisibility(fill, View.VISIBLE)
-            views.setViewVisibility(glyph, View.VISIBLE)
-            views.setViewVisibility(hiddenFill, View.GONE)
-            views.setViewVisibility(hiddenGlyph, View.GONE)
         }
+
+        fun placeButton(id: Int, left: Float) =
+            morph.place(id, side, side, right = at.fromRight(left) - ButtonPad, bottom = at.buttonsBottom - ButtonPad)
+        // edit-routine-b e os outros do cartão: #A3A2A7 a 24 %, já misturado sobre o #101011.
+        cardActions.forEachIndexed { index, action ->
+            val (_, view, fill, icon) = ActionViews[cardActions.lastIndex - index]
+            circle(fill, 0xFF333335.toInt()) { icon(action.icon, ButtonIconInset, ButtonIconInset, WidgetCanvas.White) }
+            if (you) buttonLayer(icon) { icon(action.icon, ButtonIconInset, ButtonIconInset, WidgetCanvas.White, shadow = false) }
+            placeButton(view, at.actionLeft(index, cardActions.size))
+        }
+        // return/pause-routine-b, como o das rotinas guardadas: ligado #4A3C99 com a pausa; desligado
+        // #A3A2A7 a 24 %, borda de 2 a 9 % e o play. Desenham-se os dois; o ícone é uma vista à parte, que muda de forma.
+        circle(R.id.widget_toggle_on_fill, 0xFF4A3C99.toInt()) { iconShadow(toggleIcon(true), ButtonIconInset, ButtonIconInset) }
+        circle(R.id.widget_toggle_off_fill, 0xFF333335.toInt(), border = 0x17A3A2A7) { iconShadow(toggleIcon(false), ButtonIconInset, ButtonIconInset) }
+        views.setViewVisibility(R.id.widget_toggle_morph, if (calm) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.widget_toggle_calm, if (calm) View.VISIBLE else View.GONE)
+        placeButton(R.id.widget_toggle_button, at.toggleLeft)
     }
 
     // --- Wake Time Widget -------------------------------------------------------------------
@@ -496,7 +495,7 @@ object BedtimeWidgets {
     private class Slot(val icon: String, val text: String, val left: Float, val width: Float, val row: Int)
 
     /** O que o Wake Time Widget mostra: o wake-time-container do Feed (a hora de acordar e as seis horas). */
-    private class WakeContent(val wakeText: String?, val bedtimes: List<Bedtime>, val times: List<String>)
+    private class WakeContent(val wakeText: String?, val none: TimeToRest, val bedtimes: List<Bedtime>, val times: List<String>)
 
     private fun wakeContent(context: Context, data: CycloData): WakeContent {
         val now = LocalDateTime.now()
@@ -507,7 +506,13 @@ object BedtimeWidgets {
         val bedtimes = next?.let { (routine, wake) ->
             BedtimeEngine.feedBedtimes(routine, wake, now, data.age, data.chronotype, data.fallAsleep, data.logNow(now), cycloDay(data.routines, now))
         }.orEmpty()
-        return WakeContent(wakeText, bedtimes, bedtimes.map { it.time.format(formatter) })
+        // Sem hora de acordar a 24 h, diz o mesmo que o widget do tempo até acordar.
+        val none = when {
+            data.routines.isEmpty() -> TimeToRest.NoRoutines
+            BedtimeEngine.nextWake(data.routines, now) == null -> TimeToRest.NoWake
+            else -> TimeToRest.MoreThanADay
+        }
+        return WakeContent(wakeText, none, bedtimes, bedtimes.map { it.time.format(formatter) })
     }
 
     private fun updateWakeTime(context: Context, manager: AppWidgetManager, appWidgetId: Int, data: CycloData, animate: Boolean) {
@@ -516,6 +521,7 @@ object BedtimeWidgets {
         val wakeText = content.wakeText
         val bedtimes = content.bedtimes
         val times = content.times
+        val none = TimeToRestWidget.lines(context, content.none)
 
         // O estado de cada ViewFlipper: a hora antiga fica à vista e a nova entra no outro filho.
         val prefs = context.getSharedPreferences(WakePrefs, Context.MODE_PRIVATE)
@@ -524,7 +530,7 @@ object BedtimeWidgets {
         edit.apply()
 
         val description = if (wakeText == null) {
-            context.getString(R.string.widget_no_bedtime)
+            TimeToRestWidget.spoken(content.none, none.first, none.second)
         } else {
             context.getString(R.string.feed_wake_title) + " " + wakeText + ". " +
                 bedtimes.joinToString(", ") {
@@ -548,12 +554,12 @@ object BedtimeWidgets {
             val views = RemoteViews(context.packageName, layout)
             sizeCard(views, scale, Width, WakeHeight)
             if (you) {
-                wakeLayers(context, canvas, views, wakeText, slots)
+                wakeLayers(canvas, views, wakeText, none, slots)
             } else {
-                views.setImageViewBitmap(R.id.widget_image, canvas.bitmap(Width, WakeHeight) { wakeCard(context, canvas, wakeText, slots) })
+                views.setImageViewBitmap(R.id.widget_image, canvas.bitmap(Width, WakeHeight) { wakeCard(canvas, wakeText, none, slots) })
             }
             views.setContentDescription(R.id.widget_image, description)
-            views.setOnClickPendingIntent(android.R.id.background, openApp(context))
+            views.setOnClickPendingIntent(R.id.widget_root, openApp(context))
 
             SlotIds.forEachIndexed { i, id ->
                 val slot = slots.getOrNull(i)
@@ -586,21 +592,24 @@ object BedtimeWidgets {
     /**
      * O cartão do Wake Time Widget (Figma 244:107) sem as horas (essas são ViewFlippers por cima),
      * em unidades do Figma: o mesmo desenho no ecrã principal e na pré-visualização. [wakeText] null =
-     * nenhuma hora de acordar nas próximas 24 h.
+     * nenhuma hora de acordar nas próximas 24 h: só os textos de [none].
      */
-    private fun Canvas.wakeCard(context: Context, canvas: WidgetCanvas, wakeText: String?, slots: List<Slot>) {
+    private fun Canvas.wakeCard(canvas: WidgetCanvas, wakeText: String?, none: Pair<String, String>?, slots: List<Slot>) {
         with(canvas) {
             card(Width, WakeHeight)
+            if (wakeText == null) {
+                none?.let { wakeNone(canvas, it, shadow = true) }
+                return
+            }
             // wake-time-text: o sol e a hora de acordar (Medium 15, com a sombra do Feed).
             icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.Grey)
             text(
-                wakeText ?: context.getString(R.string.widget_no_bedtime),
+                wakeText,
                 Inset + IconToText,
                 15f,
                 paint(bold = false, shadow = true),
                 Width - Inset * 2 - IconToText,
             )
-            if (wakeText == null) return
             // separator (244:148): 2, pontas redondas, #A3A2A7 a 15 % (sobre o #101011 sólido).
             drawLine(
                 Inset,
@@ -620,18 +629,25 @@ object BedtimeWidgets {
         }
     }
 
+    /** Os textos sem hora de acordar, em baixo à esquerda como no widget do tempo até acordar. */
+    private fun Canvas.wakeNone(canvas: WidgetCanvas, none: Pair<String, String>, shadow: Boolean) {
+        translate(Inset, WakeHeight - Inset - WidgetCanvas.MessageHeight)
+        with(canvas) { message(none.first, none.second, Width - Inset * 2, shadow) }
+    }
+
     /**
      * O Wake Time Widget com a Paleta de cores do Android (Cyclo 3.2.8, widget_wake_time_you.xml): as
      * mesmas posições do [wakeCard], cada papel de cor numa máscara. Cartão surfaceContainer; a hora
      * de acordar onSurface (as seis horas também, nos ViewFlippers); o sol e os ícones das horas
      * primary; o separador outlineVariant. Sem grão nem sombras.
      */
-    private fun wakeLayers(context: Context, canvas: WidgetCanvas, views: RemoteViews, wakeText: String?, slots: List<Slot>) {
+    private fun wakeLayers(canvas: WidgetCanvas, views: RemoteViews, wakeText: String?, none: Pair<String, String>, slots: List<Slot>) {
         with(canvas) {
             views.setImageViewBitmap(R.id.widget_you_surface, mask(Width, WakeHeight) { cardShape(Width, WakeHeight) })
             views.setImageViewBitmap(R.id.widget_image, mask(Width, WakeHeight) {
+                if (wakeText == null) return@mask wakeNone(canvas, none, shadow = false)
                 text(
-                    wakeText ?: context.getString(R.string.widget_no_bedtime),
+                    wakeText,
                     Inset + IconToText,
                     15f,
                     paint(bold = false, shadow = false),
@@ -639,8 +655,8 @@ object BedtimeWidgets {
                 )
             })
             views.setImageViewBitmap(R.id.widget_you_primary, mask(Width, WakeHeight) {
-                icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.White, shadow = false)
                 if (wakeText == null) return@mask
+                icon(CycloAppIconPaths.Sunny, Inset, 17f, WidgetCanvas.White, shadow = false)
                 slots.forEach { slot ->
                     icon(slot.icon, slot.left + slot.width / 2f - 7.5f, RowIconTop[slot.row], WidgetCanvas.White, shadow = false)
                 }
@@ -663,28 +679,14 @@ object BedtimeWidgets {
     }
 
     /**
-     * As pré-visualizações do lançador (lista de widgets), desenhadas com o mesmo código dos widgets
-     * reais e os valores de exemplo do Figma (Componentes 4): Routine Widget e Wake Time Widget, com
-     * [pxPerUnit] píxeis por unidade do Figma. Geradas para res/drawable-nodpi (e -pt-nodpi) como
+     * A pré-visualização do Wake Time Widget no lançador (lista de widgets), desenhada com o mesmo código
+     * do widget real e os valores de exemplo do Figma (Componentes 4), com [pxPerUnit] píxeis por unidade
+     * do Figma. A do Routine Widget é o próprio [routineViews]. Geradas para res/drawable-nodpi (e -pt-nodpi) como
      * widget_*_preview_image.png pelo teste instrumentado WidgetPreviewGenerator: o lançador mostra
      * a pré-visualização sem correr código da app.
      */
-    internal fun previewBitmaps(context: Context, pxPerUnit: Float): Pair<Bitmap, Bitmap> {
+    internal fun wakePreview(context: Context, pxPerUnit: Float): Bitmap {
         val canvas = WidgetCanvas(context, pxPerUnit)
-        val at = RoutineWidgetLayout.Figma
-        val routine = canvas.bitmap(at.width, at.height) {
-            routineCard(
-                context,
-                canvas,
-                at,
-                context.getString(R.string.widget_preview_name),
-                context.getString(R.string.widget_preview_wake),
-                context.getString(R.string.repeat_just_once),
-                RepeatOption.JustOnce,
-                active = true,
-                actions = listOf(CardAction.Edit),
-            )
-        }
         val times = listOf(
             R.string.widget_preview_bed_0,
             R.string.widget_preview_bed_1,
@@ -697,13 +699,13 @@ object BedtimeWidgets {
         // Os ícones do Feed pela mesma ordem (6 ciclos primeiro).
         val slots = layoutSlots(canvas, bedtimesFor(6, 0), times.map { listOf(it) }, timePaint)
         val wake = canvas.bitmap(Width, WakeHeight) {
-            wakeCard(context, canvas, context.getString(R.string.widget_preview_wake), slots)
+            wakeCard(canvas, context.getString(R.string.widget_preview_wake), none = null, slots)
             // As horas no sítio delas (o mesmo que o bitmap de cada ViewFlipper desenha, sem a margem).
             slots.forEach { slot ->
                 with(canvas) { text(slot.text, slot.left + slot.width / 2f, RowTextTop[slot.row], timePaint, slot.width + SlotPad, centerX = true) }
             }
         }
-        return routine to wake
+        return wake
     }
 
     /**
@@ -765,9 +767,6 @@ object BedtimeWidgets {
         return FlipState(texts, child)
     }
 
-    /** Desligada, o conteúdo da rotina fica a 37 % (o véu #101011 a 63 % das rotinas guardadas). */
-    private const val OffContentAlpha = 94
-
     // --- Comum ------------------------------------------------------------------------------
 
     /** A escala que cabe em [size] mantendo a proporção do Figma (345 x [height]). */
@@ -777,6 +776,7 @@ object BedtimeWidgets {
     private fun sizeCard(views: RemoteViews, scale: Float, width: Float, height: Float) {
         views.setViewLayoutWidth(R.id.widget_card, width * scale, TypedValue.COMPLEX_UNIT_DIP)
         views.setViewLayoutHeight(R.id.widget_card, height * scale, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewOutlinePreferredRadius(android.R.id.background, WidgetBackground.HiddenRadius * scale, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     /** Põe a vista [id] em ([x], [y]) com [w] x [h], em unidades do Figma à escala [scale]. */
@@ -787,10 +787,14 @@ object BedtimeWidgets {
         views.setViewLayoutHeight(id, h * scale, TypedValue.COMPLEX_UNIT_DIP)
     }
 
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+    /** Abre a app como o ícone dela: só com esta intenção é que o Android mostra logo o último ecrã, em vez de um preto. */
+    internal fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -798,7 +802,7 @@ object BedtimeWidgets {
      * Os tamanhos em que o widget está no lançador (um por orientação), em dp. Sem eles (antes de o
      * lançador os dar), os mínimos e máximos das opções; sem nada, o tamanho do Figma.
      */
-    private fun sizes(manager: AppWidgetManager, appWidgetId: Int, height: Float): List<SizeF> {
+    internal fun sizes(manager: AppWidgetManager, appWidgetId: Int, height: Float): List<SizeF> {
         val options = runCatching { manager.getAppWidgetOptions(appWidgetId) }.getOrNull()
         val reported = runCatching {
             options?.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java).orEmpty()
@@ -817,12 +821,15 @@ object BedtimeWidgets {
     private fun prefs(context: Context) = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
 
     /** Corre [block] com os dados atuais, fora da thread principal (para os receivers). */
-    internal fun withData(receiver: BroadcastReceiver, context: Context, block: (CycloData) -> Unit) {
-        val app = context.applicationContext
+    internal fun withData(receiver: BroadcastReceiver, context: Context, block: (CycloData) -> Unit) =
+        inBackground(receiver) { block(CycloRepository(context.applicationContext).data.first()) }
+
+    /** Corre [block] fora da thread principal, sem ler nada. */
+    internal fun inBackground(receiver: BroadcastReceiver, block: suspend () -> Unit) {
         val pending = receiver.goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                block(CycloRepository(app).data.first())
+                block()
             } finally {
                 pending.finish()
             }

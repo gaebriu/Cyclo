@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O ícone de ligar e desligar dos widgets: muda de forma quando a vista (ligada = enabled) muda de estado. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/widget_toggle_state_on" android:state_enabled="true" android:drawable="@drawable/widget_toggle_pause" />
+    <item android:id="@+id/widget_toggle_state_off" android:drawable="@drawable/widget_toggle_play" />
+    <transition android:fromId="@id/widget_toggle_state_off" android:toId="@id/widget_toggle_state_on" android:drawable="@drawable/widget_toggle_to_pause" />
+    <transition android:fromId="@id/widget_toggle_state_on" android:toId="@id/widget_toggle_state_off" android:drawable="@drawable/widget_toggle_to_play" />
+</animated-selector>

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +29,7 @@ import com.gaebriu.cyclo.ui.theme.smoothStep
 import com.gaebriu.cyclo.ui.theme.springProgress
 import kotlinx.coroutines.flow.first
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * Estado da animação letra a letra do "header-big" do Introduction 0 ("Hello!"), também usada no
@@ -243,7 +245,9 @@ fun LetterRevealText(
                 val x = layout.getHorizontalPosition(index, usePrimaryDirection = true)
                 val whole = floor(x)
                 fractionX[index] = x - whole
-                placeables[i].place(whole.toInt(), layout.getLineTop(layout.getLineForOffset(index)).toInt())
+                // Pela linha de base e não pelo topo: sozinho, um número ou um "!" tem outra altura de linha.
+                val baseline = layout.getLineBaseline(layout.getLineForOffset(index))
+                placeables[i].place(whole.toInt(), (baseline - placeables[i][FirstBaseline]).roundToInt())
             }
         }
     }

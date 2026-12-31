@@ -6,6 +6,8 @@
         O fundo da janela também é #010101, para não aparecer branco entre a abertura e o primeiro ecrã.
     -->
     <style name="Theme.Cyclo" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- A cor que o lançador põe por trás da app ao abri-la e ao fechá-la: a do Material Light é branca. -->
+        <item name="android:colorBackground">@color/cyclo_background</item>
         <item name="android:windowBackground">@color/cyclo_background</item>
         <item name="android:windowSplashScreenBackground">@color/cyclo_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_empty</item>

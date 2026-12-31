@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    O fundo dos widgets que mudam de tamanho: estica com a moldura sem deformar os cantos (WidgetMorph.surface).
+
+    @android:id/background é a superfície que o lançador estica entre o widget e a app ao abrir e ao fechar. Só o faz com
+    uma cor lisa: um desenho fica do tamanho dele e a app aparece por cima. Tem um raio maior do que o do cartão, para
+    não se ver por fora dos cantos. O clipToOutline diz ao lançador que o widget trata dos próprios cantos; sem ele,
+    impunha o raio do sistema.
+-->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <FrameLayout android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToOutline="true" />
+    <FrameLayout android:id="@+id/widget_surface_rows" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <FrameLayout android:id="@+id/widget_surface_columns" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <ImageView android:id="@+id/widget_corner_0" style="@style/CycloWidgetCorner" android:layout_gravity="top|start" />
+    <ImageView android:id="@+id/widget_corner_1" style="@style/CycloWidgetCorner" android:layout_gravity="top|end" android:scaleX="-1" />
+    <ImageView android:id="@+id/widget_corner_2" style="@style/CycloWidgetCorner" android:layout_gravity="bottom|start" android:scaleY="-1" />
+    <ImageView android:id="@+id/widget_corner_3" style="@style/CycloWidgetCorner" android:layout_gravity="bottom|end" android:scaleX="-1" android:scaleY="-1" />
+</merge>

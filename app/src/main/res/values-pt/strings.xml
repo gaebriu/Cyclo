@@ -202,8 +202,34 @@
     <string name="widget_routine_description">A tua rotina, pronta a editar ou a ligar e desligar</string>
     <string name="widget_wake_label">Hora de acordar</string>
     <string name="widget_wake_description">As horas para adormecer, como no teu Feed</string>
-    <string name="widget_no_bedtime">Não há horas de acordar para breve</string>
     <string name="widget_no_routine">Ainda não há rotinas</string>
+    <string name="widget_no_routine_short">Sem rotinas</string>
+    <string name="widget_no_routine_create">Cria uma rotina</string>
+    <string name="widget_rest_label">Tempo para descansar</string>
+    <string name="widget_rest_description">Quanto falta para acordares</string>
+    <plurals name="widget_rest_hours">
+        <item quantity="one">%d hora</item>
+        <item quantity="many">%d horas</item>
+        <item quantity="other">%d horas</item>
+    </plurals>
+    <plurals name="widget_rest_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="many">%d minutos</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <plurals name="widget_rest_cycles">
+        <item quantity="one">%d ciclo</item>
+        <item quantity="many">%d ciclos</item>
+        <item quantity="other">%d ciclos</item>
+    </plurals>
+    <string name="widget_rest_hours_minutes">%1$s e %2$s</string>
+    <string name="widget_rest_until">até acordares</string>
+    <string name="widget_rest_more_than_a_day">Mais de um dia</string>
+    <string name="widget_rest_wake_up">Está na hora de acordares</string>
+    <string name="widget_rest_create">Cria uma para começar</string>
+    <string name="widget_rest_no_wake">Sem hora de acordar</string>
+    <string name="widget_rest_set">Marca uma rotina para começar</string>
+    <string name="widget_rest_update">Atualizar</string>
     <string name="widget_preview_name">Rotina 1</string>
     <string name="widget_pin_unsupported">O teu ecrã principal não permite adicionar widgets a partir daqui</string>
 
@@ -273,6 +299,7 @@
     <!-- %1$s é o ícone "⋯" do more-b -->
     <string name="card_buttons_help">Toca num botão para o passar entre o cartão e o menu %1$s. Arrasta para mudar a ordem no cartão</string>
     <string name="card_buttons_help_widget">Adicionar widget, Arquivar e Remover não aparecem nos widgets, mesmo que estejam no cartão</string>
+    <string name="card_buttons_help_small">Os widgets mais pequenos mostram menos botões</string>
     <string name="card_buttons_on_card">No cartão</string>
     <string name="card_buttons_in_menu">No menu</string>
     <string name="card_buttons_restore">Repor predefinições</string>
@@ -288,11 +315,11 @@
     <string name="card_buttons_to_card">Passar para o cartão</string>
     <string name="card_buttons_now_on_card">%1$s, no cartão, %2$d de %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, no menu</string>
+    <string name="news_rest_widget">Um widget novo mostra quanto falta para acordares. Encontra-o na lista de widgets do telemóvel</string>
+    <string name="news_widget_two_columns">O widget da rotina tem agora mais dois tamanhos: 2x2 e 2x1</string>
     <string name="news_describe">Agora podes criar uma rotina ao descrevê-la em voz alta</string>
-    <string name="news_widget_sizes">Os widgets têm agora mais três tamanhos: 4x1, 3x2 e 3x1</string>
+    <string name="news_widget_sizes">O widget da rotina tem agora mais três tamanhos: 4x1, 3x2 e 3x1</string>
     <string name="news_interface">Melhorias na interface</string>
-    <string name="news_quality_of_life">Melhorias no uso diário</string>
-    <string name="news_performance">Melhorias de desempenho</string>
     <string name="news_card_buttons">Agora podes personalizar os botões dos cartões das rotinas</string>
     <string name="news_one_time">As rotinas \"Só uma vez\" agora podem ser removidas depois da hora de acordar</string>
     <string name="news_clock_feed">Agora podes adicionar rotinas à app de relógio a partir do Feed</string>

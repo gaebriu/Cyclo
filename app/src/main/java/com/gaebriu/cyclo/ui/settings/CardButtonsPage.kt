@@ -122,6 +122,7 @@ internal fun CardButtonsHelp(style: TextStyle) {
         ),
     )
     BasicText(text = stringResource(R.string.card_buttons_help_widget), style = style, modifier = Modifier.padding(top = Gap))
+    BasicText(text = stringResource(R.string.card_buttons_help_small), style = style, modifier = Modifier.padding(top = Gap))
 }
 
 private const val IconMark = "\uE000"

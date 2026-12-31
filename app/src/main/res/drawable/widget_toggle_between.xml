@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Entre o play e a pausa: as duas metades do triângulo estreitam até serem as barras (PlayPauseIcon, em MorphIcon.kt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="67dp" android:height="67dp" android:viewportWidth="67" android:viewportHeight="67">
+    <group android:translateX="26" android:translateY="26">
+        <path android:name="halves" android:fillColor="#FCFCFE" android:strokeColor="#FCFCFE" android:strokeWidth="1.656" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5.53,4.1L8.2,5.8L8.2,9.2L5.53,10.9ZM8.2,5.8L10.88,7.5L10.88,7.5L8.2,9.2Z" />
+    </group>
+</vector>

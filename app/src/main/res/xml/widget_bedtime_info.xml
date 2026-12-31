@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Routine Widget (Figma 8186:42; ver widget/RoutineWidgetLayout.kt). O nome do ficheiro e do
      provider ficam os de antes, para os widgets já postos no ecrã principal continuarem a funcionar.
-     Entra com 4 x 2 e redimensiona-se até 3 x 1 (Cyclo 3.4.4): o fundo enche a moldura toda.
+     Entra com 4 x 2 e redimensiona-se até 2 x 1 (Cyclo 3.4.5): o fundo enche a moldura toda.
      Os lançadores passam os dp de minResize e maxResize para células, arredondando para cima: estes valores
-     dão 3 a 4 colunas e 1 a 2 linhas nas grelhas de 4 colunas dos telemóveis (numa de 5, até 5 colunas). -->
+     dão 2 a 4 colunas e 1 a 2 linhas nas grelhas de 4 colunas dos telemóveis (numa de 5, até 5 colunas). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_routine_description"
     android:initialLayout="@layout/widget_routine"
@@ -11,7 +11,7 @@
     android:previewLayout="@layout/widget_routine_preview"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="191dp"
+    android:minResizeWidth="118dp"
     android:minResizeHeight="40dp"
     android:maxResizeWidth="310dp"
     android:maxResizeHeight="140dp"

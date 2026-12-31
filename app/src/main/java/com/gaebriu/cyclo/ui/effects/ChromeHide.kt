@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -34,7 +35,12 @@ class ChromeHide internal constructor(private val scope: CoroutineScope) {
 
     // Desempenho: um só bloco por ecrã. Criado a cada chamada, o modificador nunca era igual e o
     // mini-menu e a barra de navegação recompunham-se a cada escrita de dados.
-    internal val layer: GraphicsLayerScope.() -> Unit = { alpha = 1f - hidden.value }
+    internal val layer: GraphicsLayerScope.() -> Unit = {
+        alpha = 1f - hidden.value
+        // ModulateAlpha: uma camada fora do ecrã cortava os botões maiores do que a fila (o X e o "Try again" num ecrã
+        // com menos de 393 dp) e as sombras.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
 
     internal fun hide() {
         scope.launch { hidden.animateTo(1f, CycloSprings.ContentOut.float) }

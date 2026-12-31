@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -24,6 +25,7 @@ import com.gaebriu.cyclo.ui.theme.figmaBlurPx
 import com.gaebriu.cyclo.ui.theme.smoothStep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Uma palavra da transcrição. O [id] fica enquanto ela for a mesma, mesmo que mude de sítio. */
 internal data class SpokenWord(val id: Int, val text: String)
@@ -52,7 +54,7 @@ private fun String.sameWordAs() = lowercase().trim { !it.isLetterOrDigit() }.ifE
 
 /** Uma palavra à vista: onde está e quanto já apareceu. */
 @Stable
-private class PlacedWord(val id: Int, var text: String, var x: Float, var line: Int, var y: Float) {
+private class PlacedWord(val id: Int, var text: String, var x: Float, var line: Int, var y: Float, var baseline: Float) {
     var shown = Animatable(0f)
 
     /** Quanto lhe falta para chegar ao sítio novo, quando uma palavra antes dela muda de tamanho. */
@@ -89,16 +91,18 @@ internal fun WordRevealText(layout: TextLayoutResult, style: TextStyle, modifier
             val line = layout.getLineForOffset(at)
             val x = layout.getHorizontalPosition(at, usePrimaryDirection = true)
             val y = layout.getLineTop(line)
+            val baseline = layout.getLineBaseline(line)
             val old = before[word.id]
             if (old == null || old.line != line) {
                 // Noutra linha, desvanece onde estava e volta a aparecer na nova.
-                PlacedWord(word.id, word.text, x, line, y).also { it.order = fresh++ }
+                PlacedWord(word.id, word.text, x, line, y, baseline).also { it.order = fresh++ }
             } else {
                 if (old.x != x) old.shift = Animatable(old.x + old.shift.value - x)
                 old.apply {
                     this.text = word.text
                     this.x = x
                     this.y = y
+                    this.baseline = baseline
                 }
             }
         }
@@ -152,7 +156,10 @@ internal fun WordRevealText(layout: TextLayoutResult, style: TextStyle, modifier
     ) { measurables, _ ->
         val placeables = measurables.map { it.measure(Constraints()) }
         layout(layout.size.width, layout.size.height) {
-            placeables.forEachIndexed { i, placeable -> placeable.place(visible[i].x.toInt(), visible[i].y.toInt()) }
+            // Pela linha de base e não pelo topo: sozinho, um número tem outra altura de linha e ficava mais alto.
+            placeables.forEachIndexed { i, placeable ->
+                placeable.place(visible[i].x.toInt(), (visible[i].baseline - placeable[FirstBaseline]).roundToInt())
+            }
         }
     }
 }

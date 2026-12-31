@@ -128,7 +128,12 @@ import com.gaebriu.cyclo.ui.components.CycloActionMenu
 import com.gaebriu.cyclo.ui.components.CycloBigSheet
 import com.gaebriu.cyclo.ui.components.CycloIcon
 import com.gaebriu.cyclo.ui.components.SwitchRow
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.layout
 import com.gaebriu.cyclo.ui.components.cycloCard
+import com.gaebriu.cyclo.ui.components.growsWithContent
+import com.gaebriu.cyclo.ui.components.leavingBox
+import com.gaebriu.cyclo.ui.components.rememberSwaps
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.effects.BackGestureVelocity
 import com.gaebriu.cyclo.ui.effects.Backdrop
@@ -1087,10 +1092,11 @@ private fun SettingsNavRow(label: String, color: Color, icon: String, minHeight:
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight)
             .cycloPressable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .cycloCard(shadowColor = null, veil = true),
+            .cycloCard(shadowColor = null, veil = true)
+            .growsWithContent()
+            .heightIn(min = minHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
         Canvas(modifier = Modifier.padding(start = RowInset).size(NavCircle)) {
@@ -1234,10 +1240,11 @@ private fun SettingsRow(
     }
     // O nome à esquerda e o valor (e a seta) à direita, lado a lado: com letra grande, cada um
     // passa para a linha seguinte e a linha cresce, em vez de se sobreporem.
-    LabelValueRow(
+    // Ao mudar (3.4.5), a altura e o valor animam-se como no when-to-show-b; o nome só se funde se mudar de linhas.
+    val rows = rememberSwaps(RowText(label, value))
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = height)
             // A posição mede-se antes do zoom do toque, para o menu não "tremer".
             .onGloballyPositioned { coordinates[0] = it }
             .then(if (click != null) Modifier.cycloPressable(onClick = click) else Modifier)
@@ -1246,28 +1253,69 @@ private fun SettingsRow(
                 if (value != null) stateDescription = value
             }
             .cycloCard(shadowColor = null, veil = true)
+            .growsWithContent()
+            .heightIn(min = height)
             .padding(horizontal = RowInset),
-        label = {
-            BasicText(text = label, style = CycloType.CardValue, modifier = Modifier.padding(end = RowLabelGap).padding(vertical = CycloDimens.RowTextVertical))
-        },
-        value = {
-            // O valor e a seta juntos, encostados à direita.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value != null) {
-                    // Medium 15 #A3A2A7 (Cyclo 3.2.10; antes SemiBold, como o "Tap to write" da caixa da idade).
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        rows.items.forEach { item -> key(item) {
+            val isCurrent = item === rows.current
+            LabelValueRow(
+                modifier = Modifier.leavingBox(!isCurrent),
+                label = {
                     BasicText(
-                        text = value,
-                        style = CycloType.SectionLabel.copy(textAlign = TextAlign.End),
-                        modifier = Modifier.weight(1f, fill = false).padding(vertical = CycloDimens.RowTextVertical),
+                        text = item.value.label,
+                        style = CycloType.CardValue,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                val other = (if (isCurrent) rows.previous else rows.current)?.value
+                                alpha = when {
+                                    other != null && !item.value.hasSameLabel(other) -> item.opacity
+                                    isCurrent -> 1f
+                                    else -> 0f
+                                }
+                            }
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                item.value.labelHeight = placeable.height
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                            .padding(end = RowLabelGap)
+                            .padding(vertical = CycloDimens.RowTextVertical),
                     )
-                }
-                if (arrow) {
-                    Spacer(Modifier.width(ValueEndWithArrow - RowInset - 24.dp))
-                    CycloIcon(path = CycloIconPaths.DropDown, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
-                }
-            }
-        },
-    )
+                },
+                value = {
+                    // O valor e a seta juntos, encostados à direita.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.value.value != null) {
+                            // Medium 15 #A3A2A7 (Cyclo 3.2.10; antes SemiBold, como o "Tap to write" da caixa da idade).
+                            BasicText(
+                                text = item.value.value,
+                                style = CycloType.SectionLabel.copy(textAlign = TextAlign.End),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .graphicsLayer { alpha = item.opacity }
+                                    .padding(vertical = CycloDimens.RowTextVertical),
+                            )
+                        }
+                        if (arrow) {
+                            Spacer(Modifier.width(ValueEndWithArrow - RowInset - 24.dp))
+                            // A seta não se troca: a do texto que sai só guarda o lugar.
+                            if (isCurrent) CycloIcon(path = CycloIconPaths.DropDown, size = 24.dp, tint = CycloColors.TextPrimary, luminosity = false)
+                            else Spacer(Modifier.width(24.dp))
+                        }
+                    }
+                },
+            )
+        } }
+    }
+}
+
+/** O nome e o valor de uma linha. [labelHeight] é a altura do nome na última medida: diz se mudou de linhas. */
+private data class RowText(val label: String, val value: String?) {
+    var labelHeight = 0
+
+    fun hasSameLabel(other: RowText) = label == other.label && labelHeight == other.labelHeight
 }
 
 /**
@@ -1455,19 +1503,19 @@ private const val AgeCheckPath =
  */
 @Composable
 private fun NewsList() {
-    NewsItem(R.string.news_describe)
+    NewsItem(R.string.news_rest_widget)
     Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_widget_sizes)
+    NewsItem(R.string.news_widget_two_columns)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_interface, CycloAppIconPaths.Mood)
-    Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_quality_of_life, CycloAppIconPaths.Mood)
-    Spacer(Modifier.height(15.dp))
-    NewsItem(R.string.news_performance, CycloAppIconPaths.Mood)
     Spacer(Modifier.height(14.dp))
     Box(Modifier.fillMaxWidth().height(2.dp).background(CycloColors.TextSecondary.copy(alpha = 0.24f)))
     Spacer(Modifier.height(14.dp))
     BasicText(text = stringResource(R.string.news_previously), style = CycloType.SectionLabel)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_describe)
+    Spacer(Modifier.height(15.dp))
+    NewsItem(R.string.news_widget_sizes)
     Spacer(Modifier.height(15.dp))
     NewsItem(R.string.news_card_buttons)
     Spacer(Modifier.height(15.dp))

@@ -5,7 +5,10 @@ import android.content.res.Configuration
 import com.gaebriu.cyclo.reminder.CycloSync
 import com.gaebriu.cyclo.widget.BedtimeWidgets
 
-/** Arranca o que acompanha os dados enquanto a app corre: o lembrete e os widgets (ver [CycloSync]). */
+/**
+ * O que é do processo inteiro. O [CycloSync] arranca com o ecrã da app (MainActivity) e não aqui (Cyclo 3.4.5): o
+ * widget do tempo até acordar pode acordar o processo a cada minuto, e cada arranque recalculava tudo.
+ */
 class CycloApplication : Application() {
     private var fontScale = 0f
     private var palette = true
@@ -14,7 +17,6 @@ class CycloApplication : Application() {
         super.onCreate()
         fontScale = resources.configuration.fontScale
         palette = BedtimeWidgets.systemPalette(this)
-        CycloSync.start(this)
     }
 
     /**

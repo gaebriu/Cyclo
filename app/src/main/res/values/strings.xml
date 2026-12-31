@@ -205,9 +205,34 @@
     <string name="widget_routine_description">Your routine, ready to edit or turn on and off</string>
     <string name="widget_wake_label">Wake time</string>
     <string name="widget_wake_description">When to fall asleep, like on your Feed</string>
-    <!-- Wake Time Widget sem hora de acordar nas próximas 24 horas -->
-    <string name="widget_no_bedtime">No wake-up coming up</string>
     <string name="widget_no_routine">No routines yet</string>
+    <!-- Routine Widget sem rotinas: o título com duas e três colunas, e a linha de baixo com duas -->
+    <string name="widget_no_routine_short">No routines</string>
+    <string name="widget_no_routine_create">Create a routine</string>
+    <!-- Widget do tempo que falta para acordar (8207:65) -->
+    <string name="widget_rest_label">Time to rest</string>
+    <string name="widget_rest_description">How long until you wake up</string>
+    <plurals name="widget_rest_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="widget_rest_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="widget_rest_cycles">
+        <item quantity="one">%d cycle</item>
+        <item quantity="other">%d cycles</item>
+    </plurals>
+    <!-- Ex.: "7 hours and 30 minutes" -->
+    <string name="widget_rest_hours_minutes">%1$s and %2$s</string>
+    <string name="widget_rest_until">until you wake up</string>
+    <string name="widget_rest_more_than_a_day">More than a day</string>
+    <string name="widget_rest_wake_up">It\'s time to wake up</string>
+    <string name="widget_rest_create">Create one to get started</string>
+    <string name="widget_rest_no_wake">No wake-up coming up</string>
+    <string name="widget_rest_set">Set a routine to get started</string>
+    <string name="widget_rest_update">Update</string>
     <!-- Pré-visualização na lista de widgets do lançador (os valores de exemplo do Figma) -->
     <string name="widget_preview_name">Routine 1</string>
     <string name="widget_preview_wake" translatable="false">06:00</string>
@@ -286,6 +311,7 @@
     <!-- %1$s é o ícone "⋯" do more-b -->
     <string name="card_buttons_help">Tap to move buttons between the card and the %1$s menu. Drag to reorder them on the card</string>
     <string name="card_buttons_help_widget">Add widget, Archive, and Remove don\'t appear on widgets, even when they\'re on the card</string>
+    <string name="card_buttons_help_small">Smaller widgets show fewer buttons</string>
     <string name="card_buttons_on_card">On the card</string>
     <string name="card_buttons_in_menu">In the menu</string>
     <string name="card_buttons_restore">Restore defaults</string>
@@ -301,11 +327,11 @@
     <string name="card_buttons_to_card">Move to the card</string>
     <string name="card_buttons_now_on_card">%1$s, on the card, %2$d of %3$d</string>
     <string name="card_buttons_now_in_menu">%1$s, in the menu</string>
+    <string name="news_rest_widget">A new widget now shows how long until you wake up. Find it in your phone\'s widget list</string>
+    <string name="news_widget_two_columns">Routine widgets now come in two more sizes: 2x2 and 2x1</string>
     <string name="news_describe">You can now create a routine by describing it out loud</string>
-    <string name="news_widget_sizes">Widgets now come in three more sizes: 4x1, 3x2, and 3x1</string>
+    <string name="news_widget_sizes">Routine widgets now come in three more sizes: 4x1, 3x2, and 3x1</string>
     <string name="news_interface">Interface improvements</string>
-    <string name="news_quality_of_life">Quality of life improvements</string>
-    <string name="news_performance">Performance improvements</string>
     <string name="news_card_buttons">You can now customize the buttons on routine cards</string>
     <string name="news_one_time">Routines set to \"Only once\" can now be removed after they run</string>
     <string name="news_clock_feed">Routines can now be added to your clock app from the Feed</string>

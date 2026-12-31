@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Mantém os lembretes e os widgets em dia com os dados, enquanto o processo da app existe (fica no
- * Application, não num ecrã). Fora disso, o próprio alarme e os eventos do sistema tratam do resto.
+ * Mantém os lembretes e os widgets em dia com os dados, desde que a app é aberta e enquanto o processo existe.
+ * Fora disso, o próprio alarme, os widgets e os eventos do sistema tratam do resto.
  *
  * Espera que a escrita assente antes de recalcular (debounce adaptativo): uma mudança isolada
  * espera [SettleMs]; mudanças seguidas (ex.: vários cafés, o medidor a ser arrastado) esperam
