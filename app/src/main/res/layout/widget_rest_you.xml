@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Quanto tempo falta para acordar, com a Paleta de cores do Android (o normal é widget_rest.xml, com as mesmas peças):
+    cada peça é uma máscara tingida com um papel do Material 3, que o lançador resolve. Sem sombras.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+
+    <include layout="@layout/widget_surface" />
+
+    <FrameLayout android:id="@+id/rest_cycles" style="@style/CycloWidgetPieceBottom">
+        <ImageView android:id="@+id/rest_cycles_text" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
+        <ImageView android:id="@+id/rest_bars_empty" style="@style/CycloWidgetLayer" android:tint="@color/widget_you_on_surface_variant" />
+        <ImageView android:id="@+id/rest_bar_0" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/rest_bar_1" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/rest_bar_2" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/rest_bar_3" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/rest_bar_4" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+        <ImageView android:id="@+id/rest_bar_5" style="@style/CycloWidgetPiece" android:tint="@color/widget_you_primary" />
+    </FrameLayout>
+
+    <ImageView android:id="@+id/rest_message" style="@style/CycloWidgetPieceBottom" android:tint="@color/widget_you_on_surface" />
+
+    <ImageView android:id="@+id/rest_update_fill" style="@style/CycloWidgetPieceTopEnd" android:tint="@color/widget_you_secondary_container" />
+    <ImageView android:id="@+id/rest_update_icon" style="@style/CycloWidgetPieceSpin" android:tint="@color/widget_you_on_secondary_container" />
+    <FrameLayout android:id="@+id/rest_update" style="@style/CycloWidgetTouch" android:layout_gravity="top|end" android:visibility="visible" />
+</FrameLayout>

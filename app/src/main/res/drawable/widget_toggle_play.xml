@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CycloAppIconPaths.Play no sítio dele dentro do botão (39, com 14 de folga para a sombra). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="67dp" android:height="67dp" android:viewportWidth="67" android:viewportHeight="67">
+    <group android:translateX="26" android:translateY="26">
+        <path android:fillColor="#FCFCFE" android:pathData="M4.6997 10.9022L4.6997 4.0978C4.6997 3.8559 4.7828 3.6574 4.9491 3.5023C5.1153 3.3472 5.3082 3.2697 5.5278 3.2697C5.5976 3.2697 5.6715 3.279 5.7494 3.2975C5.8272 3.316 5.901 3.3469 5.9708 3.39L11.3295 6.8009C11.4527 6.8811 11.5465 6.9843 11.6111 7.1103C11.6757 7.2365 11.708 7.3664 11.708 7.5C11.708 7.6336 11.6757 7.7635 11.6111 7.8897C11.5465 8.0157 11.4527 8.1189 11.3295 8.1991L5.9708 11.61C5.901 11.6531 5.8272 11.684 5.7494 11.7025C5.6715 11.721 5.5976 11.7303 5.5278 11.7303C5.3082 11.7303 5.1153 11.6528 4.9491 11.4977C4.7828 11.3426 4.6997 11.1441 4.6997 10.9022Z" />
+    </group>
+</vector>

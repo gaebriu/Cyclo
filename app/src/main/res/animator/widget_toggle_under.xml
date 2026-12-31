@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O círculo de desligado fica por baixo do outro durante a mudança e só sai no fim: nem se vê um buraco a meio, nem a
+     cor dele à volta do círculo roxo. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true">
+        <objectAnimator android:duration="1" android:startOffset="350" android:propertyName="alpha" android:valueTo="0" android:valueType="floatType" />
+    </item>
+    <item>
+        <objectAnimator android:duration="0" android:propertyName="alpha" android:valueTo="1" android:valueType="floatType" />
+    </item>
+</selector>

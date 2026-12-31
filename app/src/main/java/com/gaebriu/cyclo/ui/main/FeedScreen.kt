@@ -94,6 +94,7 @@ import com.gaebriu.cyclo.ui.components.AnchoredMenuHost
 import com.gaebriu.cyclo.ui.components.CycloActionMenu
 import com.gaebriu.cyclo.ui.components.CycloIcon
 import com.gaebriu.cyclo.ui.components.cycloCard
+import com.gaebriu.cyclo.ui.components.growsWithContent
 import com.gaebriu.cyclo.ui.components.cycloHoldable
 import com.gaebriu.cyclo.ui.components.cycloPressable
 import com.gaebriu.cyclo.ui.components.drawCardControl
@@ -618,6 +619,7 @@ private fun WakeTimeCard(
                 rimBottom = shadow.copy(alpha = WakeCardRimAlpha),
                 veil = true,
             )
+            .growsWithContent(Alignment.TopStart)
             .padding(CardPadding),
     ) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -861,8 +863,9 @@ private fun MeterCard(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(min = 63.dp)
                 .cycloCard(veil = true)
+                .growsWithContent()
+                .heightIn(min = 63.dp)
                 // 15 + 33 + 15 = os 63 do Figma numa linha; em duas (letra grande), a mesma margem.
                 .padding(CardPadding),
             contentAlignment = Alignment.CenterStart,
@@ -872,6 +875,7 @@ private fun MeterCard(
             modifier = modifier
                 .fillMaxWidth()
                 .cycloCard(veil = true)
+                .growsWithContent(Alignment.TopStart)
                 .padding(CardPadding),
         ) {
             row(Modifier.heightIn(min = 33.dp))
@@ -1000,7 +1004,6 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CycloDimens.RowHeight)
             .cycloPressable(
                 onClick = {
                     CycloHaptics.toggle(view, !isSelected)
@@ -1027,6 +1030,8 @@ private fun SleepFactorOption(label: String, isSelected: Boolean, onClick: () ->
                     }
                 }
             }
+            .growsWithContent()
+            .heightIn(min = CycloDimens.RowHeight)
             .padding(horizontal = CardPadding),
         contentAlignment = Alignment.CenterStart,
     ) {

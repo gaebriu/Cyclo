@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Voltar a agendar o lembrete depois de o telemóvel reiniciar. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- O widget "Time to rest" (Cyclo 3.4.5) acerta-se a cada minuto, só com o telemóvel acordado (ver
+         widget/TimeToRestWidget.kt). Dada na instalação. Os lembretes continuam com alarmes inexatos.
+         A Play Store restringe-a a relógios e calendários; a Cyclo distribui-se pelo GitHub. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Hápticos compostos (apagar e repor uma rotina; ver ui/haptics/CycloHaptics.kt). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Ver se há uma versão nova nas releases do GitHub (ver update/CycloUpdates.kt). Desde o
@@ -46,6 +50,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="${appLabel}"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Cyclo"
             android:screenOrientation="portrait"
             android:resizeableActivity="false"
@@ -97,6 +102,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_wake_time_info" />
+        </receiver>
+        <!-- Quanto tempo falta para acordar (Cyclo 3.4.5). Recebe também o alarme de cada minuto e o botão de atualizar. -->
+        <receiver
+            android:name=".widget.TimeToRestWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_rest_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rest_info" />
         </receiver>
         <receiver
             android:name=".widget.WidgetPinnedReceiver"

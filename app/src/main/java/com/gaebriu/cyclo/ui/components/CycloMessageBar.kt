@@ -111,9 +111,10 @@ fun CycloMessageBar(
                     translationX = shake.value.dp.toPx()
                 }
                 .fillMaxWidth()
-                .heightIn(min = BarHeight)
                 .cycloOverlaySurface(cornerRadius = BarRadius)
-                .semantics { liveRegion = LiveRegionMode.Polite },
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .growsWithContent()
+                .heightIn(min = BarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(TextInset))

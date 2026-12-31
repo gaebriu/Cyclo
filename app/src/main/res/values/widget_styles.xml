@@ -35,4 +35,65 @@
         <item name="android:scaleType">fitXY</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
+
+    <!-- Uma camada que também aparece e desaparece com um fade (dentro de uma peça que desliza). -->
+    <style name="CycloWidgetLayerFade" parent="CycloWidgetLayer">
+        <item name="android:stateListAnimator">@animator/widget_fade</item>
+    </style>
+
+    <!-- Widgets que mudam de tamanho (widget/WidgetMorph.kt): as peças, presas às margens; as medidas vêm do código. -->
+    <style name="CycloWidgetCorner">
+        <item name="android:layout_width">39dp</item>
+        <item name="android:layout_height">39dp</item>
+        <item name="android:scaleType">fitXY</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="CycloWidgetPiece">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">19dp</item>
+        <item name="android:layout_gravity">top|start</item>
+        <item name="android:scaleType">fitXY</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:stateListAnimator">@animator/widget_fade</item>
+    </style>
+
+    <style name="CycloWidgetPieceEnd" parent="CycloWidgetPiece">
+        <item name="android:layout_width">39dp</item>
+        <item name="android:layout_height">39dp</item>
+        <item name="android:layout_gravity">bottom|end</item>
+    </style>
+
+    <style name="CycloWidgetPieceRise" parent="CycloWidgetPiece">
+        <item name="android:stateListAnimator">@animator/widget_rise</item>
+    </style>
+
+    <!-- Presa em baixo, à esquerda. -->
+    <style name="CycloWidgetPieceBottom" parent="CycloWidgetPiece">
+        <item name="android:layout_gravity">bottom|start</item>
+    </style>
+
+    <!-- Presa em cima, à direita: o botão de atualizar do widget do tempo até acordar, e o ícone dele, que roda. -->
+    <style name="CycloWidgetPieceTopEnd" parent="CycloWidgetPiece">
+        <item name="android:layout_width">39dp</item>
+        <item name="android:layout_height">39dp</item>
+        <item name="android:layout_gravity">top|end</item>
+    </style>
+
+    <style name="CycloWidgetPieceSpin" parent="CycloWidgetPieceTopEnd">
+        <item name="android:stateListAnimator">@animator/widget_spin</item>
+    </style>
+
+    <!-- Uma camada do botão de ligar e desligar: segue o estado (ligada = enabled) do FrameLayout onde está. -->
+    <style name="CycloWidgetToggleLayer" parent="CycloWidgetLayer">
+        <item name="android:duplicateParentState">true</item>
+    </style>
+
+    <!-- A zona de toque de um botão: transparente, por cima do desenho dele. -->
+    <style name="CycloWidgetTouch">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_gravity">bottom|end</item>
+        <item name="android:visibility">gone</item>
+    </style>
 </resources>

@@ -18,6 +18,15 @@ internal object WidgetBackground {
     /** O raio dos cantos (era 15 até à beta-3.0). */
     const val CornerRadius = 24f
 
+    /** Até onde a curva de um canto vai em cada lado, com o smoothing de 60 %. */
+    const val CornerExtent = CornerRadius * 1.6f
+
+    /**
+     * O raio do @android:id/background, que fica por baixo do cartão e que o lançador recorta com um arco simples: o
+     * menor que não sai para fora da curva com smoothing (com 24, via-se 0,3 de cada lado dos cantos).
+     */
+    const val HiddenRadius = 32f
+
     /** Desenha o fundo do cartão ([width] x [height] unidades do Figma) em [canvas], já em unidades do Figma. */
     fun draw(canvas: Canvas, width: Float, height: Float) {
 

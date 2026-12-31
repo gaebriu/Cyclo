@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  *
  * O lançador infla os RemoteViews com um contexto restrito: os TextViews ignoram as fontes da app
  * (sairiam em Roboto), as formas não têm Luminosity nem desfoque e as medidas em dp não escalam com
- * o widget. Por isso o cartão inteiro é desenhado num bitmap, em unidades do Figma (1 unidade =
+ * o widget. Por isso tudo é desenhado em bitmaps (o cartão inteiro, ou peça a peça com o [WidgetMorph]), em unidades do Figma (1 unidade =
  * 1 dp do Figma), com [pxPerUnit] píxeis por unidade: o widget fica igual ao Figma em qualquer
  * tamanho, com a proporção dele (nada se deforma nem se reorganiza).
  *
@@ -95,6 +95,15 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
     }
 
     /**
+     * Um título de 24 e uma linha de 15 por baixo (o "Time to rest", 8207:65), a partir do canto e com [MessageHeight]
+     * de altura. É também o que os outros widgets mostram quando não têm rotinas ou hora de acordar (Cyclo 3.4.5).
+     */
+    fun Canvas.message(title: String, text: String, maxWidth: Float, shadow: Boolean) {
+        text(title, 0f, 5.5f, paint(bold = true, size = 24f, shadow = shadow), maxWidth)
+        text(text, 0f, MessageHeight - LineHeight, paint(bold = false, shadow = shadow), maxWidth)
+    }
+
+    /**
      * Um ícone do Figma (CycloAppIconPaths) numa grelha de 15 unidades, em ([x], [y]), com a sombra
      * 0, 0, 15, preto a 24 % (beta-3.0) se [shadow].
      */
@@ -108,6 +117,20 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
         save()
         translate(x, y)
         drawPath(path, paint)
+        restore()
+    }
+
+    /** Só a sombra de um [icon], para um ícone que é uma vista à parte. */
+    fun Canvas.iconShadow(pathData: String, x: Float, y: Float) {
+        save()
+        translate(x, y)
+        drawPath(
+            paths.getOrPut(pathData) { PathParser.createPathFromPathData(pathData) },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ShadowColor
+                maskFilter = BlurMaskFilter(ShadowBlur / 2f, BlurMaskFilter.Blur.NORMAL)
+            },
+        )
         restore()
     }
 
@@ -168,6 +191,9 @@ internal class WidgetCanvas(context: Context, val pxPerUnit: Float) {
 
         /** A altura de uma linha de Google Sans 15 com line-height "normal" no Figma. */
         const val LineHeight = 19f
+
+        /** O título (30), 9 de intervalo e a linha (19). */
+        const val MessageHeight = 58f
         const val ShadowBlur = 15f
         const val ShadowColor = 0x3D000000
         const val ButtonSize = 39f

@@ -1,26 +1,9 @@
 ﻿package com.gaebriu.cyclo.ui.components
 
-import com.gaebriu.cyclo.ui.theme.smoothStep
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.gaebriu.cyclo.ui.effects.LocalVisualEffects
-import com.gaebriu.cyclo.ui.theme.CycloMotion
-import com.gaebriu.cyclo.ui.theme.CycloSprings
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,23 +59,7 @@ fun CycloDropdownField(
     onBoundsInRoot: (Rect) -> Unit = {},
 ) {
     val arrow = remember { PathParser().parsePathString(CycloIconPaths.DropDown).toPath() }
-    val effects = LocalVisualEffects.current
-    val scope = rememberCoroutineScope()
-    // Os textos à vista: o último escolhido e os que ainda estão a sair.
-    val texts = remember { mutableStateListOf(FieldText(text, shown = 1f)) }
-    var current by remember { mutableStateOf(texts.first()) }
-    LaunchedEffect(text, covered) {
-        if (covered || current.text == text) return@LaunchedEffect
-        val next = texts.firstOrNull { it.text == text } ?: FieldText(text, shown = 0f).also(texts::add)
-        current = next
-        texts.toList().forEach { item ->
-            scope.launch {
-                val spring = if (item === next) CycloSprings.Enter else CycloSprings.Exit
-                item.shown.animateTo(if (item === next) 1f else 0f, if (effects.animationsEnabled) spring.float else CycloMotion.FadeSpring)
-                if (item !== current) texts.remove(item)
-            }
-        }
-    }
+    val texts = rememberSwaps(text, covered)
     val height = remember { mutableIntStateOf(0) }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
@@ -116,24 +83,20 @@ fun CycloDropdownField(
                 drawPath(smoothRoundRectPath(size.width, size.height, CycloDimens.InputRadius.toPx()), CycloColors.GlassFill)
             }
             .onSizeChanged { height.intValue = it.height }
-            .animateContentSize(if (effects.animationsEnabled) CycloSprings.Reflow.intSize else snap(), Alignment.CenterStart)
+            .growsWithContent()
             .heightIn(min = CycloDimens.RowHeight),
     ) {
-        texts.forEach { item -> key(item) {
+        texts.items.forEach { item -> key(item) {
             BasicText(
-                text = item.text,
+                text = item.value,
                 style = CycloType.Input,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     // Só o texto escolhido dá a altura da caixa; os que saem ficam ao centro dela.
-                    .then(if (item === current) Modifier else Modifier.clearAndSetSemantics { }.layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
-                    })
+                    .leavingBox(item !== texts.current)
                     .graphicsLayer {
                         val room = (height.intValue - (size.height - 2 * TextRoom.toPx())) / (2 * TextRoom.toPx())
-                        // Só se vê a segunda metade do caminho: o antigo já saiu quando o novo aparece.
-                        alpha = smoothStep(item.shown.value, 0.45f, 1f) * room.coerceIn(0f, 1f)
+                        alpha = item.opacity * room.coerceIn(0f, 1f)
                     }
                     // Numa linha fica com os 49 dp do Figma; com o texto em duas linhas (ecrã estreito ou letra
                     // grande) o campo cresce, em vez de o texto sair dele.
@@ -159,9 +122,3 @@ fun CycloDropdownField(
 }
 
 private val TextRoom = CycloDimens.RowTextVertical
-
-/** Um texto da caixa e quanto dele se vê (0 a 1). */
-@Stable
-private class FieldText(val text: String, shown: Float) {
-    val shown = Animatable(shown)
-}

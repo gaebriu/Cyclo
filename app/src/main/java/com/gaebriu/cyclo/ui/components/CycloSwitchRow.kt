@@ -70,7 +70,6 @@ internal fun SwitchRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight)
             // A recusa: a linha toda abana, como a caixa da idade (ver playRejectShake nas definições).
             .graphicsLayer { translationX = shake().dp.toPx() }
             .cycloPressable(
@@ -87,7 +86,9 @@ internal fun SwitchRow(
                 toggleableState = ToggleableState(on)
                 role = Role.Switch
             }
-            .cycloCard(shadowColor = null, veil = true),
+            .cycloCard(shadowColor = null, veil = true)
+            .growsWithContent()
+            .heightIn(min = minHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicText(
